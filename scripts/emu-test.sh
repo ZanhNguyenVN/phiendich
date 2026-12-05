@@ -5,7 +5,8 @@ adb install -r PhienDich.apk
 adb shell pm grant vn.zanh.phiendich android.permission.RECORD_AUDIO
 adb shell pm grant vn.zanh.phiendich android.permission.POST_NOTIFICATIONS
 adb push test.wav /data/local/tmp/test.wav
-adb shell "cat /data/local/tmp/test.wav | run-as vn.zanh.phiendich sh -c 'cat > files/test.wav'" || echo "could not copy test.wav"
+adb shell "cat /data/local/tmp/test.wav | run-as vn.zanh.phiendich sh -c 'mkdir -p files && cat > files/test.wav'" || echo "could not copy test.wav"
+adb shell run-as vn.zanh.phiendich ls -l files/
 adb logcat -c
 adb shell monkey -p vn.zanh.phiendich -c android.intent.category.LAUNCHER 1
 sleep 20

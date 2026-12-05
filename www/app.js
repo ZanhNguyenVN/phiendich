@@ -92,16 +92,25 @@ function ttsChunks(text) {
   if (rest) out.push(rest);
   return out;
 }
+const HTTP = CX && CX.CapacitorHttp;
+async function onlineClip(part, lang) {
+  const url = 'https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=' + encodeURIComponent(lang.g) + '&q=' + encodeURIComponent(part);
+  if (!HTTP || !native) return url;   // browser: let the audio element fetch it
+  const r = await withTimeout(HTTP.request({url, method: 'GET', responseType: 'blob', headers: {'User-Agent': 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36', 'Referer': 'https://translate.google.com/'}}), 15000);
+  if (!r || r.status !== 200 || !r.data) throw new Error('máy chủ giọng đọc trả về ' + (r && r.status));
+  return 'data:audio/mpeg;base64,' + r.data;
+}
 async function speakOnline(text, lang, rate) {
   window.__ttsOnline = 'loading';
   for (const part of ttsChunks(text)) {
+    const src = await onlineClip(part, lang);
     const stopped = await new Promise((res, rej) => {
-      const a = new Audio('https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=' + encodeURIComponent(lang.g) + '&q=' + encodeURIComponent(part));
+      const a = new Audio(src);
       a.playbackRate = Math.min(1.5, Math.max(0.6, rate));
       onlineStop = () => { a.pause(); res(true); };
       a.onplaying = () => { window.__ttsOnline = 'playing'; };
       a.onended = () => res(false);
-      a.onerror = () => rej(new Error('không tải được giọng đọc qua mạng'));
+      a.onerror = () => rej(new Error('không phát được âm thanh'));
       a.play().catch(rej);
     });
     if (stopped) break;
