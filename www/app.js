@@ -192,7 +192,12 @@ $('mic').onclick = async () => {
   base = $('src').value.trim(); if (base) base += ' ';
   setLive(true);
   say(mode === 'me' ? 'Đang nghe… hãy nói tiếng Việt' : 'Đang nghe người kia nói…');
-  watchdog = setTimeout(() => { if (listening && g === micGen) resetMic('Hết thời gian nghe, bấm micro nói lại'); }, 30000);
+  // auto-stop after 15 s (noisy places), then give up 6 s later if no result comes back
+  watchdog = setTimeout(() => {
+    if (!listening || g !== micGen) return;
+    say('Đang nhận dạng…'); stopMicNow();
+    stopFallback = setTimeout(() => { if (listening && g === micGen) resetMic('Không nhận được kết quả, bấm micro nói lại'); }, 6000);
+  }, 15000);
   const lang = mode === 'me' ? VI.t : byC($('themLang').value).t;
   try {
     const r = await SR.start({language: lang, partialResults: false, popup: false, maxResults: 1});

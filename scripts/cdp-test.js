@@ -28,9 +28,9 @@ async function main() {
 
   // 2) mic: start and let it end by itself (silence)
   await ev(`document.getElementById('mic').click()`);
-  await sleep(12000);
+  await sleep(23000);
   const afterSilence = await state();
-  log('mic after 12s silence', afterSilence);
+  log('mic after 23s', afterSilence);
   log('RESULT mic-ends-itself', !afterSilence.live);
 
   // 3) speaker: English and Chinese test voices
