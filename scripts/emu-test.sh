@@ -1,9 +1,13 @@
 #!/bin/bash
 # Installs the APK on the emulator, opens it, drives it through DevTools, and saves logs and a screenshot.
 set -x
-adb install -r PhienDich.apk
+adb install -r PhienDich-x86_64.apk
 adb shell pm grant vn.zanh.phiendich android.permission.RECORD_AUDIO
 adb shell pm grant vn.zanh.phiendich android.permission.POST_NOTIFICATIONS
+for F in ocr-cn.png ocr-ja.png ocr-ko.png ocr-vi.png ocr-card.png; do
+  adb push $F /data/local/tmp/$F
+  adb shell "cat /data/local/tmp/$F | run-as vn.zanh.phiendich sh -c 'mkdir -p files && cat > files/$F'"
+done
 adb logcat -c
 adb shell monkey -p vn.zanh.phiendich -c android.intent.category.LAUNCHER 1
 sleep 20
@@ -16,7 +20,7 @@ if [ -n "$SOCK" ]; then
 fi
 adb exec-out screencap -p > emu-screen.png
 adb logcat -d > emu-full.txt
-grep -E "PD-DIAG|PD-TR-ERR|Capacitor/Console|Capacitor/Plugin|SpeechRecognition|TextToSpeech|AndroidRuntime|FATAL" emu-full.txt | tail -300 > emu-log.txt
+grep -E "PD-DIAG|PD-TR-ERR|Ocr|mlkit|MLKit|Capacitor/Console|Capacitor/Plugin|SpeechRecognition|TextToSpeech|AndroidRuntime|FATAL" emu-full.txt | tail -300 > emu-log.txt
 echo "===== DIAG ====="
 grep "PD-DIAG" emu-full.txt || echo "NO PD-DIAG LINE"
 echo "===== TR-ERR ====="

@@ -1,0 +1,60 @@
+// Checks the business card reader and the world clock maths. Run: node scripts/unit-test.js
+const C = require('../www/card.js');
+const W = require('../www/wclock.js');
+let fails = 0;
+const eq = (name, got, want) => {
+  const ok = JSON.stringify(got) === JSON.stringify(want);
+  if (!ok) fails++;
+  console.log((ok ? 'PASS ' : 'FAIL ') + name + (ok ? '' : ' got ' + JSON.stringify(got) + ' want ' + JSON.stringify(want)));
+};
+
+// business cards
+let r = C.parse([
+  {text: 'CÔNG TY TNHH THƯƠNG MẠI AN PHÁT', h: 30}, {text: 'Nguyễn Minh Anh', h: 52}, {text: 'Trưởng phòng Kinh doanh', h: 28},
+  {text: 'ĐT: 0903 123 456', h: 24}, {text: 'Email: anh.nguyen@anphat.com.vn', h: 24}, {text: 'www.anphat.com.vn', h: 24},
+  {text: '123 Nguyễn Huệ, Phường Bến Nghé, Quận 1, TP.HCM', h: 22}
+]);
+eq('vn card name', r.name, 'Nguyễn Minh Anh');
+eq('vn card company', r.company, 'CÔNG TY TNHH THƯƠNG MẠI AN PHÁT');
+eq('vn card title', r.title, 'Trưởng phòng Kinh doanh');
+eq('vn card phone', r.phones, ['0903 123 456']);
+eq('vn card email', r.email, 'anh.nguyen@anphat.com.vn');
+eq('vn card web', r.web, 'www.anphat.com.vn');
+eq('vn card isCard', r.isCard, true);
+
+r = C.parse([{text: '深圳市华强科技有限公司', h: 28}, {text: '王小明', h: 60}, {text: '销售经理', h: 30}, {text: '手机：+86 138 0013 8000', h: 22}, {text: '传真：0755-8888 9999', h: 22}, {text: 'wang@huaqiang.cn', h: 22}]);
+eq('cn card name', r.name, '王小明');
+eq('cn card company', r.company, '深圳市华强科技有限公司');
+eq('cn card title', r.title, '销售经理');
+eq('cn card phone (no fax)', r.phones, ['+86 138 0013 8000']);
+
+r = C.parse('John A. Smith\nSenior Product Manager\nAcme Robotics Inc.\n+1 (415) 555-0134\njohn.smith@acme.io\nacme.io');
+eq('en card', [r.name, r.title, r.company, r.phones[0], r.email, r.web], ['John A. Smith', 'Senior Product Manager', 'Acme Robotics Inc.', '+1 (415) 555-0134', 'john.smith@acme.io', 'acme.io']);
+eq('menu is not a card', C.parse('Phở bò 45.000đ\nBún chả 40.000đ\nTrà đá 5.000đ').isCard, false);
+
+// world clock
+const jan = Date.UTC(2027, 0, 15, 3, 0);   // 15/01/2027 10:00 in Vietnam
+eq('offset VN', W.offsetMin(jan, 'Asia/Ho_Chi_Minh'), 420);
+eq('offset Tokyo', W.offsetMin(jan, 'Asia/Tokyo'), 540);
+eq('offset New York winter', W.offsetMin(jan, 'America/New_York'), -300);
+eq('offset New York summer', W.offsetMin(Date.UTC(2027, 6, 15, 3, 0), 'America/New_York'), -240);
+eq('offset Delhi', W.offsetMin(jan, 'Asia/Kolkata'), 330);
+eq('diff Tokyo', W.diffText(540 - 420), 'Nhanh hơn 2 giờ');
+eq('diff Delhi', W.diffText(330 - 420), 'Chậm hơn 1 giờ 30 phút');
+eq('diff same', W.diffText(0), 'Cùng giờ với bạn');
+const t = W.at('2027-01-15', 20, 'Asia/Ho_Chi_Minh');   // 10:00 in Vietnam
+eq('at() hits 10:00 VN', W.hm(W.parts(t, 'Asia/Ho_Chi_Minh')), '10:00');
+eq('same moment in Tokyo', W.hm(W.parts(t, 'Asia/Tokyo')), '12:00');
+eq('same moment in NY, the day before', [W.hm(W.parts(t, 'America/New_York')), W.dayWord(W.parts(t, 'America/New_York'), W.parts(t, 'Asia/Ho_Chi_Minh'))], ['22:00', 'hôm qua']);
+eq('status weekday office', W.status({h: 10, mi: 0, wd: 3})[0], 'w');
+eq('status weekend', W.status({h: 10, mi: 0, wd: 6})[0], 'n');
+eq('status evening', W.status({h: 19, mi: 0, wd: 2})[0], 'e');
+let s = W.suggest('2027-01-15', 'Asia/Ho_Chi_Minh', ['Asia/Tokyo', 'Asia/Shanghai']);
+eq('VN+Tokyo+China common hours', [s.all, s.ranges], [true, ['08:00–16:00']]);
+s = W.suggest('2027-01-14', 'Asia/Ho_Chi_Minh', ['Europe/London']);
+eq('VN+London common hours', [s.all, s.ranges], [true, ['15:00–18:00']]);
+s = W.suggest('2027-01-14', 'Asia/Ho_Chi_Minh', ['America/New_York']);
+eq('VN+New York: no common office hour', s.all, false);
+
+if (fails) { console.log(fails + ' failed'); process.exit(1); }
+console.log('all passed');

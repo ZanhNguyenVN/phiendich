@@ -1,5 +1,9 @@
 // Drives the app's WebView on the emulator through Chrome DevTools: taps the mic, stops it, and tests the speaker.
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+const {execSync} = require('child_process');
+const fs = require('fs');
+fs.mkdirSync('shots', {recursive: true});
+const shot = name => { try { execSync('adb exec-out screencap -p > shots/' + name + '.png'); } catch (e) { console.log('CDP-TEST SHOT-FAIL ' + name); } };
 
 async function main() {
   const list = await (await fetch('http://127.0.0.1:9222/json')).json();
@@ -21,6 +25,7 @@ async function main() {
 
   await sleep(1000);
   log('start', await state());
+  shot('01-dich');
 
   // 1) mic: start, then stop by tapping again
   await ev(`document.getElementById('mic').click()`);
@@ -95,12 +100,52 @@ async function main() {
   await sleep(4000);
   log('note saved toast', await state());
   log('RESULT pending-reminders', await ev(`window.capacitorLocalNotifications.LocalNotifications.getPending().then(r => r.notifications.map(n => n.id + ' ' + n.title + ' @ ' + (n.schedule && n.schedule.at)))`));
-  await ev(`(() => { document.querySelector('#nav button[data-v=hol]').click(); const s = document.getElementById('hCountry'); s.value = 'JP'; s.dispatchEvent(new Event('change')); const c = document.getElementById('hShow'); c.checked = true; c.dispatchEvent(new Event('change')); })()`);
+  await ev(`(() => { document.querySelector('#v-cal .calseg [data-go=hol]').click(); const s = document.getElementById('hCountry'); s.value = 'JP'; s.dispatchEvent(new Event('change')); const c = document.getElementById('hShow'); c.checked = true; c.dispatchEvent(new Event('change')); })()`);
   await sleep(300);
   log('RESULT holidays-jp', await ev(`document.getElementById('hCount').textContent + ' | ' + document.getElementById('hShown').textContent`));
   await ev(`document.querySelector('#nav button[data-v=ph]').click()`);
   await sleep(300);
   log('RESULT phrase-groups', await ev(`document.querySelectorAll('#phGroups .chip').length + ' groups / ' + document.querySelectorAll('#phTopics .chip').length + ' sub-topics'`));
+  await sleep(2500); shot('03-cau-mau');
+  await ev(`window.__show('hol')`); await sleep(400); shot('05-le-hoi');
+  await ev(`window.__show('cal')`); await sleep(400); shot('04-lich');
+  await ev(`window.__show('gm')`); await sleep(400); shot('06-game');
+  await ev(`window.__show('hi')`); await sleep(400); shot('02-lich-su');
+
+  // 7) work tab: world clock and meeting planner
+  await ev(`(() => { window.__show('wk'); document.querySelector('#wkSeg [data-w=clock]').click(); })()`);
+  await sleep(600); shot('08-gio-the-gioi');
+  log('RESULT world-clock', await ev(`({home: window.__wc.HOME, rows: [...document.querySelectorAll('#wcList .wcrow')].map(r => r.innerText.replace(/\s+/g, ' ')).slice(0, 3), suggest: document.getElementById('wcSuggest').textContent})`));
+  await ev(`(() => { const s = document.getElementById('wcSlider'); s.value = 30; s.dispatchEvent(new Event('input')); document.getElementById('wcToCal').click(); })()`);
+  await sleep(2500);
+  log('RESULT meeting-to-calendar', await ev(`document.getElementById('toast').textContent + ' | ' + JSON.parse(localStorage.getItem('pd_notes'))[document.getElementById('wcDate').value]`));
+
+  // 8) voice notes: typed text saves into the calendar; the mic must not get stuck
+  await ev(`document.querySelector('#wkSeg [data-w=voice]').click()`);
+  await sleep(300);
+  await ev(`document.getElementById('vnMic').click()`);
+  await sleep(2500);
+  log('voice-note mic 2.5s', await ev(`({live: document.getElementById('vnMic').classList.contains('live'), status: document.getElementById('vnStatus').textContent})`));
+  await ev(`document.getElementById('vnMic').click()`);
+  await sleep(5000);
+  log('RESULT voice-note-mic-stops', await ev(`({live: document.getElementById('vnMic').classList.contains('live'), status: document.getElementById('vnStatus').textContent})`));
+  await ev(`(() => { document.getElementById('vnText').value = 'Gọi lại cho anh Minh về hợp đồng'; document.getElementById('vnText').dispatchEvent(new Event('input')); document.getElementById('vnSave').click(); })()`);
+  await sleep(2500);
+  log('RESULT voice-note-saved', await ev(`document.getElementById('vnStatus').textContent + ' | ' + JSON.parse(localStorage.getItem('pd_notes'))[document.getElementById('vnDate').value]`));
+  shot('09-ghi-chu-noi');
+
+  // 9) text scan: ML Kit on images with Chinese, Japanese, Korean and a Vietnamese business card
+  for (const f of ['ocr-cn.png', 'ocr-ja.png', 'ocr-ko.png', 'ocr-vi.png']) {
+    log('RESULT ocr ' + f, await ev(`window.__ocr.recognize({path: '${f}', script: 'auto'}).then(r => r.script + ' | ' + r.text.replace(/\n/g, ' / ')).catch(e => 'ERR ' + e.message)`));
+  }
+  await ev(`(() => { document.querySelector('#wkSeg [data-w=scan]').click(); })()`);
+  await ev(`window.__readImage('ocr-card.png')`);
+  await sleep(500);
+  log('RESULT ocr-card', await ev(`({shown: !document.getElementById('ocrCard').hidden, name: document.getElementById('cName').value, company: document.getElementById('cCompany').value, title: document.getElementById('cTitle').value, phone: document.getElementById('cPhone').value, email: document.getElementById('cEmail').value, web: document.getElementById('cWeb').value, status: document.getElementById('ocrStatus').textContent})`));
+  shot('07-quet-chu');
+  await ev(`document.getElementById('ocrTr').click()`);
+  await sleep(4000);
+  log('RESULT ocr-translate', await ev(`document.getElementById('ocrOut').innerText.slice(0, 200)`));
   ws.close();
 }
 main().catch(e => { console.log('CDP-TEST ERROR', e && e.message); }).finally(() => process.exit(0));

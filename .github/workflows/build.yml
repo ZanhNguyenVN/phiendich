@@ -28,6 +28,9 @@ jobs:
       - name: Install packages
         run: npm install
 
+      - name: Unit tests (business card reader, world clock)
+        run: node scripts/unit-test.js
+
       - name: Create Android project
         run: |
           echo "window.PD_VERSION = '$VER';" > www/version.js
@@ -50,13 +53,16 @@ jobs:
           cd android
           chmod +x gradlew
           for i in 1 2 3; do ./gradlew assembleDebug --no-daemon && break; echo "build attempt $i failed, retrying in 30s"; sleep 30; done
-          test -f app/build/outputs/apk/debug/app-debug.apk
-          cp app/build/outputs/apk/debug/app-debug.apk ../PhienDich.apk
+          ls -l app/build/outputs/apk/debug/
+          cp app/build/outputs/apk/debug/app-arm64-v8a-debug.apk ../PhienDich.apk
+          cp app/build/outputs/apk/debug/app-x86_64-debug.apk ../PhienDich-x86_64.apk
 
       - uses: actions/upload-artifact@v4
         with:
           name: PhienDich-apk
-          path: PhienDich.apk
+          path: |
+            PhienDich.apk
+            PhienDich-x86_64.apk
 
       - name: Publish release
         uses: softprops/action-gh-release@v2
@@ -88,6 +94,12 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      - name: Test photos for the text scanner
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk fonts-dejavu-core > /dev/null
+          pip install --quiet pillow || python3 -m pip install --quiet --break-system-packages pillow
+          python3 scripts/make-ocr-test.py
+
       - name: Run app on an Android emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -105,3 +117,4 @@ jobs:
             emu-log.txt
             emu-screen.png
             cdp.txt
+            shots/

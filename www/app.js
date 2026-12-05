@@ -268,6 +268,7 @@ if (SR) {
 }
 $('mic').onclick = async () => {
   if (listening) { say('Đang nhận dạng…'); requestStop(micGen, 5000); return; }
+  if (dict) { dictStop(); await pause(500); }
   if (!SR) { say('Micro chỉ dùng được trong app Android. Hãy gõ chữ.', true); return; }
   try {
     const a = await withTimeout(SR.available(), 4000);
@@ -285,7 +286,7 @@ $('mic').onclick = async () => {
   const who = mode === 'me' ? 'Đang nghe tiếng Việt' : 'Đang nghe người kia';
   const upd = () => {
     if (g !== micGen || !listening) return;
-    if (!stopReq) say(who + ' · còn ' + Math.max(0, Math.ceil((deadline - Date.now()) / 1000)) + ' giây · bấm micro để dừng');
+    if (!stopReq) say(who + ', còn ' + Math.max(0, Math.ceil((deadline - Date.now()) / 1000)) + ' giây. Bấm micro để dừng.');
     if (Date.now() >= deadline && !stopReq) requestStop(g, 6000);
   };
   upd(); tick = setInterval(upd, 500);
@@ -314,7 +315,7 @@ $('mic').onclick = async () => {
 
 /* ---------- history ---------- */
 function drawHist() {
-  $('hist').innerHTML = hist.length ? hist.map((h, i) => { const d = new Date(h.t); return `<button data-i="${i}"><span>${h.mode === 'them' ? '↩ ' : ''}${esc(h.src)}</span><span class="t">${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')} · ${d.getDate()}/${d.getMonth() + 1} · ${h.items.map(x => byC(x.code).n.replace('Tiếng ', '')).join(', ')}</span></button>`; }).join('') : '<div class="empty">Chưa có câu nào.</div>';
+  $('hist').innerHTML = hist.length ? hist.map((h, i) => { const d = new Date(h.t); return `<button data-i="${i}"><span>${h.mode === 'them' ? '↩ ' : ''}${esc(h.src)}</span><span class="t">${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')} ngày ${d.getDate()}/${d.getMonth() + 1}, ${h.items.map(x => byC(x.code).n.replace('Tiếng ', '')).join(', ')}</span></button>`; }).join('') : '<div class="empty">Chưa có câu nào.</div>';
 }
 $('hist').onclick = e => { const b = e.target.closest('button'); if (!b) return; const h = hist[+b.dataset.i]; setMode(h.mode || 'me'); drawCards(h); show('tr'); };
 $('hClr').onclick = () => { hist = []; W('hist', hist); drawHist(); };
@@ -425,7 +426,7 @@ function drawCal() {
     const s = isoD(y, m, d), [ld, lm, , leap] = Lunar.solar2lunar(d, m, y, 7);
     const lt = ld === 1 ? `1/${lm}${leap ? 'n' : ''}` : ld === 15 ? `15/${lm}` : String(ld);
     const cols = [...new Set((dayIdx[s] || []).filter(e => spanDays(e) <= 14).map(e => calShow[e[0]]))].slice(0, 4);   // long seasons (e.g. Chùa Hương) show only in the day view
-    h += `<button class="cd${s === t ? ' today' : ''}${s === calSel ? ' sel' : ''}${wdOf(s) === 0 ? ' sun' : ''}${ld === 1 || ld === 15 ? ' lmark' : ''}" data-d="${s}"><span class="sd">${d}</span><span class="ld">${lt}</span><span class="dots">${cols.map(c => `<i style="background:${esc(c)}"></i>`).join('')}${notes[s] ? '<b class="nt"></b>' : ''}</span></button>`;
+    h += `<button class="cd${s === t ? ' today' : ''}${s === calSel ? ' sel' : ''}${wdOf(s) === 0 ? ' sun' : ''}${ld === 1 ? ' lnew' : ld === 15 ? ' lfull' : ''}" data-d="${s}"><span class="sd">${d}</span><span class="ld">${lt}</span><span class="dots">${cols.map(c => `<i style="background:${esc(c)}"></i>`).join('')}${notes[s] ? '<b class="nt"></b>' : ''}</span></button>`;
   }
   $('calGrid').innerHTML = h;
   $('calLegend').innerHTML = Object.entries(calShow).map(([c, col]) => `<span class="tag"><i style="background:${esc(col)}"></i>${esc(CNAME[c] || c)}</span>`).join('') + '<span class="tag"><b class="ntk"></b>Có ghi chú</span>';
@@ -442,8 +443,9 @@ function drawDay() {
   $('dayTitle').textContent = `${WD[wdOf(s)]}, ${dmy(s)}`;
   $('dayLunar').textContent = `Âm lịch: ngày ${ld} tháng ${lm}${leap ? ' (nhuận)' : ''} năm ${Lunar.canChiYear(ly)}`;
   const evs = dayIdx[s] || [];
-  $('dayEvents').innerHTML = evs.length ? evs.map(e => `<div class="evrow"><i style="background:${esc(calShow[e[0]])}"></i><div><b>${esc(e[1])}</b><span>${esc(CNAME[e[0]] || e[0])} · ${rangeTxt(e)}${e[4] ? ' · ' + esc(e[4]) : ''}</span></div></div>`).join('')
-    : `<div class="note">Không có ngày lễ của các nước đang hiện. Chọn thêm nước ở tab Lễ hội.</div>`;
+  $('dayEvents').innerHTML = evs.length ? evs.map(e => `<div class="evrow"><i style="background:${esc(calShow[e[0]])}"></i><div><b>${esc(e[1])}</b><span>${esc(CNAME[e[0]] || e[0])}, ${rangeTxt(e)}${e[4] ? '. ' + esc(e[4]) : ''}</span></div></div>`).join('')
+    : `<div class="note">Không có ngày lễ của các nước đang hiện. Chọn thêm nước ở mục Lễ hội 30 nước.</div>`;
+  if (dict && dict.btn === $('noteMic')) dictStop();
   $('noteTx').value = notes[s] || '';
   noteCount();
   $('noteDel').style.display = notes[s] ? '' : 'none';
@@ -479,13 +481,13 @@ $('noteSave').onclick = async () => {
   toast(!text ? 'Đã xoá ghi chú' : n ? 'Đã lưu ghi chú, sẽ nhắc ' + n + ' lần' : 'Đã lưu ghi chú');
 };
 $('noteDel').onclick = async () => { delete notes[calSel]; W('notes', notes); await scheduleNote(calSel, ''); drawCal(); toast('Đã xoá ghi chú'); };
-function drawUpcoming() {
+function drawUpcoming(id = 'upcoming') {
   const t = todayIso();
   const list = Object.keys(notes).filter(d => d >= t).sort().slice(0, 20);
-  $('upcoming').innerHTML = list.length ? list.map(d => `<button class="hrow" data-d="${d}"><div><b>${WD[wdOf(d)]}, ${dmy(d)}</b><span>${esc(notes[d].length > 90 ? notes[d].slice(0, 90) + '…' : notes[d])}</span></div></button>`).join('')
+  $(id).innerHTML = list.length ? list.map(d => `<button class="hrow" data-d="${d}"><div><b>${WD[wdOf(d)]}, ${dmy(d)}</b><span>${esc(notes[d].length > 90 ? notes[d].slice(0, 90) + '…' : notes[d])}</span></div></button>`).join('')
     : '<div class="empty">Chưa có ghi chú nào. Chọn một ngày trên lịch để ghi chú.</div>';
 }
-$('upcoming').onclick = e => { const b = e.target.closest('[data-d]'); if (!b) return; calSel = b.dataset.d; setMonth(calSel.slice(0, 7)); document.querySelector('main').scrollTop = 0; };
+$('upcoming').onclick = $('vnUpcoming').onclick = e => { const b = e.target.closest('[data-d]'); if (!b) return; calSel = b.dataset.d; calMonth = calSel.slice(0, 7); show('cal'); };
 
 /* ---------- holidays of 30 countries ---------- */
 let hYear = 'next';
@@ -516,17 +518,248 @@ function drawHol() {
   $('hShown').innerHTML = Object.keys(calShow).length ? Object.entries(calShow).map(([cc, cl]) => `<button class="tag" data-c="${cc}"><i style="background:${esc(cl)}"></i>${esc(CNAME[cc] || cc)}</button>`).join('') : '<span class="note">Chưa chọn nước nào.</span>';
 }
 
-/* ---------- navigation ---------- */
+/* ---------- navigation: 5 tabs; history sits under Dịch, holidays under Lịch ---------- */
 let phShown = false;
+const NAVOF = {hi: 'tr', hol: 'cal'};
 function show(v) {
   document.querySelectorAll('.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + v));
-  document.querySelectorAll('#nav button').forEach(b => b.setAttribute('aria-current', b.dataset.v === v));
+  const nv = NAVOF[v] || v;
+  document.querySelectorAll('#nav button').forEach(b => b.setAttribute('aria-current', b.dataset.v === nv));
   if (v === 'ph' && !phShown) { phShown = true; drawPh(); }
   if (v === 'cal') drawCal();
   if (v === 'hol') drawHol();
+  if (v === 'wk') showWork(wkTab); else stopClockTick();
   document.querySelector('main').scrollTop = 0;
 }
+window.__show = show;
 $('nav').onclick = e => { const b = e.target.closest('button'); if (b) show(b.dataset.v); };
+document.querySelectorAll('.calseg').forEach(el => { el.onclick = e => { const b = e.target.closest('[data-go]'); if (b) show(b.dataset.go); }; });
+$('histBtn').onclick = () => show('hi');
+$('histBack').onclick = () => show('tr');
+
+/* ---------- dictation into a text box (Google speech, Vietnamese) ---------- */
+let dict = null, dGen = 0;
+function dictStop() { const d = dict; if (!d) return; d.stopReq = true; stopMicNow(); setTimeout(() => { if (!d.done) d.finish(); }, 3500); }
+async function dictate(btn, field, sayFn, limit) {
+  if (dict) { const same = dict.btn === btn; dictStop(); if (same) return; await pause(500); }
+  if (listening) { resetMic(''); await pause(400); }
+  if (!SR) { sayFn('Micro chỉ dùng được trong app Android.', true); return; }
+  try {
+    const a = await withTimeout(SR.available(), 4000);
+    if (!a || !a.available) { sayFn('Máy chưa có dịch vụ nhận giọng nói (cần app Google).', true); return; }
+    let p = await SR.checkPermissions();
+    if (p.speechRecognition !== 'granted') { p = await SR.requestPermissions(); if (p.speechRecognition !== 'granted') { sayFn('Bạn chưa cho phép dùng micro.', true); return; } }
+  } catch (e) { sayFn('Lỗi micro: ' + ((e && e.message) || e), true); return; }
+  stopSpeak();
+  const g = ++dGen, t0 = Date.now(), deadline = t0 + 60000;
+  const start = field.value.replace(/\s+$/, '');
+  let got = '';
+  const d = dict = {g, btn, stopReq: false, done: false};
+  btn.classList.add('live'); btn.setAttribute('aria-label', 'Dừng ghi');
+  const tick = setInterval(() => { if (!d.done && !d.stopReq) sayFn('Đang nghe, còn ' + Math.max(0, Math.ceil((deadline - Date.now()) / 1000)) + ' giây. Nói xong bấm micro để dừng.'); }, 500);
+  d.finish = (msg, err) => {
+    if (d.done) return; d.done = true; clearInterval(tick);
+    btn.classList.remove('live'); btn.setAttribute('aria-label', 'Nói để ghi chú');
+    if (dict === d) dict = null;
+    sayFn(msg || (got ? 'Đã ghi xong. Sửa lại nếu cần rồi bấm lưu.' : 'Không nghe rõ, bấm micro nói lại.'), err);
+  };
+  sayFn('Đang nghe…');
+  let busyTries = 0;
+  while (!d.done && !d.stopReq && Date.now() < deadline) {
+    try {
+      const r = await SR.start({language: VI.t, partialResults: false, popup: false, maxResults: 1});
+      if (d.done) return;
+      const t = (r && r.matches && r.matches[0]) || '';
+      if (t) {
+        got += (got ? ' ' : '') + t;
+        const v = (start ? start + '\n' : '') + got;
+        field.value = v.slice(0, limit); field.dispatchEvent(new Event('input'));
+        if (v.length >= limit) { d.finish('Đã đủ ' + limit + ' ký tự, phần nói thêm không ghi được.', true); return; }
+      }
+    } catch (e) {
+      if (d.done) return;
+      const m = (e && e.message) || String(e);
+      const silent = m === 'No match' || m === 'No speech input';
+      if (m === 'RecognitionService busy' && busyTries++ < 3 && !d.stopReq) { await pause(600); continue; }
+      if (silent && !got && !d.stopReq && Date.now() < t0 + 20000) { await pause(150); continue; }   // still waiting for the first words
+      if (!silent && !d.stopReq) { d.finish(MICERR[m] || ('Lỗi micro: ' + m), true); return; }
+      break;   // quiet after speaking: done
+    }
+    await pause(150);
+  }
+  d.finish();
+}
+$('noteMic').onclick = () => dictate($('noteMic'), $('noteTx'), (t, err) => { $('noteInfo').textContent = t; $('noteInfo').className = err ? 'err' : ''; }, 500);
+
+/* ---------- work tab ---------- */
+let wkTab = S('wkTab') || 'scan';
+function showWork(t) {
+  wkTab = t; W('wkTab', t);
+  for (const k of ['scan', 'clock', 'voice']) $('wk-' + k).hidden = k !== t;
+  document.querySelectorAll('#wkSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.w === t));
+  if (t === 'clock') { drawWc(); drawPlan(); startClockTick(); } else stopClockTick();
+  if (t === 'voice') { vnInfo(); drawUpcoming('vnUpcoming'); }
+}
+$('wkSeg').onclick = e => { const b = e.target.closest('[data-w]'); if (b) showWork(b.dataset.w); };
+
+/* voice notes */
+const vnSay = (t, err) => { $('vnStatus').textContent = t; $('vnStatus').className = 'note' + (err ? ' err' : ''); };
+$('vnDate').value = todayIso(); $('vnDate').min = todayIso(); $('vnDate').max = '2030-12-31';
+const vnRoom = () => { const ex = notes[$('vnDate').value]; return 500 - (ex ? ex.length + 1 : 0); };
+function vnInfo() {
+  const ex = notes[$('vnDate').value];
+  $('vnInfo').textContent = ex ? 'Ngày này đã có ghi chú, lời mới sẽ thêm vào cuối.' : '';
+  $('vnCnt').textContent = $('vnText').value.length + '/' + Math.max(0, vnRoom());
+  $('vnCnt').className = $('vnText').value.length > vnRoom() ? 'err' : '';
+}
+$('vnText').oninput = vnInfo; $('vnDate').onchange = vnInfo;
+$('vnMic').onclick = () => dictate($('vnMic'), $('vnText'), vnSay, 500);
+$('vnClr').onclick = () => { $('vnText').value = ''; vnInfo(); vnSay('Bấm micro rồi nói. Nói xong bấm lại để dừng.'); };
+async function addToNote(d, text) {   // adds a line to a day's note; returns false when it would pass 500 characters
+  const next = notes[d] ? notes[d] + '\n' + text : text;
+  if (next.length > 500) return false;
+  notes[d] = next; W('notes', notes);
+  const n = await scheduleNote(d, next);
+  toast('Đã lưu vào lịch ngày ' + dmy(d) + (n ? ', sẽ nhắc ' + n + ' lần' : ''));
+  return true;
+}
+$('vnSave').onclick = async () => {
+  const d = $('vnDate').value, t = $('vnText').value.trim();
+  if (!t) { vnSay('Chưa có nội dung để lưu.', true); return; }
+  if (!d || d < todayIso() || d > '2030-12-31') { vnSay('Chọn một ngày từ hôm nay đến hết năm 2030.', true); return; }
+  if (dict && dict.btn === $('vnMic')) dictStop();
+  if (!(await addToNote(d, t))) { vnSay('Ghi chú ngày này sẽ quá 500 ký tự (còn ' + Math.max(0, vnRoom()) + ' ký tự). Rút gọn bớt rồi lưu.', true); return; }
+  $('vnText').value = ''; vnInfo(); drawUpcoming('vnUpcoming');
+  vnSay('Đã lưu. Bấm micro để ghi tiếp.');
+};
+
+/* world clock and meeting planner */
+const CK = window.PDClock;
+const HOME = CK.homeZone();
+const homeCity = CK.CITIES.find(c => c[2] === HOME);
+const homeName = homeCity ? homeCity[1] : HOME.split('/').pop().replace(/_/g, ' ');
+const cityOf = id => CK.CITIES.find(c => c[0] === id);
+let wcSel = (S('wc') || ['bj', 'tyo', 'sel', 'lon', 'nyc']).filter(cityOf);
+let clockT = null;
+function startClockTick() { stopClockTick(); clockT = setInterval(drawWc, 15000); }
+function stopClockTick() { clearInterval(clockT); clockT = null; }
+function drawWc() {
+  const now = Date.now(), hp = CK.parts(now, HOME), ho = CK.offsetMin(now, HOME);
+  const pill = p => { const st = CK.status(p); return `<span class="st ${st[0]}">${st[1]}</span>`; };
+  let h = `<div class="wcrow"><b>${esc(homeName)}</b><span class="t">${CK.hm(hp)}</span><span class="m">Giờ của bạn, ${WD[hp.wd].toLowerCase()} ${hp.d}/${hp.m} ${pill(hp)}</span></div>`;
+  h += wcSel.map(id => {
+    const c = cityOf(id), p = CK.parts(now, c[2]), dw = CK.dayWord(p, hp);
+    return `<div class="wcrow"><b>${esc(c[1])}</b><span class="t">${CK.hm(p)}</span><span class="m">${CK.diffText(CK.offsetMin(now, c[2]) - ho)}${dw ? ', ' + dw : ''} ${pill(p)} <button class="x" data-rm="${id}">Bỏ</button></span></div>`;
+  }).join('');
+  $('wcList').innerHTML = h;
+  $('wcAdd').innerHTML = '<option value="">Chọn thành phố…</option>' + CK.CITIES.filter(c => !wcSel.includes(c[0]) && c[2] !== HOME).map(c => `<option value="${c[0]}">${esc(c[1])}</option>`).join('');
+}
+$('wcList').onclick = e => { const b = e.target.closest('[data-rm]'); if (!b) return; wcSel = wcSel.filter(x => x !== b.dataset.rm); W('wc', wcSel); drawWc(); drawPlan(); };
+$('wcAdd').onchange = () => { const v = $('wcAdd').value; if (!v) return; wcSel.push(v); W('wc', wcSel); drawWc(); drawPlan(); };
+$('wcDate').value = todayIso(); $('wcDate').min = todayIso(); $('wcDate').max = '2030-12-31';
+$('wcHome').value = homeName;
+$('wcSlider').value = S('wcSlot') ?? 18;
+function drawPlan() {
+  const iso = $('wcDate').value || todayIso(), slot = +$('wcSlider').value, t = CK.at(iso, slot, HOME), hp = CK.parts(t, HOME);
+  $('wcSlotTxt').textContent = CK.slotTxt(slot);
+  const cs = wcSel.map(cityOf);
+  $('wcPlan').innerHTML = cs.map(c => {
+    const p = CK.parts(t, c[2]), st = CK.status(p), dw = CK.dayWord(p, hp);
+    return `<div><span>${esc(c[1])}${dw ? ` <span class="note">(${dw})</span>` : ''}</span><span><span class="st ${st[0]}">${st[1]}</span> <b>${CK.hm(p)}</b></span></div>`;
+  }).join('');
+  const zones = [...new Set(cs.map(c => c[2]))];
+  const sg = CK.suggest(iso, HOME, zones);
+  $('wcSuggest').innerHTML = !zones.length ? 'Thêm thành phố ở trên để xem giờ họp hợp.'
+    : sg.all ? `<b>Giờ hợp cho tất cả</b> (giờ của bạn): ${sg.ranges.join(', ')}`
+    : sg.count ? `Không có giờ nào mọi nơi đều trong giờ làm việc. Hợp nhiều nơi nhất (${sg.count}/${sg.total}): ${sg.ranges.join(', ')}`
+    : 'Ngày này mọi nơi đều nghỉ hoặc ngoài giờ làm việc.';
+}
+$('wcSlider').oninput = () => { W('wcSlot', +$('wcSlider').value); drawPlan(); };
+$('wcDate').onchange = drawPlan;
+$('wcToCal').onclick = async () => {
+  const iso = $('wcDate').value || todayIso(), slot = +$('wcSlider').value, t = CK.at(iso, slot, HOME);
+  const hp = CK.parts(t, HOME);
+  const others = wcSel.map(cityOf).map(c => { const p = CK.parts(t, c[2]), dw = CK.dayWord(p, hp); return c[1] + ' ' + CK.hm(p) + (dw ? ' ' + dw : ''); });
+  const line = 'Họp lúc ' + CK.slotTxt(slot) + (others.length ? ' (' + others.join(', ') + ')' : '');
+  if (!(await addToNote(iso, line))) toast('Ghi chú ngày ' + dmy(iso) + ' đã gần đủ 500 ký tự, không thêm được.', true);
+};
+window.__wc = {drawWc, drawPlan, CK, HOME};
+
+/* scan text with the camera (ML Kit on the phone, no network) */
+const CAM = native ? (window.capacitorCamera && window.capacitorCamera.Camera) || null : null;
+const OCR = native && CX && CX.registerPlugin ? CX.registerPlugin('Ocr') : null;
+window.__ocr = OCR;
+const SCRIPTN = {zh: 'chữ Trung', ja: 'chữ Nhật', ko: 'chữ Hàn', latin: 'chữ Latin'};
+$('ocrScript').value = S('ocrScript') || 'auto';
+$('ocrScript').onchange = () => W('ocrScript', $('ocrScript').value);
+$('ocrTrLang').innerHTML = ALL.map(l => `<option value="${l.c}">Sang ${l.n}</option>`).join('');
+$('ocrTrLang').value = S('ocrTr') || 'vi';
+$('ocrTrLang').onchange = () => W('ocrTr', $('ocrTrLang').value);
+const ocrSay = (t, err) => { $('ocrStatus').textContent = t; $('ocrStatus').className = 'note' + (err ? ' err' : ''); };
+function fillCard(c) {
+  $('ocrCard').hidden = !c.isCard;
+  if (!c.isCard) return;
+  $('cName').value = c.name; $('cCompany').value = c.company; $('cTitle').value = c.title;
+  $('cPhone').value = c.phones[0] || ''; $('cEmail').value = c.email; $('cWeb').value = c.web;
+}
+async function readImage(path) {
+  ocrSay('Đang đọc chữ trong ảnh…');
+  $('ocrOut').innerHTML = '';
+  try {
+    const r = await withTimeout(OCR.recognize({path, script: $('ocrScript').value}), 40000);
+    const text = ((r && r.text) || '').trim();
+    $('ocrText').value = text;
+    if (!text) { $('ocrCard').hidden = true; ocrSay('Không thấy chữ nào. Chụp gần hơn, đủ sáng và giữ máy thẳng.', true); return r; }
+    ocrSay('Đọc được ' + r.lines.length + ' dòng' + (SCRIPTN[r.script] ? ' ' + SCRIPTN[r.script] : '') + '. Sửa lại chỗ sai rồi chép hoặc dịch.');
+    fillCard(PDCard.parse(r.lines));
+    return r;
+  } catch (e) { ocrSay('Không đọc được chữ: ' + ((e && e.message) || e), true); return null; }
+}
+window.__readImage = readImage;
+async function ocrRun(source) {
+  if (!CAM || !OCR) { ocrSay('Quét chữ chỉ dùng được trong app Android.', true); return; }
+  if (dict) dictStop();
+  let photo;
+  const size = {quality: 90, targetWidth: 2400, targetHeight: 2400, correctOrientation: true, editable: 'no'};
+  try {
+    if (source === 'CAMERA') photo = await CAM.takePhoto({...size, saveToGallery: false});
+    else { const r = await CAM.chooseFromGallery({...size, mediaType: 0, allowMultipleSelection: false, limit: 1}); photo = r && r.results && r.results[0]; }
+  } catch (e) { const m = (e && e.message) || String(e); const c = /cancel/i.test(m); ocrSay(c ? 'Đã huỷ, chưa có ảnh nào.' : 'Không mở được camera hoặc thư viện ảnh: ' + m, !c); return; }
+  if (!photo || !(photo.uri || photo.webPath)) { ocrSay('Đã huỷ, chưa có ảnh nào.'); return; }
+  if (photo.webPath) { $('ocrImg').src = photo.webPath; $('ocrImg').classList.add('on'); }
+  await readImage(photo.uri || photo.webPath);
+}
+$('ocrCam').onclick = () => ocrRun('CAMERA');
+$('ocrPick').onclick = () => ocrRun('PHOTOS');
+$('ocrCopy').onclick = () => { const t = $('ocrText').value.trim(); if (!t) { ocrSay('Chưa có chữ để chép.', true); return; } navigator.clipboard.writeText(t).then(() => toast('Đã chép chữ')).catch(() => toast('Không chép được.', true)); };
+let ocrRes = null;
+$('ocrTr').onclick = async () => {
+  const text = $('ocrText').value.trim(), l = byC($('ocrTrLang').value);
+  if (!text) { ocrSay('Chưa có chữ để dịch. Chụp hoặc chọn ảnh trước.', true); return; }
+  $('ocrOut').innerHTML = '<div class="skel"></div>';
+  const chunks = []; let curc = '';
+  for (const line of text.split('\n')) { if ((curc + '\n' + line).length > 900 && curc) { chunks.push(curc); curc = line; } else curc = curc ? curc + '\n' + line : line; }
+  if (curc) chunks.push(curc);
+  try {
+    const parts = [];
+    for (const c of chunks) parts.push(await translate(c, 'auto', l.g));
+    ocrRes = {text: parts.map(x => x.text).join('\n'), roman: parts.map(x => x.roman).filter(Boolean).join(' '), lang: l};
+    $('ocrOut').innerHTML = `<div class="card"><div class="lg">${esc(l.n)}</div><div class="tx" style="white-space:pre-line">${esc(ocrRes.text)}</div>${ocrRes.roman ? `<div class="ro"><b>Phiên âm:</b> ${esc(ocrRes.roman)}</div>` : ''}<div class="acts"><button class="ic play" data-id="o0" aria-label="Đọc to">${SPK}</button><button class="ic cp" aria-label="Sao chép">${CPY}</button></div></div>`;
+    markPlay();
+  } catch (e) { $('ocrOut').innerHTML = ''; ocrSay('Dịch chưa được. Kiểm tra mạng rồi thử lại.', true); }
+};
+$('ocrOut').onclick = e => {
+  const b = e.target.closest('button'); if (!b || !ocrRes) return;
+  if (b.classList.contains('play')) speak(ocrRes.text, ocrRes.lang, 'o0');
+  else navigator.clipboard.writeText(ocrRes.text).then(() => toast('Đã chép bản dịch')).catch(() => {});
+};
+$('cSave').onclick = async () => {
+  if (!OCR) return;
+  try {
+    await OCR.addContact({name: $('cName').value.trim(), company: $('cCompany').value.trim(), title: $('cTitle').value.trim(), phone: $('cPhone').value.trim(), email: $('cEmail').value.trim(), web: $('cWeb').value.trim()});
+  } catch (e) { toast('Không mở được danh bạ: ' + ((e && e.message) || e), true); }
+};
+
 
 /* ---------- self check ---------- */
 async function diag() {
