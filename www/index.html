@@ -76,6 +76,8 @@ input[type=range]{width:100%;accent-color:var(--red)}
 .py{font-size:14px;color:var(--mute);font-weight:400}
 .hl button{width:100%;text-align:start;border:1.5px solid var(--line);background:var(--card);border-radius:12px;padding:10px 12px;margin-top:8px;display:grid;gap:2px}
 .hl .t{color:var(--mute);font-size:12px}
+.toast{position:fixed;left:12px;right:12px;bottom:calc(70px + env(safe-area-inset-bottom));background:#1b1a1c;color:#fff;border-radius:12px;padding:12px 14px;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.3);opacity:0;transform:translateY(10px);transition:.2s;pointer-events:none;z-index:9}
+.toast.on{opacity:1;transform:none}.toast.bad{background:#8f241e}
 .link{border:0;background:none;color:var(--red2);font-weight:600;min-height:40px}
 </style>
 </head>
@@ -141,6 +143,7 @@ input[type=range]{width:100%;accent-color:var(--red)}
 </section>
 
 </main>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
 <nav id="nav">
   <button data-v="tr" aria-current="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Dịch</button>
   <button data-v="ph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 5h16v11H9l-5 4z"/></svg>Câu mẫu</button>

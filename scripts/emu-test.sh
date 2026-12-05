@@ -1,15 +1,25 @@
 #!/bin/bash
-# Installs the APK on the emulator, opens it, and saves the app's self-check line and a screenshot.
+# Installs the APK on the emulator, opens it, drives it through DevTools, and saves logs and a screenshot.
 set -x
 adb install -r PhienDich.apk
+adb shell pm grant vn.zanh.phiendich android.permission.RECORD_AUDIO
 adb logcat -c
 adb shell monkey -p vn.zanh.phiendich -c android.intent.category.LAUNCHER 1
-sleep 25
+sleep 20
+SOCK=$(adb shell cat /proc/net/unix | grep -o 'webview_devtools_remote_[0-9]*' | head -1)
+echo "socket: $SOCK"
+if [ -n "$SOCK" ]; then
+  adb forward tcp:9222 localabstract:$SOCK
+  sleep 1
+  node scripts/cdp-test.js | tee cdp.txt
+fi
 adb exec-out screencap -p > emu-screen.png
 adb logcat -d > emu-full.txt
-grep -E "PD-DIAG|Capacitor/Console|Capacitor/Plugin|chromium|AndroidRuntime|FATAL" emu-full.txt | tail -200 > emu-log.txt
+grep -E "PD-DIAG|Capacitor/Console|Capacitor/Plugin|SpeechRecognition|TextToSpeech|AndroidRuntime|FATAL" emu-full.txt | tail -300 > emu-log.txt
 echo "===== DIAG ====="
 grep "PD-DIAG" emu-full.txt || echo "NO PD-DIAG LINE"
+echo "===== CDP ====="
+grep "CDP-TEST" cdp.txt
 echo "===== ERRORS ====="
-grep -E "Uncaught|ERROR|FATAL" emu-log.txt | tail -40
+grep -E "Uncaught|FATAL" emu-log.txt | tail -40
 exit 0

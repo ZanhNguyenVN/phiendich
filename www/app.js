@@ -52,12 +52,19 @@ function loadVoices() {
 }
 const langMatch = (v, l) => String(v.lang).toLowerCase().replace('_', '-').startsWith(l.t.slice(0, l.t.indexOf('-') > 0 ? l.t.indexOf('-') : 2).toLowerCase());
 function markPlay() { document.querySelectorAll('.play').forEach(b => b.classList.toggle('on', b.dataset.id === String(playing))); }
-async function stopSpeak() { playing = null; markPlay(); try { TTS ? await TTS.stop() : speechSynthesis.cancel(); } catch (e) {} }
+const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
+async function stopSpeak() { playing = null; markPlay(); try { TTS ? await withTimeout(TTS.stop(), 1500) : speechSynthesis.cancel(); } catch (e) {} }
 async function speak(text, lang, id) {
-  if (playing === id) { stopSpeak(); return; }
+  if (playing === id) { stopSpeak(); toast('Đã dừng đọc'); return; }
+  if (listening) resetMic('Đã dừng nghe để đọc');
   await stopSpeak();
-  if (listening) await stopMic();
+  if (TTS) {
+    let sup = true;
+    try { sup = (await withTimeout(TTS.isLanguageSupported({lang: lang.t}), 2500)).supported; } catch (e) {}
+    if (!sup) { toast('Máy chưa có giọng ' + lang.n + '. Vào "Cài đặt giọng đọc" → "Tải thêm giọng".', true); return; }
+  }
   playing = id; markPlay();
+  toast('Đang đọc ' + lang.n + '… (không nghe thấy thì tăng âm lượng nhạc/phương tiện)');
   const rate = +$('rate').value;
   const uri = vpref[lang.c];
   const vi = uri ? voices.findIndex(v => v.voiceURI === uri) : -1;
@@ -70,11 +77,13 @@ async function speak(text, lang, id) {
       await new Promise((res, rej) => { const u = new SpeechSynthesisUtterance(text); u.lang = lang.t; u.rate = rate; u.onend = res; u.onerror = e => rej(e.error); speechSynthesis.speak(u); });
     } else throw new Error('no tts');
   } catch (e) {
-    if (playing === id) note('Máy chưa đọc được ' + lang.n + ' (' + ((e && e.message) || e) + '). Mở "Cài đặt giọng đọc" → "Tải thêm giọng" để tải giọng ngôn ngữ này.');
+    if (playing === id) toast('Không đọc được ' + lang.n + ' (' + ((e && e.message) || e) + '). Vào "Cài đặt giọng đọc" → "Tải thêm giọng".', true);
   }
   if (playing === id) { playing = null; markPlay(); }
 }
-function note(t) { $('note').textContent = t; }
+function note(t) { $('note').textContent = t; if (t) toast(t); }
+let toastT = null;
+function toast(t, err) { const el = $('toast'); el.textContent = t; el.className = 'toast on' + (err ? ' bad' : ''); clearTimeout(toastT); toastT = setTimeout(() => el.className = 'toast', err ? 6000 : 3000); }
 
 /* ---------- voice settings ---------- */
 $('vLang').innerHTML = ALL.map(l => `<option value="${l.c}">${l.n}</option>`).join('');
@@ -153,39 +162,49 @@ function wave(a, f, p) { let d = ''; for (let x = 0; x <= 300; x += 5) { const e
 function loop() { ph += .15; amp += (tgt - amp) * .12; tgt = Math.max(.3, tgt * .96); $('w1').setAttribute('d', wave(amp, 2.2, ph)); $('w2').setAttribute('d', wave(amp * .7, 3.2, -ph)); raf = listening ? requestAnimationFrame(loop) : null; }
 loop();
 function setLive(on) { listening = on; $('booth').classList.toggle('live', on); if (on && !raf) loop(); }
-async function stopMic() { try { await SR.stop(); } catch (e) {} setLive(false); }
-let finishing = false;
-function finish() {
-  if (finishing) return; finishing = true; setTimeout(() => finishing = false, 1000);
-  setLive(false);
-  if ($('src').value.trim()) doTranslate(); else say('Không nghe rõ, bấm micro thử lại');
-}
+let micGen = 0, stopFallback = null, watchdog = null;
+function stopMicNow() { try { const p = SR && SR.stop(); if (p && p.catch) p.catch(() => {}); } catch (e) {} }   // the plugin never answers stop(): never await it
+function resetMic(msg, err) { micGen++; clearTimeout(stopFallback); clearTimeout(watchdog); setLive(false); stopMicNow(); if (msg) say(msg, err); }
+const MICERR = {'No match': 'Không nghe rõ, bấm micro nói lại', 'No speech input': 'Không nghe thấy tiếng nói, bấm micro thử lại', 'RecognitionService busy': 'Micro đang bận, bấm lại sau 1 giây', 'Network error': 'Lỗi mạng khi nhận giọng nói', 'Network timeout': 'Mạng chậm, bấm micro thử lại', 'Insufficient permissions': 'Chưa cấp quyền micro cho app', 'Audio recording error': 'Micro đang bị app khác dùng', 'error from server': 'Dịch vụ giọng nói lỗi, thử lại'};
 if (SR) {
-  let quiet = null;
-  SR.addListener('partialResults', d => {
-    last = (d && d.matches && d.matches[0]) || ''; $('src').value = base + last; tgt = 1;
-    clearTimeout(quiet);
-    quiet = setTimeout(async () => { if (listening && last) { await stopMic(); finish(); } }, 2500);
+  SR.addListener('listeningState', d => {
+    if (!listening || !d) return;
+    if (d.status === 'started') { say('Đang nghe… (đã nhận tiếng)'); tgt = 1; }
+    if (d.status === 'stopped') say('Đang nhận dạng…');
   });
-  SR.addListener('listeningState', d => { if (d && d.status === 'stopped' && listening) finish(); });
 }
 $('mic').onclick = async () => {
-  if (listening) { say('Đang xử lý…'); await stopMic(); finish(); return; }
+  if (listening) {
+    say('Đang nhận dạng…'); stopMicNow();
+    const g = micGen;
+    stopFallback = setTimeout(() => { if (listening && g === micGen) resetMic('Không nhận được kết quả, bấm micro nói lại'); }, 5000);
+    return;
+  }
   if (!SR) { say('Micro chỉ dùng được trong app Android. Hãy gõ chữ.', true); return; }
   try {
-    const a = await SR.available();
+    const a = await withTimeout(SR.available(), 4000);
     if (!a || !a.available) { say('Máy chưa có dịch vụ nhận giọng nói (cần app Google)', true); return; }
     let p = await SR.checkPermissions();
     if (p.speechRecognition !== 'granted') { p = await SR.requestPermissions(); if (p.speechRecognition !== 'granted') { say('Bạn chưa cho phép dùng micro', true); return; } }
-    await stopSpeak();
-    base = $('src').value.trim(); if (base) base += ' '; last = '';
-    setLive(true);
-    say(mode === 'me' ? 'Đang nghe… hãy nói tiếng Việt' : 'Đang nghe người kia nói…');
-    const lang = mode === 'me' ? VI.t : byC($('themLang').value).t;
-    const r = await SR.start({language: lang, partialResults: true, popup: false, maxResults: 1});
-    if (r && r.matches && r.matches[0]) { $('src').value = base + r.matches[0]; }
+  } catch (e) { say('Lỗi micro: ' + ((e && e.message) || e), true); return; }
+  stopSpeak();
+  const g = ++micGen;
+  base = $('src').value.trim(); if (base) base += ' ';
+  setLive(true);
+  say(mode === 'me' ? 'Đang nghe… hãy nói tiếng Việt' : 'Đang nghe người kia nói…');
+  watchdog = setTimeout(() => { if (listening && g === micGen) resetMic('Hết thời gian nghe, bấm micro nói lại'); }, 30000);
+  const lang = mode === 'me' ? VI.t : byC($('themLang').value).t;
+  try {
+    const r = await SR.start({language: lang, partialResults: false, popup: false, maxResults: 1});
+    if (g !== micGen) return;
+    clearTimeout(stopFallback); clearTimeout(watchdog); setLive(false);
+    const text = (r && r.matches && r.matches[0]) || '';
+    if (text) { $('src').value = base + text; doTranslate(); }
+    else say('Không nghe rõ, bấm micro nói lại');
   } catch (e) {
-    setLive(false); say('Lỗi micro: ' + ((e && e.message) || e), true);
+    if (g !== micGen) return;
+    const m = (e && e.message) || String(e);
+    resetMic(MICERR[m] || ('Lỗi micro: ' + m), true);
   }
 };
 
@@ -268,6 +287,7 @@ async function diag() {
   try { d.srAvail = SR ? (await SR.available()).available : null; } catch (e) { d.srAvail = 'ERR ' + ((e && e.message) || e); }
   try { d.voices = TTS ? ((await TTS.getSupportedVoices()).voices || []).length : null; } catch (e) { d.voices = 'ERR ' + ((e && e.message) || e); }
   try { d.enTTS = TTS ? (await TTS.isLanguageSupported({lang: 'en-US'})).supported : null; } catch (e) { d.enTTS = 'ERR ' + ((e && e.message) || e); }
+  try { if (TTS) { await withTimeout(TTS.speak({text: 'ok', lang: 'en-US', rate: 1, pitch: 1, volume: 0}), 8000); d.ttsSpeak = 'ok'; } } catch (e) { d.ttsSpeak = 'ERR ' + ((e && e.message) || e); }
   try { d.tr = (await translate('xin chào', 'vi', 'en')).text; } catch (e) { d.tr = 'ERR ' + ((e && e.message) || e); }
   console.log('PD-DIAG ' + JSON.stringify(d));
   return d;
