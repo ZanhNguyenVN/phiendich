@@ -20,6 +20,7 @@ async function main() {
   const log = (label, v) => console.log('CDP-TEST', label, JSON.stringify(v));
 
   await sleep(1000);
+  await ev(`(() => { const s = document.getElementById('micEng'); s.value = 'app'; s.dispatchEvent(new Event('change')); })()`);
   log('start', await state());
 
   // 1) mic: start, then stop by tapping again
@@ -95,6 +96,7 @@ async function main() {
   await ev(`document.querySelector('#nav button[data-v=ph]').click()`);
   await sleep(300);
   log('RESULT phrase-groups', await ev(`document.querySelectorAll('#phGroups .chip').length + ' groups / ' + document.querySelectorAll('#phTopics .chip').length + ' sub-topics'`));
+  log('RESULT engine-at-end', await ev(`document.getElementById('micEng').value`));
   ws.close();
 }
 main().catch(e => { console.log('CDP-TEST ERROR', e && e.message); }).finally(() => process.exit(0));

@@ -26,7 +26,7 @@ grep "CDP-TEST" cdp.txt
 echo "===== ALARMS ====="
 adb shell dumpsys alarm | grep -i -A2 "vn.zanh.phiendich" | head -20
 echo "===== APP LOG TAIL ====="
-grep -iE "phiendich|AndroidRuntime|FATAL|Capacitor/Console|crash|ANR" emu-full.txt | tail -60
+grep -iE "recognition service|phiendich|AndroidRuntime|FATAL|Capacitor/Console|crash|ANR" emu-full.txt | tail -60
 echo "===== ERRORS ====="
 grep -E "Uncaught|FATAL" emu-log.txt | tail -40
 exit 0

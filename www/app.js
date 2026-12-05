@@ -209,7 +209,13 @@ function requestStop(g, wait) {
   clearTimeout(hardStop);
   hardStop = setTimeout(() => { if (listening && g === micGen) endMic(g); }, wait);
 }
-const MICERR = {'RecognitionService busy': 'Micro đang bận, bấm lại sau 1 giây', 'Network error': 'Lỗi mạng khi nhận giọng nói', 'Network timeout': 'Mạng chậm, bấm micro thử lại', 'Insufficient permissions': 'Chưa cấp quyền micro cho app', 'Audio recording error': 'Micro đang bị app khác dùng', 'error from server': 'Dịch vụ giọng nói lỗi, thử lại'};
+// 'app' = listen inside the app; 'popup' = Google's voice dialog (works on phones whose built-in recognizer lacks Vietnamese)
+let micEngine = S('micEngine') || 'app', inDialog = false, fastFails = 0;   // fastFails counts instant failures across taps
+function setEngine(e, why) { micEngine = e; W('micEngine', e); $('micEng').value = e; if (why) toast(why); }
+$('micEng').value = micEngine;
+$('micEng').onchange = () => setEngine($('micEng').value);
+const codeOf = m => { const x = /Error code (\d+)/.exec(m); return x ? +x[1] : null; };
+const MICERR = {'Error code 12': 'Máy chưa hỗ trợ nhận tiếng này', 'Error code 13': 'Máy chưa tải gói ngôn ngữ này', 'Error code 10': 'Gửi yêu cầu quá nhanh, thử lại sau vài giây', 'Error code 11': 'Mất kết nối dịch vụ giọng nói', 'Client side error': 'Dịch vụ giọng nói bị lỗi', 'RecognitionService busy': 'Micro đang bận, bấm lại sau 1 giây', 'Network error': 'Lỗi mạng khi nhận giọng nói', 'Network timeout': 'Mạng chậm, bấm micro thử lại', 'Insufficient permissions': 'Chưa cấp quyền micro cho app', 'Audio recording error': 'Micro đang bị app khác dùng', 'error from server': 'Dịch vụ giọng nói lỗi, thử lại'};
 if (SR) {
   SR.addListener('listeningState', d => {
     if (!listening || !d) return;
@@ -237,25 +243,43 @@ $('mic').onclick = async () => {
   const upd = () => {
     if (g !== micGen || !listening) return;
     if (!stopReq) say(who + ' · còn ' + Math.max(0, Math.ceil((deadline - Date.now()) / 1000)) + ' giây · bấm micro để dừng');
-    if (Date.now() >= deadline && !stopReq) requestStop(g, 6000);
+    if (Date.now() >= deadline && !stopReq) { if (inDialog) stopReq = true; else requestStop(g, 6000); }
   };
   upd(); tick = setInterval(upd, 500);
   const lang = mode === 'me' ? VI.t : byC($('themLang').value).t;
-  let busyTries = 0;
+  let busyTries = 0, errs = 0, engine = micEngine;
   while (g === micGen) {
+    const t0 = Date.now();
     try {
-      const r = await SR.start({language: lang, partialResults: false, popup: false, maxResults: 1});
+      let r;
+      if (engine === 'popup') {
+        inDialog = true;
+        r = await SR.start({language: lang, popup: true, maxResults: 1, prompt: mode === 'me' ? 'Hãy nói tiếng Việt' : 'Mời nói'});
+        inDialog = false;
+      } else {
+        r = await SR.start({language: lang, partialResults: false, popup: false, maxResults: 1});
+      }
       if (g !== micGen) return;
       const t = (r && r.matches && r.matches[0]) || '';
-      if (t) { heard += (heard ? ' ' : '') + t; $('src').value = base + heard; tgt = 1; }
+      if (t) { heard += (heard ? ' ' : '') + t; $('src').value = base + heard; tgt = 1; errs = 0; fastFails = 0; }
+      else if (engine === 'app' && !stopReq && Date.now() - t0 < 1500 && ++fastFails >= 2) { engine = 'popup'; setEngine('popup', 'Máy này nghe trong app không ổn định, đã chuyển sang hộp thoại nghe của Google'); continue; }
       if (!timed || stopReq || Date.now() >= deadline) break;
     } catch (e) {
+      inDialog = false;
       if (g !== micGen) return;
       const m = (e && e.message) || String(e);
       const silent = m === 'No match' || m === 'No speech input';
+      if (engine === 'popup') { if (/^-?\d+$/.test(m) || silent) break; resetMic('Hộp thoại Google lỗi: ' + (MICERR[m] || m), true); return; }   // a bare number = dialog closed
+      const quick = Date.now() - t0 < 1500;
       if (m === 'RecognitionService busy' && busyTries++ < 3 && !stopReq) { await pause(600); continue; }
-      if (timed && silent && !stopReq && Date.now() < deadline) { await pause(150); continue; }   // a pause inside the chosen time: keep listening
-      if (!silent && !stopReq) { resetMic(MICERR[m] || ('Lỗi micro: ' + m), true); return; }
+      // the in-app recognizer does not work on this phone: use Google's voice dialog instead
+      const code = codeOf(m);
+      if (!stopReq && ((!silent && code !== 10 && code !== 11) || (quick && ++fastFails >= 2))) {
+        engine = 'popup'; setEngine('popup', 'Máy này nghe trong app không ổn định, đã chuyển sang hộp thoại nghe của Google');
+        continue;
+      }
+      if (timed && !stopReq && Date.now() < deadline && ++errs < 8) { await pause(silent ? 150 : 700); continue; }   // pauses or short hiccups inside the chosen time: keep listening
+      if (!silent && !stopReq) { resetMic('Lỗi micro: ' + (MICERR[m] || m), true); return; }
       break;
     }
     await pause(150);   // let the recognizer close before listening again
