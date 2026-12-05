@@ -7,13 +7,10 @@
 <link rel="stylesheet" href="fonts.css">
 <style>
 /* Night-indigo booth, jade seal, moon gold. Be Vietnam Pro for reading, Bricolage Grotesque for titles and numbers. */
-:root{color-scheme:light dark;
---bg:light-dark(#edf0f6,#0e1427);--card:light-dark(#fff,#172038);--card2:light-dark(#f4f6fa,#1e2743);
---ink:light-dark(#141b30,#e9ecf6);--mute:light-dark(#5a6582,#97a0bf);--line:light-dark(#d8dee9,#2a3453);
---jade:light-dark(#0b8467,#38cba5);--onjade:light-dark(#fff,#062a20);--jadeSoft:light-dark(#d9f1e9,#15392f);
---gold:light-dark(#9d6f0c,#ebba4f);--goldSoft:light-dark(#f5ead0,#3a311d);--bad:light-dark(#c42d3a,#ff7c84);
---night:#131b32;--night2:#1d2746;--nline:#34416b;--nink:#eef1fa;--nmute:#a5aecb;--seal:#38cba5;--sealDeep:#0d7a60;
+:root{color-scheme:light dark;--bg:#edf0f6;--card:#fff;--card2:#f4f6fa;--ink:#141b30;--mute:#5a6582;--line:#d8dee9;--jade:#0b8467;--onjade:#fff;--jadeSoft:#d9f1e9;--gold:#9d6f0c;--goldSoft:#f5ead0;--bad:#c42d3a;--night:#131b32;--night2:#1d2746;--nline:#34416b;--nink:#eef1fa;--nmute:#a5aecb;--seal:#38cba5;--sealDeep:#0d7a60;
 --fui:'Be Vietnam Pro',system-ui,-apple-system,Roboto,sans-serif;--fdisp:'Bricolage Grotesque','Be Vietnam Pro',system-ui,sans-serif}
+/* the dark theme is a media query because older Android WebViews (phones without Google Play) skip the newer colour function */
+@media (prefers-color-scheme:dark){:root{--bg:#0e1427;--card:#172038;--card2:#1e2743;--ink:#e9ecf6;--mute:#97a0bf;--line:#2a3453;--jade:#38cba5;--onjade:#062a20;--jadeSoft:#15392f;--gold:#ebba4f;--goldSoft:#3a311d;--bad:#ff7c84}}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%}
 body{background:var(--bg);color:var(--ink);font:400 16px/1.5 var(--fui);overflow-x:clip}
@@ -24,7 +21,7 @@ button{cursor:pointer}
 main{flex:1;overflow-y:auto;padding:14px 14px 28px}
 .view{display:none}.view.on{display:block}
 .vh{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:2px 2px 12px;min-height:44px}
-h1{font:800 29px/1.1 var(--fdisp);letter-spacing:-.025em;margin:0}
+h1{font:800 clamp(24px,7.4vw,29px)/1.1 var(--fdisp);letter-spacing:-.025em;margin:0}
 h2{font:600 20px/1.25 var(--fdisp);letter-spacing:-.01em;margin:20px 2px 10px}
 h3.ph{font:600 15px/1.3 var(--fui);margin:18px 2px 0;color:var(--mute)}
 .chips{display:flex;flex-wrap:wrap;gap:7px}
@@ -80,7 +77,7 @@ nav button[aria-current=true] span{background:var(--jadeSoft);color:var(--jade)}
 /* the interpreter's booth: always night, whatever the phone theme */
 .booth{background:var(--night);color:var(--nink);border-radius:28px;padding:14px 14px 16px;position:relative;overflow:hidden}
 .modes{display:grid;grid-template-columns:1fr 1fr;background:var(--night2);border-radius:999px;padding:4px;gap:4px}
-.modes button{border:0;background:transparent;color:var(--nmute);border-radius:999px;min-height:42px;font-weight:600;font-size:14px}
+.modes button{border:0;background:transparent;color:var(--nmute);border-radius:999px;min-height:42px;font-weight:600;font-size:14px;white-space:nowrap;padding:0 6px;overflow:hidden;text-overflow:ellipsis}
 .modes button[aria-pressed=true]{background:var(--nink);color:var(--night)}
 .them{display:none;margin-top:10px;font-size:14px;align-items:center;gap:10px;color:var(--nmute)}
 .them select{background:var(--night2);color:var(--nink);border:1px solid var(--nline);min-height:42px;flex:1}
@@ -101,8 +98,8 @@ nav button[aria-current=true] span{background:var(--jadeSoft);color:var(--jade)}
 .status{font-weight:500;font-size:14px;min-height:1.5em;text-align:center;color:var(--nmute);padding:0 6px}
 .live .status{color:var(--nink)}
 .booth .err{color:#ff9aa1!important}
-.mms{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:12px 0 2px}
-.mm{border:1px solid var(--nline);background:transparent;color:var(--nmute);border-radius:999px;min-height:34px;padding:0 13px;font-size:13px;font-weight:600}
+.mms{display:flex;gap:6px;justify-content:center;margin:12px 0 2px}
+.mm{border:1px solid var(--nline);background:transparent;color:var(--nmute);border-radius:999px;min-height:34px;padding:0 10px;font-size:13px;font-weight:600;white-space:nowrap;flex:0 1 auto}
 .mm[aria-pressed=true]{background:var(--night2);color:var(--seal);border-color:var(--seal)}
 .src{width:100%;min-height:88px;resize:vertical;border:1px solid var(--nline);border-radius:16px;padding:12px 14px;background:var(--night2);color:var(--nink);font-size:17px;margin-top:12px}
 .src::placeholder{color:var(--nmute)}
@@ -229,7 +226,7 @@ details.set summary{min-height:48px;display:flex;align-items:center;font-weight:
 
 <!-- HISTORY (opened from the translate screen) -->
 <section class="view" id="v-hi">
-  <div class="vh"><button class="ic" id="histBack" aria-label="Quay lại dịch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg></button><h1 style="flex:1">Lịch sử dịch</h1><button class="link" id="hClr">Xoá hết</button></div>
+  <div class="vh"><button class="ic" id="histBack" aria-label="Quay lại dịch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg></button><h1 style="flex:1">Lịch sử</h1><button class="link" id="hClr">Xoá hết</button></div>
   <div class="hl" id="hist"></div>
 </section>
 
