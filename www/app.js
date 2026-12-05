@@ -16,8 +16,7 @@ const Cap = (CX && CX.Capacitor) || window.Capacitor;
 const native = !!(Cap && Cap.isNativePlatform && Cap.isNativePlatform());
 const SR = native ? (window.capacitorSpeechRecognition && window.capacitorSpeechRecognition.SpeechRecognition) || null : null;
 const TTS = native ? (window.capacitorTextToSpeech && window.capacitorTextToSpeech.TextToSpeech) || null : null;
-const VOSK = native && CX && CX.registerPlugin ? CX.registerPlugin('VoskSpeech') : null;   // offline recognizer inside the app
-window.__vosk = VOSK;   // used by the automatic emulator test
+try { ['pd_groqKey', 'pd_micEngine3', 'pd_micEngine', 'pd_micEngine2'].forEach(k => localStorage.removeItem(k)); } catch (e) {}   // settings of the removed recognizers
 
 /* ---------- translation (free: Google gtx, fallback MyMemory) ---------- */
 async function gtrans(text, sl, tl) {
@@ -174,7 +173,6 @@ $('rate').value = S('rate') || 1; $('rateV').textContent = (+$('rate').value).to
 $('rate').oninput = () => { $('rateV').textContent = (+$('rate').value).toFixed(1) + '×'; W('rate', $('rate').value); };
 $('ttsSrc').value = S('ttsSrc') || 'auto';
 $('ttsSrc').onchange = () => W('ttsSrc', $('ttsSrc').value);
-document.querySelector('details.set').addEventListener('toggle', e => { if (e.target.open) { voskInfo().then(t => { $('voskInfo').textContent = t; }); showEngine(); } });
 $('auto').checked = !!S('auto'); $('auto').onchange = () => W('auto', $('auto').checked);
 
 /* ---------- translate view ---------- */
@@ -249,26 +247,18 @@ $('micModes').onclick = e => { const b = e.target.closest('.mm'); if (!b || list
 drawMicModes();
 function stopMicNow() { try { const p = SR && SR.stop(); if (p && p.catch) p.catch(() => {}); } catch (e) {} }   // the plugin never answers stop(): never await it
 function clearMicTimers() { clearInterval(tick); clearTimeout(hardStop); }
-function resetMic(msg, err) { micGen++; clearMicTimers(); setLive(false); if (wState) { wState = null; try { const p = VOSK.recordStop(); if (p && p.catch) p.catch(() => {}); } catch (e) {} } if (voskState) { voskState = null; try { const p = VOSK.cancel(); if (p && p.catch) p.catch(() => {}); } catch (e) {} } else stopMicNow(); if (msg) say(msg, err); }
+function resetMic(msg, err) { micGen++; clearMicTimers(); setLive(false); stopMicNow(); if (msg) say(msg, err); }
 function endMic(g) {
   if (g !== micGen) return;
-  voskState = null;
   micGen++; clearMicTimers(); setLive(false);
   if (heard) doTranslate(); else say('Không nghe rõ, bấm micro nói lại');
 }
 function requestStop(g, wait) {
-  if (wState) { finishWhisper(g); return; }
-  stopReq = true; if (voskState) stopVosk(); else stopMicNow();
+  stopReq = true; stopMicNow();
   clearTimeout(hardStop);
   hardStop = setTimeout(() => { if (listening && g === micGen) endMic(g); }, wait);
 }
-// 'app' = listen inside the app; 'popup' = Google's voice dialog (works on phones whose built-in recognizer lacks Vietnamese)
-let micEngine = S('micEngine3') || 'auto', inDialog = false, fastFails = 0;   // fastFails counts instant failures across taps
-function setEngine(e, why) { micEngine = e; W('micEngine3', e); $('micEng').value = e; if (why) toast(why); }
-$('micEng').value = micEngine;
-$('micEng').onchange = () => setEngine($('micEng').value);
-const codeOf = m => { const x = /Error code (\d+)/.exec(m); return x ? +x[1] : null; };
-const MICERR = {'Error code 12': 'Máy chưa hỗ trợ nhận tiếng này', 'Error code 13': 'Máy chưa tải gói ngôn ngữ này', 'Error code 10': 'Gửi yêu cầu quá nhanh, thử lại sau vài giây', 'Error code 11': 'Mất kết nối dịch vụ giọng nói', 'Client side error': 'Dịch vụ giọng nói bị lỗi', 'RecognitionService busy': 'Micro đang bận, bấm lại sau 1 giây', 'Network error': 'Lỗi mạng khi nhận giọng nói', 'Network timeout': 'Mạng chậm, bấm micro thử lại', 'Insufficient permissions': 'Chưa cấp quyền micro cho app', 'Audio recording error': 'Micro đang bị app khác dùng', 'error from server': 'Dịch vụ giọng nói lỗi, thử lại'};
+const MICERR = {'RecognitionService busy': 'Micro đang bận, bấm lại sau 1 giây', 'Network error': 'Lỗi mạng khi nhận giọng nói', 'Network timeout': 'Mạng chậm, bấm micro thử lại', 'Insufficient permissions': 'Chưa cấp quyền micro cho app', 'Audio recording error': 'Micro đang bị app khác dùng', 'error from server': 'Dịch vụ giọng nói lỗi, thử lại'};
 if (SR) {
   SR.addListener('listeningState', d => {
     if (!listening || !d) return;
@@ -276,193 +266,8 @@ if (SR) {
     if (d.status === 'stopped' && micMode === 'auto') say('Đang nhận dạng…');
   });
 }
-/* ---------- offline recognizer (Vosk) ---------- */
-const VOSK_MODELS = {en: 'vosk-model-small-en-us-0.15', zh: 'vosk-model-small-cn-0.22', ja: 'vosk-model-small-ja-0.22', ko: 'vosk-model-small-ko-0.22', fr: 'vosk-model-small-fr-0.22', de: 'vosk-model-small-de-0.15', es: 'vosk-model-small-es-0.42', ru: 'vosk-model-small-ru-0.22', pt: 'vosk-model-small-pt-0.3', it: 'vosk-model-small-it-0.22', tr: 'vosk-model-small-tr-0.3', hi: 'vosk-model-small-hi-0.22', nl: 'vosk-model-small-nl-0.22'};
-const VOSK_MB = {en: 40, zh: 42, ja: 48, ko: 82, fr: 41, de: 45, es: 39, ru: 45, pt: 31, it: 48, tr: 35, hi: 42, nl: 39};
-let voskState = null;   // the listening session the Vosk events belong to
-function stopVosk() { try { const p = VOSK.stop(); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
-if (VOSK) {
-  VOSK.addListener('partial', d => { if (!voskState) return; const p = (d && d.text) || ''; $('src').value = base + heard + (heard && p ? ' ' : '') + p; if (p) { tgt = 1; voskState.spoke = true; } });
-  VOSK.addListener('result', d => {
-    if (!voskState) return;
-    const t = (d && d.text) || '';
-    if (t) { heard += (heard ? ' ' : '') + t; $('src').value = base + heard; tgt = 1; }
-    if (t && !voskState.timed && !stopReq) { say('Đang nhận dạng…'); requestStop(voskState.g, 4000); }   // "Tự dừng": the first pause ends it
-  });
-  VOSK.addListener('final', d => {
-    if (!voskState) return;
-    const t = (d && d.text) || '';
-    if (t) { heard += (heard ? ' ' : '') + t; $('src').value = base + heard; }
-    const g = voskState.g; voskState = null; endMic(g);
-  });
-  VOSK.addListener('error', d => { if (!voskState) return; voskState = null; resetMic('Lỗi micro: ' + ((d && d.message) || ''), true); });
-  VOSK.addListener('download', d => {
-    const n = (byC(d.lang) || {n: d.lang}).n;
-    say('Đang tải gói nghe ' + n + '… ' + (d.total > 0 ? Math.round(d.received * 100 / d.total) + '%' : Math.round(d.received / 1048576) + ' MB'));
-  });
-}
-async function voskStart() {
-  const lc = mode === 'me' ? 'vi' : $('themLang').value;
-  const ln = byC(lc).n;
-  if (lc !== 'vi' && !VOSK_MODELS[lc]) { say('Chưa có gói nghe offline cho ' + ln + '. Hãy gõ hoặc dán chữ vào ô.', true); return; }
-  try {
-    const st = await withTimeout(VOSK.status(), 5000);
-    if (!(st && st.installed && st.installed[lc])) {
-      if (!window.confirm('Cần tải gói nghe ' + ln + ' (khoảng ' + VOSK_MB[lc] + ' MB, chỉ tải một lần) để nghe offline. Tải ngay?')) { say('Bấm micro để nói'); return; }
-      say('Đang tải gói nghe ' + ln + '…');
-      await VOSK.download({lang: lc, url: 'https://alphacephei.com/vosk/models/' + VOSK_MODELS[lc] + '.zip'});
-      toast('Đã tải xong gói nghe ' + ln);
-    }
-  } catch (e) { say('Không tải được gói nghe: ' + ((e && e.message) || e), true); return; }
-  stopSpeak();
-  const g = ++micGen, timed = micMode !== 'auto';
-  stopReq = false; heard = '';
-  base = $('src').value.trim(); if (base) base += ' ';
-  setLive(true);
-  voskState = {g, timed, spoke: false};
-  say('Đang mở bộ nghe…');
-  try { await VOSK.start({lang: lc}); }
-  catch (e) {
-    if (g !== micGen) return;
-    const m = (e && e.message) || String(e);
-    resetMic(m === 'permission_denied' ? 'Bạn chưa cho phép dùng micro' : 'Lỗi micro: ' + m, true);
-    return;
-  }
-  if (g !== micGen) return;
-  deadline = Date.now() + (timed ? +micMode : 15) * 1000;
-  const who = 'Đang nghe ' + (mode === 'me' ? 'tiếng Việt' : ln);
-  const upd = () => {
-    if (g !== micGen || !listening) return;
-    if (!stopReq) say(who + ' · còn ' + Math.max(0, Math.ceil((deadline - Date.now()) / 1000)) + ' giây · bấm micro để dừng');
-    if (Date.now() >= deadline && !stopReq) requestStop(g, 4000);
-  };
-  upd(); tick = setInterval(upd, 500);
-}
-async function voskInfo() {
-  if (!VOSK) return 'Bộ nghe offline: chỉ có trong app Android';
-  try {
-    const st = await withTimeout(VOSK.status(), 4000);
-    const have = Object.keys(st.installed || {}).filter(k => st.installed[k]).map(k => byC(k).n.replace('Tiếng ', ''));
-    return 'Gói nghe offline đã có: ' + (have.join(', ') || 'chưa có');
-  } catch (e) { return 'Bộ nghe offline: lỗi (' + ((e && e.message) || e) + ')'; }
-}
-
-/* ---------- engine choice + Whisper (Groq, free tier) ---------- */
-let hasGoogle = null;
-const groqKey = () => (S('groqKey') || '').trim();
-async function resolveEngine() {
-  if (micEngine !== 'auto') return micEngine;
-  if (hasGoogle === null && VOSK) { try { hasGoogle = !!(await withTimeout(VOSK.hasGoogle(), 3000)).google; } catch (e) { hasGoogle = false; } }
-  if (hasGoogle) return 'app';            // phones with Google: Google's recognizer (most accurate, free)
-  if (groqKey() && VOSK) return 'whisper';  // no Google: Whisper over the internet
-  return VOSK ? 'vosk' : 'app';             // otherwise: offline recognizer
-}
-const ENGINE_NAME = {app: 'Google / dịch vụ của máy', popup: 'Hộp thoại Google', vosk: 'Bộ nghe offline', whisper: 'Whisper qua mạng'};
-const WHISPER_PROMPT_VI = 'Câu nói tiếng Việt có dấu, có thể có từ trong game như Vạn Tượng Kỳ, Lý Bạch, GG.';
-let wState = null;   // current Whisper recording session
-let whLast = null;   // what the last Whisper try heard (shown when nothing came back; read by the emulator test)
-if (VOSK) {
-  VOSK.addListener('level', d => {
-    if (!wState || wState.finishing) return;
-    const v = wState.vad;
-    PDVad.step(v, (d && d.rms) || 0, Date.now());
-    if (d && d.src) wState.src = d.src;
-    tgt = Math.max(.3, Math.min(1, .3 + v.loud * .7));   // the wave follows your voice
-  });
-}
-async function whisperStart() {
-  const key = groqKey();
-  if (!key) { say('Chưa có khóa Groq. Mở "Cài đặt micro và giọng đọc" để dán khóa.', true); document.querySelector('details.set').open = true; return; }
-  stopSpeak();
-  const g = ++micGen, timed = micMode !== 'auto';
-  stopReq = false; heard = '';
-  base = $('src').value.trim(); if (base) base += ' ';
-  setLive(true);
-  wState = {g, timed, key, vad: PDVad.create(), src: ''};
-  say('Đang mở micro…');
-  try { await VOSK.recordStart(window.__whFile ? {file: window.__whFile} : {}); }
-  catch (e) { if (g !== micGen) return; const m = (e && e.message) || String(e); resetMic(m === 'permission_denied' ? 'Bạn chưa cho phép dùng micro' : 'Lỗi micro: ' + m, true); return; }
-  if (g !== micGen || !wState) return;
-  deadline = Date.now() + (timed ? +micMode : 20) * 1000;
-  const who = 'Đang nghe ' + (mode === 'me' ? 'tiếng Việt' : byC($('themLang').value).n);
-  const upd = () => {
-    if (!wState || wState.g !== g || wState.finishing) return;
-    const v = wState.vad;
-    say(who + ' · còn ' + Math.max(0, Math.ceil((deadline - Date.now()) / 1000)) + ' giây · ' + (v.spoke ? 'đang nghe thấy bạn' : 'cứ nói đi') + ' · bấm Dừng & dịch khi nói xong');
-    if (Date.now() >= deadline) finishWhisper(g);
-    else if (!timed && v.spoke && Date.now() - v.lastVoice > 1300) finishWhisper(g);   // "Tự dừng": 1.3 s of quiet after you spoke
-  };
-  upd(); tick = setInterval(upd, 250);
-}
-async function finishWhisper(g) {
-  if (!wState || wState.g !== g || wState.finishing) return;
-  wState.finishing = true;
-  clearMicTimers();
-  setLive(false);
-  say('Đang nhận dạng bằng Whisper…');
-  const v = wState.vad, key = wState.key;
-  let rec = null;
-  try { rec = await withTimeout(VOSK.recordStop(), 5000); } catch (e) {}
-  const secs = rec && rec.seconds ? rec.seconds : 0;
-  const peak = Math.round(Math.max(v.peak, (rec && rec.peak) || 0));
-  whLast = {spoke: v.spoke, peak, secs: +secs.toFixed(1), gain: rec && rec.gain, src: (rec && rec.src) || wState.src, text: null};
-  const info = '(ghi ' + secs.toFixed(1) + ' giây, độ to ' + peak + ')';
-  if (g !== micGen) return;
-  // the mic gave no sound at all: another app (Jovi/BlueLM, a call, a screen recorder) is holding it
-  if (PDVad.silent(v) && (!rec || !rec.peak || rec.peak < PDVad.SILENT_PEAK)) {
-    wState = null; micGen++;
-    say('Micro không thu được tiếng nào ' + info + '. Có thể Jovi/BlueLM hoặc app khác đang giữ micro: tắt "Hey Jovi"/trợ lý giọng nói rồi thử lại.', true);
-    return;
-  }
-  if (secs > 0 && secs < 0.5) { wState = null; micGen++; say('Bản ghi quá ngắn, bấm micro và nói lâu hơn một chút', true); return; }
-  // always send what was recorded, even if the detector was unsure: Whisper decides
-  const lang = mode === 'me' ? 'vi' : $('themLang').value;
-  const prompt = mode === 'me' ? WHISPER_PROMPT_VI : '';
-  try {
-    const r = await withTimeout(VOSK.transcribe({key, lang, prompt, model: 'whisper-large-v3'}), 60000);
-    if (g !== micGen) return;
-    let t = ((r && r.text) || '').trim();
-    whLast.text = t;
-    if (PDVad.invented(t, prompt, v.spoke)) t = '';
-    wState = null;
-    if (!t) { micGen++; say('Whisper không nghe ra câu nào ' + info + '. Nói to, rõ và gần micro hơn rồi thử lại.', true); return; }
-    heard = t;
-    $('src').value = base + heard;
-    endMic(g);
-  } catch (e) {
-    if (g !== micGen) return;
-    wState = null;
-    const m = (e && e.message) || String(e);
-    whLast.err = m.slice(0, 120);
-    const msg = /HTTP 401|HTTP 403/.test(m) ? 'Khóa Groq không đúng hoặc đã bị xoá. Kiểm tra lại trong Cài đặt.'
-      : /HTTP 429/.test(m) ? 'Tạm hết lượt miễn phí của Groq, đợi một lát rồi thử lại (hoặc chọn Bộ nghe offline).'
-      : /HTTP 4|HTTP 5/.test(m) ? 'Groq báo lỗi: ' + m.slice(0, 120)
-      : 'Không gửi được bản ghi, kiểm tra mạng. (' + m.slice(0, 80) + ')';
-    micGen++; say(msg, true);
-  }
-}
-// key settings
-$('groqKey').value = groqKey();
-$('groqSave').onclick = async () => {
-  const k = $('groqKey').value.trim();
-  W('groqKey', k);
-  if (!k) { $('groqNote').textContent = 'Đã xoá khóa. App sẽ dùng bộ nghe offline.'; return; }
-  $('groqNote').textContent = 'Đang kiểm tra khóa…';
-  try {
-    const r = await withTimeout(CX.CapacitorHttp.request({url: 'https://api.groq.com/openai/v1/models', method: 'GET', headers: {Authorization: 'Bearer ' + k}}), 15000);
-    $('groqNote').textContent = r.status === 200 ? '✓ Khóa dùng được. Từ giờ micro sẽ nghe bằng Whisper khi máy không có Google.' : r.status === 401 ? '✗ Khóa không đúng, hãy chép lại.' : 'Đã lưu khóa (Groq trả về mã ' + r.status + ').';
-  } catch (e) { $('groqNote').textContent = 'Đã lưu khóa nhưng chưa kiểm tra được (cần mạng).'; }
-  showEngine();
-};
-async function showEngine() { const e = await resolveEngine(); $('engNow').textContent = 'Đang dùng: ' + (ENGINE_NAME[e] || e) + (micEngine === 'auto' ? ' (tự động chọn)' : ''); }
-$('micEng').addEventListener('change', showEngine);
-window.__wh = {resolveEngine, finishWhisper, last: () => whLast};
-
 $('mic').onclick = async () => {
   if (listening) { say('Đang nhận dạng…'); requestStop(micGen, 5000); return; }
-  const eng = await resolveEngine();
-  if (eng === 'whisper' && VOSK) { whisperStart(); return; }
-  if (eng === 'vosk' && VOSK) { voskStart(); return; }
   if (!SR) { say('Micro chỉ dùng được trong app Android. Hãy gõ chữ.', true); return; }
   try {
     const a = await withTimeout(SR.available(), 4000);
@@ -481,43 +286,25 @@ $('mic').onclick = async () => {
   const upd = () => {
     if (g !== micGen || !listening) return;
     if (!stopReq) say(who + ' · còn ' + Math.max(0, Math.ceil((deadline - Date.now()) / 1000)) + ' giây · bấm micro để dừng');
-    if (Date.now() >= deadline && !stopReq) { if (inDialog) stopReq = true; else requestStop(g, 6000); }
+    if (Date.now() >= deadline && !stopReq) requestStop(g, 6000);
   };
   upd(); tick = setInterval(upd, 500);
   const lang = mode === 'me' ? VI.t : byC($('themLang').value).t;
-  let busyTries = 0, errs = 0, engine = eng === 'popup' ? 'popup' : 'app';
+  let busyTries = 0;
   while (g === micGen) {
-    const t0 = Date.now();
     try {
-      let r;
-      if (engine === 'popup') {
-        inDialog = true;
-        r = await SR.start({language: lang, popup: true, maxResults: 1, prompt: mode === 'me' ? 'Hãy nói tiếng Việt' : 'Mời nói'});
-        inDialog = false;
-      } else {
-        r = await SR.start({language: lang, partialResults: false, popup: false, maxResults: 1});
-      }
+      const r = await SR.start({language: lang, partialResults: false, popup: false, maxResults: 1});
       if (g !== micGen) return;
       const t = (r && r.matches && r.matches[0]) || '';
-      if (t) { heard += (heard ? ' ' : '') + t; $('src').value = base + heard; tgt = 1; errs = 0; fastFails = 0; }
-      else if (engine === 'app' && !stopReq && Date.now() - t0 < 1500 && ++fastFails >= 2) { engine = 'popup'; setEngine('popup', 'Máy này nghe trong app không ổn định, đã chuyển sang hộp thoại nghe của Google'); continue; }
+      if (t) { heard += (heard ? ' ' : '') + t; $('src').value = base + heard; tgt = 1; }
       if (!timed || stopReq || Date.now() >= deadline) break;
     } catch (e) {
-      inDialog = false;
       if (g !== micGen) return;
       const m = (e && e.message) || String(e);
       const silent = m === 'No match' || m === 'No speech input';
-      if (engine === 'popup') { if (/^-?\d+$/.test(m) || silent) break; resetMic('Hộp thoại Google lỗi: ' + (MICERR[m] || m), true); return; }   // a bare number = dialog closed
-      const quick = Date.now() - t0 < 1500;
       if (m === 'RecognitionService busy' && busyTries++ < 3 && !stopReq) { await pause(600); continue; }
-      // the in-app recognizer does not work on this phone: use Google's voice dialog instead
-      const code = codeOf(m);
-      if (!stopReq && ((!silent && code !== 10 && code !== 11) || (quick && ++fastFails >= 2))) {
-        engine = 'popup'; setEngine('popup', 'Máy này nghe trong app không ổn định, đã chuyển sang hộp thoại nghe của Google');
-        continue;
-      }
-      if (timed && !stopReq && Date.now() < deadline && ++errs < 8) { await pause(silent ? 150 : 700); continue; }   // pauses or short hiccups inside the chosen time: keep listening
-      if (!silent && !stopReq) { resetMic('Lỗi micro: ' + (MICERR[m] || m), true); return; }
+      if (timed && silent && !stopReq && Date.now() < deadline) { await pause(150); continue; }   // a pause inside the chosen time: keep listening
+      if (!silent && !stopReq) { resetMic(MICERR[m] || ('Lỗi micro: ' + m), true); return; }
       break;
     }
     await pause(150);   // let the recognizer close before listening again
@@ -748,7 +535,6 @@ async function diag() {
   try { d.voices = TTS ? ((await TTS.getSupportedVoices()).voices || []).length : null; } catch (e) { d.voices = 'ERR ' + ((e && e.message) || e); }
   try { d.enTTS = TTS ? (await TTS.isLanguageSupported({lang: 'en-US'})).supported : null; } catch (e) { d.enTTS = 'ERR ' + ((e && e.message) || e); }
   try { if (TTS) { await withTimeout(TTS.speak({text: 'ok', lang: 'en-US', rate: 1, pitch: 1, volume: 0}), 8000); d.ttsSpeak = 'ok'; } } catch (e) { d.ttsSpeak = 'ERR ' + ((e && e.message) || e); }
-  try { d.vosk = VOSK ? (await withTimeout(VOSK.status(), 4000)).installed : null; } catch (e) { d.vosk = 'ERR ' + ((e && e.message) || e); }
   try { d.tr = (await translate('xin chào', 'vi', 'en')).text; } catch (e) { d.tr = 'ERR ' + ((e && e.message) || e); }
   console.log('PD-DIAG ' + JSON.stringify(d));
   return d;

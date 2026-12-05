@@ -20,7 +20,6 @@ async function main() {
   const log = (label, v) => console.log('CDP-TEST', label, JSON.stringify(v));
 
   await sleep(1000);
-  await ev(`(() => { const s = document.getElementById('micEng'); s.value = 'vosk'; s.dispatchEvent(new Event('change')); })()`);
   log('start', await state());
 
   // 1) mic: start, then stop by tapping again
@@ -78,36 +77,11 @@ async function main() {
   await ev(`document.querySelector('#cards .play') && document.querySelector('#cards .play').click()`);
   await sleep(800);
   log('card speak 0.8s', await state());
-  // 5b) offline recognizer on a recorded Vietnamese sentence, and the online voice
-  log('RESULT vosk-file-natural (said: xin chào các bạn, tôi đến từ Việt Nam)', await ev(`window.__vosk ? window.__vosk.recognizeFile({path: 'test2.wav', lang: 'vi'}).then(r => r.text).catch(e => 'ERR ' + e.message) : 'no plugin'`));
-  log('RESULT vosk-file', await ev(`window.__vosk ? window.__vosk.recognizeFile({path: 'test.wav', lang: 'vi'}).then(r => r.text).catch(e => 'ERR ' + e.message) : 'no plugin'`));
+  // 5b) the online voice
   await ev(`(() => { const t = document.getElementById('ttsSrc'); t.value = 'online'; t.dispatchEvent(new Event('change')); const s = document.getElementById('vLang'); s.value = 'vi'; s.dispatchEvent(new Event('change')); document.getElementById('vTest').click(); })()`);
   await sleep(4000);
   log('RESULT online-voice', await ev(`window.__ttsOnline + ' | ' + document.getElementById('toast').textContent`));
   await ev(`(() => { const t = document.getElementById('ttsSrc'); t.value = 'auto'; t.dispatchEvent(new Event('change')); })()`);
-
-  // 5c) Whisper path: Google check, recording to a file, upload with a wrong key (no real key in the test)
-  log('RESULT has-google', await ev(`window.__vosk.hasGoogle().then(r => r.google).catch(e => 'ERR ' + e.message)`));
-  log('RESULT auto-engine', await ev(`(() => { const s = document.getElementById('micEng'); s.value = 'auto'; s.dispatchEvent(new Event('change')); return window.__wh.resolveEngine(); })()`));
-  log('RESULT record-2s', await ev(`window.__vosk.recordStart().then(() => new Promise(r => setTimeout(r, 2000))).then(() => window.__vosk.recordStop()).then(r => r.seconds.toFixed(1) + 's ' + r.path).catch(e => 'ERR ' + e.message)`));
-  log('RESULT whisper-bad-key', await ev(`window.__vosk.transcribe({key: 'gsk_invalid_test_key', lang: 'vi', path: '/data/user/0/vn.zanh.phiendich/files/test2.wav'}).then(r => 'OK ' + r.text).catch(e => e.message.slice(0, 120))`));
-  await ev(`(() => { localStorage.setItem('pd_groqKey', JSON.stringify('gsk_invalid_test_key')); const s = document.getElementById('micEng'); s.value = 'whisper'; s.dispatchEvent(new Event('change')); document.getElementById('mic').click(); })()`);
-  await sleep(3000);
-  await ev(`document.getElementById('mic').click()`);
-  await sleep(3000);
-  log('RESULT whisper-silent-ui', await state());
-  log('whisper-silent-last', await ev(`window.__wh.last()`));
-  // 5d) full Whisper path fed with recorded sentences instead of the mic. With a wrong key the upload must come back
-  // as "Khóa Groq không đúng": that proves speech was detected, listening ended by itself, and the audio was sent.
-  for (const f of ['test2.wav', 'test3.wav', 'test4.wav']) {
-    await ev(`(() => { window.__whFile = '${f}'; document.querySelector('.mm[data-m="auto"]').click(); const s = document.getElementById('micEng'); s.value = 'whisper'; s.dispatchEvent(new Event('change')); document.getElementById('mic').click(); })()`);
-    await sleep(1200);
-    const mid = await state();
-    await sleep(10000);
-    const end = await state();
-    log('RESULT whisper-file ' + f, {midLive: mid.live, endLive: end.live, status: end.status, last: await ev(`window.__wh.last()`)});
-  }
-  await ev(`(() => { window.__whFile = ''; localStorage.removeItem('pd_groqKey'); const s = document.getElementById('micEng'); s.value = 'vosk'; s.dispatchEvent(new Event('change')); })()`);
 
   // 6) calendar, lunar date, holidays, note + reminders
   await ev(`document.querySelector('#nav button[data-v=cal]').click()`);
@@ -127,7 +101,6 @@ async function main() {
   await ev(`document.querySelector('#nav button[data-v=ph]').click()`);
   await sleep(300);
   log('RESULT phrase-groups', await ev(`document.querySelectorAll('#phGroups .chip').length + ' groups / ' + document.querySelectorAll('#phTopics .chip').length + ' sub-topics'`));
-  log('RESULT engine-at-end', await ev(`document.getElementById('micEng').value`));
   ws.close();
 }
 main().catch(e => { console.log('CDP-TEST ERROR', e && e.message); }).finally(() => process.exit(0));

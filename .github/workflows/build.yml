@@ -26,10 +26,7 @@ jobs:
           java-version: 21
 
       - name: Install packages
-        run: |
-          npm install
-          node scripts/patch-plugins.js
-          node scripts/vad-test.js
+        run: npm install
 
       - name: Create Android project
         run: |
@@ -41,15 +38,6 @@ jobs:
           sed -i "s/versionCode 1$/versionCode ${{ github.run_number }}/; s/versionName \"1.0\"/versionName \"$VER\"/" android/app/build.gradle
           grep -n "versionCode\|versionName" android/app/build.gradle
           npx cap sync android
-
-      - name: Vietnamese offline speech model
-        run: |
-          curl -L --retry 3 -o /tmp/vi.zip https://alphacephei.com/vosk/models/vosk-model-small-vn-0.4.zip
-          mkdir -p /tmp/vi && unzip -q /tmp/vi.zip -d /tmp/vi
-          dst=android/app/src/main/assets/model-vi
-          mkdir -p $dst && cp -r /tmp/vi/*/* $dst/
-          echo "vosk-small-vn-0.4" > $dst/uuid
-          du -sh $dst && ls $dst
 
       - name: App icon
         continue-on-error: true
@@ -93,18 +81,6 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: PhienDich-apk
-
-      - name: Test audio (Vietnamese, 16 kHz mono)
-        run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq espeak-ng ffmpeg >/dev/null
-          espeak-ng -v vi -s 140 "xin chào các bạn tôi đến từ việt nam" -w /tmp/raw.wav
-          ffmpeg -loglevel error -y -i /tmp/raw.wav -ar 16000 -ac 1 -c:a pcm_s16le test.wav
-          curl -sL -A "Mozilla/5.0" -o /tmp/gt.mp3 "https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=vi&q=xin%20ch%C3%A0o%20c%C3%A1c%20b%E1%BA%A1n%2C%20t%C3%B4i%20%C4%91%E1%BA%BFn%20t%E1%BB%AB%20Vi%E1%BB%87t%20Nam" || true
-          ffmpeg -loglevel error -y -i /tmp/gt.mp3 -ar 16000 -ac 1 -c:a pcm_s16le test2.wav || true
-          # test3: same sentence with the leading silence cut (talks the moment the mic opens); test4: very soft voice
-          ffmpeg -loglevel error -y -i test2.wav -af "silenceremove=start_periods=1:start_threshold=-45dB" -ar 16000 -ac 1 -c:a pcm_s16le test3.wav || true
-          ffmpeg -loglevel error -y -i test2.wav -af "volume=0.06" -ar 16000 -ac 1 -c:a pcm_s16le test4.wav || true
-          ls -l test.wav test2.wav test3.wav test4.wav || true
 
       - name: Enable KVM
         run: |
