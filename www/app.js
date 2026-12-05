@@ -11,11 +11,11 @@ const CPY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-w
 const SAMPLE = {vi:'Xin chào, rất vui được gặp bạn.',en:'Hello, nice to meet you.',zh:'你好，很高兴认识你。',ja:'こんにちは、はじめまして。',ko:'안녕하세요, 만나서 반갑습니다.',fr:'Bonjour, enchanté.',de:'Hallo, schön, Sie kennenzulernen.',es:'Hola, mucho gusto.',th:'สวัสดีครับ ยินดีที่ได้รู้จัก',ru:'Здравствуйте, приятно познакомиться.',it:'Ciao, piacere di conoscerti.',pt:'Olá, prazer em conhecê-lo.',id:'Halo, senang bertemu dengan Anda.',lo:'ສະບາຍດີ',km:'សួស្តី',ar:'مرحبا، تشرفت بلقائك.',hi:'नमस्ते, आपसे मिलकर खुशी हुई।',tr:'Merhaba, tanıştığıma memnun oldum.',nl:'Hallo, leuk je te ontmoeten.',ms:'Helo, gembira berkenalan dengan anda.',tl:'Kumusta, ikinagagalak kitang makilala.'};
 
 /* native plugins (Capacitor) */
-const Cap = window.Capacitor;
+const CX = window.capacitorExports;
+const Cap = (CX && CX.Capacitor) || window.Capacitor;
 const native = !!(Cap && Cap.isNativePlatform && Cap.isNativePlatform());
-const plug = n => native ? ((Cap.Plugins && Cap.Plugins[n]) || (Cap.registerPlugin && Cap.registerPlugin(n))) : null;
-const SR = plug('SpeechRecognition');
-const TTS = plug('TextToSpeech');
+const SR = native ? (window.capacitorSpeechRecognition && window.capacitorSpeechRecognition.SpeechRecognition) || null : null;
+const TTS = native ? (window.capacitorTextToSpeech && window.capacitorTextToSpeech.TextToSpeech) || null : null;
 
 /* ---------- translation (free: Google gtx, fallback MyMemory) ---------- */
 async function gtrans(text, sl, tl) {
@@ -70,7 +70,7 @@ async function speak(text, lang, id) {
       await new Promise((res, rej) => { const u = new SpeechSynthesisUtterance(text); u.lang = lang.t; u.rate = rate; u.onend = res; u.onerror = e => rej(e.error); speechSynthesis.speak(u); });
     } else throw new Error('no tts');
   } catch (e) {
-    if (playing === id) note('Máy chưa đọc được ' + lang.n + '. Mở "Cài đặt giọng đọc" → "Tải thêm giọng" để tải giọng ngôn ngữ này.');
+    if (playing === id) note('Máy chưa đọc được ' + lang.n + ' (' + ((e && e.message) || e) + '). Mở "Cài đặt giọng đọc" → "Tải thêm giọng" để tải giọng ngôn ngữ này.');
   }
   if (playing === id) { playing = null; markPlay(); }
 }
@@ -154,12 +154,19 @@ function loop() { ph += .15; amp += (tgt - amp) * .12; tgt = Math.max(.3, tgt * 
 loop();
 function setLive(on) { listening = on; $('booth').classList.toggle('live', on); if (on && !raf) loop(); }
 async function stopMic() { try { await SR.stop(); } catch (e) {} setLive(false); }
+let finishing = false;
 function finish() {
+  if (finishing) return; finishing = true; setTimeout(() => finishing = false, 1000);
   setLive(false);
   if ($('src').value.trim()) doTranslate(); else say('Không nghe rõ, bấm micro thử lại');
 }
 if (SR) {
-  SR.addListener('partialResults', d => { last = (d && d.matches && d.matches[0]) || ''; $('src').value = base + last; tgt = 1; });
+  let quiet = null;
+  SR.addListener('partialResults', d => {
+    last = (d && d.matches && d.matches[0]) || ''; $('src').value = base + last; tgt = 1;
+    clearTimeout(quiet);
+    quiet = setTimeout(async () => { if (listening && last) { await stopMic(); finish(); } }, 2500);
+  });
   SR.addListener('listeningState', d => { if (d && d.status === 'stopped' && listening) finish(); });
 }
 $('mic').onclick = async () => {
@@ -257,4 +264,5 @@ $('nav').onclick = e => { const b = e.target.closest('button'); if (b) show(b.da
 
 drawChips(); drawHist(); drawDict(); loadVoices();
 if (!native) say('Đang chạy trên trình duyệt: micro chỉ có trong app Android');
+else if (!SR || !TTS) say('Thiếu thành phần ' + (!SR ? 'micro ' : '') + (!TTS ? 'giọng đọc' : '') + ', hãy báo lại', true);
 }
