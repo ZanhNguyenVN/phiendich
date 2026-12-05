@@ -1,0 +1,56 @@
+// Static content: languages, phrasebook (Vietnamese source sentences), game dictionary.
+const PD = window.PD = {};
+
+PD.LANGS = [
+  {c:'en',n:'Tiếng Anh',g:'en',t:'en-US'},{c:'zh',n:'Tiếng Trung',g:'zh-CN',t:'zh-CN'},
+  {c:'ja',n:'Tiếng Nhật',g:'ja',t:'ja-JP'},{c:'ko',n:'Tiếng Hàn',g:'ko',t:'ko-KR'},
+  {c:'fr',n:'Tiếng Pháp',g:'fr',t:'fr-FR'},{c:'de',n:'Tiếng Đức',g:'de',t:'de-DE'},
+  {c:'es',n:'Tiếng Tây Ban Nha',g:'es',t:'es-ES'},{c:'th',n:'Tiếng Thái',g:'th',t:'th-TH'},
+  {c:'ru',n:'Tiếng Nga',g:'ru',t:'ru-RU'},{c:'it',n:'Tiếng Ý',g:'it',t:'it-IT'},
+  {c:'pt',n:'Tiếng Bồ Đào Nha',g:'pt',t:'pt-BR'},{c:'id',n:'Tiếng Indonesia',g:'id',t:'id-ID'},
+  {c:'lo',n:'Tiếng Lào',g:'lo',t:'lo-LA'},{c:'km',n:'Tiếng Khmer',g:'km',t:'km-KH'},
+  {c:'ar',n:'Tiếng Ả Rập',g:'ar',t:'ar-SA'},{c:'hi',n:'Tiếng Hindi',g:'hi',t:'hi-IN'},
+  {c:'tr',n:'Tiếng Thổ Nhĩ Kỳ',g:'tr',t:'tr-TR'},{c:'nl',n:'Tiếng Hà Lan',g:'nl',t:'nl-NL'},
+  {c:'ms',n:'Tiếng Mã Lai',g:'ms',t:'ms-MY'},{c:'tl',n:'Tiếng Philippines',g:'tl',t:'fil-PH'}
+];
+PD.VI = {c:'vi',n:'Tiếng Việt',g:'vi',t:'vi-VN'};
+
+PD.TOPICS = [
+ ['game','Game: chat nhanh',['Chào mọi người','Chúc may mắn','Đánh hay quá','GG','Đội hình của bạn mạnh thật','Bạn chơi phe nào?','Tôi cần Lý Bạch','Đừng lấy tướng của tôi nhé','Lag quá','Đợi tôi một chút','Xui quá','Bạn may mắn thật','Ván sau gặp lại','Kết bạn nhé','Chơi thêm ván nữa không?','Tôi là người Việt Nam, tôi chưa giỏi tiếng Trung','Cảm ơn, bạn chơi giỏi lắm','Tôi về nhất rồi']],
+ ['game2','Game: chiến thuật',['Tôi đang làm mới cửa hàng','Tôi để dành vàng','Tôi sẽ nâng cấp tướng chủ lực','Bạn ghép trang bị gì?','Đội hình này khắc chế được không?','Hàng trước của tôi quá yếu','Tôi cần thêm một tướng đỡ đòn','Bạn đấu giá cái gì vậy?','Kỳ thủ nào mạnh nhất mùa này?','Bạn chọn thiên phú nào?','Tôi chơi đội hình Hà Lạc','Cho tôi xin cách chơi đội hình này']],
+ ['greet','Chào hỏi',['Xin chào','Rất vui được gặp bạn','Bạn khỏe không?','Tôi khỏe, cảm ơn','Tôi tên là Nam','Tôi đến từ Việt Nam','Bạn nói tiếng Anh được không?','Tôi chỉ nói được một chút','Xin nói chậm lại','Bạn có thể nhắc lại không?','Tôi không hiểu','Cảm ơn rất nhiều','Xin lỗi','Không sao đâu','Tạm biệt, hẹn gặp lại']],
+ ['air','Sân bay',['Quầy làm thủ tục ở đâu?','Tôi muốn gửi hành lý này','Hành lý được bao nhiêu ký?','Tôi muốn ngồi gần cửa sổ','Cửa ra máy bay số mấy?','Chuyến bay có bị trễ không?','Tôi đến đây để du lịch','Tôi sẽ ở lại bảy ngày','Tôi ở khách sạn này','Tôi không có gì cần khai báo','Hành lý của tôi bị thất lạc','Va li của tôi màu đen, cỡ lớn']],
+ ['taxi','Taxi, tàu xe',['Làm ơn đưa tôi đến địa chỉ này','Đi đến đó hết bao nhiêu tiền?','Làm ơn bật đồng hồ tính tiền','Mất bao lâu để đến nơi?','Làm ơn dừng ở đây','Ga tàu điện gần nhất ở đâu?','Tôi muốn mua một vé','Tàu này có đi đến trung tâm không?','Tôi phải xuống ở trạm nào?','Tôi phải đổi tuyến ở đâu?','Tôi bị lạc đường']],
+ ['hotel','Khách sạn',['Tôi đã đặt phòng trước','Mấy giờ trả phòng?','Bữa sáng phục vụ lúc mấy giờ?','Mật khẩu wifi là gì?','Cho tôi thêm một cái khăn tắm','Điều hòa trong phòng bị hỏng','Phòng tôi không có nước nóng','Tôi có thể gửi hành lý ở đây không?','Làm ơn gọi giúp tôi một chiếc taxi','Tôi muốn ở thêm một đêm','Phòng quá ồn, tôi có thể đổi phòng không?','Tôi muốn trả phòng']],
+ ['food','Nhà hàng',['Cho tôi xem thực đơn','Món nào ngon nhất ở đây?','Tôi muốn gọi món này','Cho tôi hai phần','Làm ơn đừng cho cay','Tôi bị dị ứng đậu phộng','Tôi không ăn thịt heo','Cho tôi một ly nước','Món này có gì bên trong?','Tính tiền giúp tôi','Tôi trả bằng thẻ được không?','Cho tôi mang về']],
+ ['shop','Mua sắm',['Cái này bao nhiêu tiền?','Đắt quá, bớt chút được không?','Tôi lấy cái này','Có cỡ lớn hơn không?','Tôi có thể thử không?','Có màu khác không?','Tôi chỉ xem thôi','Cho tôi hóa đơn','Tôi muốn đổi cái này','Bạn có nhận thẻ không?','Cho tôi một cái túi']],
+ ['road','Hỏi đường',['Nhà vệ sinh ở đâu?','Đi bộ đến đó được không?','Có xa không?','Rẽ trái hay rẽ phải?','Đi thẳng phải không?','Làm ơn chỉ trên bản đồ giúp tôi','Gần đây có ATM không?','Gần đây có siêu thị không?','Trạm xe buýt ở đâu?']],
+ ['help','Khẩn cấp, sức khỏe',['Cứu tôi với!','Làm ơn gọi cảnh sát','Làm ơn gọi xe cấp cứu','Tôi bị mất hộ chiếu','Tôi bị mất ví','Tôi cần đến bệnh viện','Tôi bị đau ở đây','Tôi bị sốt','Nhà thuốc gần nhất ở đâu?','Tôi cần liên lạc với Đại sứ quán Việt Nam']],
+ ['work','Công việc',['Rất hân hạnh được làm việc với anh','Đây là danh thiếp của tôi','Chúng ta bắt đầu cuộc họp nhé','Tôi đồng ý với ý kiến này','Tôi có ý kiến hơi khác','Anh có thể giải thích thêm không?','Hạn chót là khi nào?','Tôi sẽ gửi email cho anh','Giá này có thể giảm không?','Chúng tôi cần thêm thời gian để xem xét','Cảm ơn vì đã dành thời gian']]
+];
+
+PD.FAC = [
+ ['河洛','Hé Luò','Hà Lạc','Heluo','Xoay quanh cổ tệ (古币): Lý Nguyên Phương, Thuẫn Sơn, Trình Giảo Kim, Thượng Quan Uyển Nhi, Võ Tắc Thiên tạo cổ tệ để dồn cho chủ lực'],
+ ['逐鹿','Zhú Lù','Trục Lộc','Zhulu',''],
+ ['日落海','Rì Luò Hǎi','Nhật Lạc Hải','Sunset Sea','Nhiều thẻ Chỉnh bị (整备), nâng cấp lõi Hải Đô (海都核心)'],
+ ['三分之地','Sān Fēn Zhī Dì','Tam Phân Chi Địa','Land of Three Kingdoms','Dựa vào hiệu ứng Ra sân (登场): Tào Tháo có thể đưa tướng Tam Phân ra sân, Tiểu Kiều giúp đồng đội lên cấp'],
+ ['大河流域','Dà Hé Liú Yù','Đại Hà Lưu Vực','Great River Basin',''],
+ ['无阵营','Wú Zhènyíng','Không phe','No faction','Có thẻ Nhiếp linh (摄灵) hút cấp của đồng đội gần nhất']];
+
+const noTone = s => s.normalize('NFD').replace(/[̀-ͯ]/g,'');
+PD.facVi = f => (PD.FAC.find(x=>x[0]===f)||['','',f])[2];
+
+PD.LORDS = '镜|Jìng|Kính;小妲己|Xiǎo Dájǐ|Tiểu Đát Kỷ;嬴律|Yíng Lǜ|Doanh Luật;瑶妹|Yáo Mèi|Dao Muội;弈星|Yì Xīng|Dịch Tinh;孙小宾|Sūn Xiǎobīn|Tôn Tiểu Tân;常小娥|Cháng Xiǎo’é|Thường Tiểu Nga;白歌|Bái Gē|Bạch Ca;闹闹|Nào Nào|Náo Náo;香香|Xiāng Xiāng|Hương Hương;乔汐|Qiáo Xī|Kiều Tịch;庄小鱼|Zhuāng Xiǎoyú|Trang Tiểu Ngư;明先生|Míng Xiānsheng|Minh tiên sinh;玉环|Yùhuán|Ngọc Hoàn;马可|Mǎkě|Marco (Mã Khả);昭君|Zhāojūn|Chiêu Quân;班叔|Bān Shū|Ban thúc;姜导|Jiāng Dǎo|Khương đạo;阿离|Ā Lí|A Ly;安琪拉|Ānqílā|Angela;武凤|Wǔ Fèng|Võ Phượng|Gợi ý cho người mới: thêm 3 ô năng lượng đầu trận và sau mỗi lần đấu giá'
+ .split(';').map(l=>{const[zh,py,vi,m]=l.split('|');return{zh,py,vi,en:noTone(py),meta:m||'Kỳ thủ'}});
+
+const RL={'法师':'Pháp sư / Mage','战士':'Đấu sĩ / Fighter','普通射手':'Xạ thủ / Marksman','416射手':'Xạ thủ 416 / Marksman','物理坦克':'Đỡ đòn / Tank','刺客':'Sát thủ / Assassin','辅助':'Hỗ trợ / Support','法坦':'Pháp sư đỡ đòn / Mage tank','法战':'Pháp chiến / Battle mage','法射':'Pháp xạ / Magic marksman','法刺':'Pháp sát / Magic assassin','近战':'cận chiến','远程':'đánh xa'};
+const EN_OV={'安琪拉':'Angela','亚瑟':'Arthur','马可波罗':'Marco Polo','米莱狄':'Milady','雅典娜':'Athena','露娜':'Luna','鲁班七号':'Luban No.7','鲁班大师':'Master Luban','艾琳':'Erin','亚连':'Allen'};
+PD.HEROES = ('干将莫邪|Gānjiāng Mòyé|Can Tương Mạc Tà|1|大河流域|法师·远程;狂铁|Kuáng Tiě|Cuồng Thiết|1|日落海|战士·近战;李元芳|Lǐ Yuánfāng|Lý Nguyên Phương|1|河洛|普通射手·远程;牛魔|Niú Mó|Ngưu Ma|1|无阵营|物理坦克·近战;苏烈|Sū Liè|Tô Liệt|1|河洛|物理坦克·近战;孙膑|Sūn Bìn|Tôn Tẫn|1|逐鹿|法师·远程;孙尚香|Sūn Shàngxiāng|Tôn Thượng Hương|1|三分之地|416射手·远程;曜|Yào|Diệu|1|逐鹿|战士·近战;弈星|Yì Xīng|Dịch Tinh|1|无阵营|法师·远程;'+
+'百里守约|Bǎilǐ Shǒuyuē|Bách Lý Thủ Ước|2|河洛|416射手·远程;百里玄策|Bǎilǐ Xuáncè|Bách Lý Huyền Sách|2|河洛|刺客·近战;蔡文姬|Cài Wénjī|Thái Văn Cơ|2|三分之地|辅助·近战;曹操|Cáo Cāo|Tào Tháo|2|三分之地|战士·近战;大乔|Dà Qiáo|Đại Kiều|2|三分之地|辅助·远程;盾山|Dùn Shān|Thuẫn Sơn|2|河洛|物理坦克·近战;公孙离|Gōngsūn Lí|Công Tôn Ly|2|无阵营|普通射手·远程;鬼谷子|Guǐgǔzǐ|Quỷ Cốc Tử|2|大河流域|辅助·近战;廉颇|Lián Pō|Liêm Pha|2|逐鹿|物理坦克·近战;马可波罗|Mǎkě Bōluó|Marco Polo|2|日落海|416射手·远程;蒙恬|Méng Tián|Mông Điềm|2|逐鹿|物理坦克·近战;梦奇|Mèng Qí|Mộng Kỳ|2|无阵营|法坦·近战;米莱狄|Mǐláidí|Milady|2|日落海|法师·远程;芈月|Mǐ Yuè|Mị Nguyệt|2|逐鹿|法师·近战;墨子|Mòzǐ|Mặc Tử|2|逐鹿|法坦·近战;沈梦溪|Shěn Mèngxī|Thẩm Mộng Khê|2|河洛|法师·远程;项羽|Xiàng Yǔ|Hạng Vũ|2|大河流域|物理坦克·近战;亚连|Yàlián|Allen (Á Liên)|2|日落海|法战·近战;虞姬|Yú Jī|Ngu Cơ|2|大河流域|普通射手·远程;赵云|Zhào Yún|Triệu Vân|2|三分之地|战士·近战;'+
+'阿轲|Ā Kē|A Kha|3|无阵营|刺客·近战;安琪拉|Ānqílā|Angela|3|日落海|法师·远程;白起|Bái Qǐ|Bạch Khởi|3|逐鹿|物理坦克·近战;苍|Cāng|Thương|3|无阵营|普通射手·远程;程咬金|Chéng Yǎojīn|Trình Giảo Kim|3|河洛|物理坦克·近战;狄仁杰|Dí Rénjié|Địch Nhân Kiệt|3|河洛|普通射手·远程;貂蝉|Diāochán|Điêu Thuyền|3|三分之地|法师·近战;朵莉亚|Duǒlìyà|Dolia|3|日落海|辅助·远程;姬小满|Jī Xiǎomǎn|Cơ Tiểu Mãn|3|日落海|战士·近战;镜|Jìng|Kính|3|逐鹿|刺客·近战;铠|Kǎi|Khải|3|河洛|战士·近战;老夫子|Lǎo Fūzǐ|Lão Phu Tử|3|逐鹿|战士·近战;刘禅|Liú Shàn|Lưu Thiện|3|三分之地|物理坦克·近战;马超|Mǎ Chāo|Mã Siêu|3|三分之地|战士·近战;明世隐|Míng Shìyǐn|Minh Thế Ẩn|3|无阵营|辅助·远程;裴擒虎|Péi Qínhǔ|Bùi Cầm Hổ|3|无阵营|刺客·近战;少司缘|Shǎo Sīyuán|Thiếu Tư Duyên|3|大河流域|辅助·远程;西施|Xī Shī|Tây Thi|3|逐鹿|法师·远程;亚瑟|Yàsè|Arthur|3|日落海|物理坦克·近战;瑶|Yáo|Dao|3|大河流域|辅助·远程;云中君|Yún Zhōng Jūn|Vân Trung Quân|3|大河流域|刺客·近战;张良|Zhāng Liáng|Trương Lương|3|大河流域|法师·远程;钟馗|Zhōng Kuí|Chung Quỳ|3|河洛|辅助·近战;猪八戒|Zhū Bājiè|Trư Bát Giới|3|无阵营|法坦·近战;'+
+'艾琳|Àilín|Erin (Ngải Lâm)|4|日落海|法射·远程;扁鹊|Biǎn Què|Biển Thước|4|逐鹿|辅助·远程;大司命|Dà Sīmìng|Đại Tư Mệnh|4|大河流域|物理坦克·近战;韩信|Hán Xìn|Hàn Tín|4|大河流域|刺客·近战;莱西奥|Láixī’ào|Lai Tây Áo|4|日落海|416射手·远程;李白|Lǐ Bái|Lý Bạch|4|河洛|刺客·近战;李信|Lǐ Xìn|Lý Tín|4|河洛|战士·远程;刘邦|Liú Bāng|Lưu Bang|4|大河流域|法坦·近战;蒙犽|Méng Yá|Mông Nha|4|逐鹿|416射手·远程;上官婉儿|Shàngguān Wǎn’ér|Thượng Quan Uyển Nhi|4|河洛|法师·远程;孙悟空|Sūn Wùkōng|Tôn Ngộ Không|4|无阵营|刺客·近战;太乙真人|Tàiyǐ Zhēnrén|Thái Ất Chân Nhân|4|无阵营|物理坦克·近战;小乔|Xiǎo Qiáo|Tiểu Kiều|4|三分之地|法师·远程;雅典娜|Yǎdiǎnnà|Athena|4|日落海|法坦·近战;嬴政|Yíng Zhèng|Doanh Chính|4|逐鹿|法师·远程;甄姬|Zhēn Jī|Chân Cơ|4|三分之地|法师·远程;诸葛亮|Zhūgě Liàng|Gia Cát Lượng|4|三分之地|法师·远程;庄周|Zhuāng Zhōu|Trang Chu|4|逐鹿|法坦·近战;'+
+'敖隐|Áo Yǐn|Ngao Ẩn|5|大河流域|普通射手·远程;东皇太一|Dōnghuáng Tàiyī|Đông Hoàng Thái Nhất|5|大河流域|物理坦克·近战;海诺|Hǎinuò|Hải Nặc|5|日落海|法师·远程;海月|Hǎi Yuè|Hải Nguyệt|5|无阵营|法坦·近战;花木兰|Huā Mùlán|Hoa Mộc Lan|5|河洛|战士·近战;姜子牙|Jiāng Zǐyá|Khương Tử Nha|5|无阵营|法师·远程;鲁班大师|Lǔbān Dàshī|Lỗ Ban Đại Sư|5|逐鹿|辅助·近战;鲁班七号|Lǔbān Qīhào|Lỗ Ban số 7|5|逐鹿|416射手·远程;露娜|Lùnà|Luna|5|日落海|法刺·近战;吕布|Lǚ Bù|Lữ Bố|5|三分之地|战士·近战;司空震|Sīkōng Zhèn|Tư Không Chấn|5|河洛|法师·远程;武则天|Wǔ Zétiān|Võ Tắc Thiên|5|河洛|法师·远程;杨玉环|Yáng Yùhuán|Dương Ngọc Hoàn|5|无阵营|法师·远程;周瑜|Zhōu Yú|Chu Du|5|三分之地|法坦·近战')
+ .split(';').map(l=>{const[zh,py,vi,t,fac,role]=l.split('|');const[r1,r2]=role.split('·');return{zh,py,vi,t:+t,fac,en:EN_OV[zh]||noTone(py),meta:'Bậc '+t+' · '+PD.facVi(fac)+' · '+(RL[r1]||r1)+', '+(RL[r2]||r2)}});
+
+PD.TERMS = '英雄牌|yīngxióng pái|thẻ tướng|hero card;棋手|qíshǒu|kỳ thủ|tactician;阵营|zhènyíng|phe|faction;阶|jiē|bậc (độ hiếm 1–5)|tier;商店|shāngdiàn|cửa hàng|shop;刷新|shuāxīn|làm mới cửa hàng|refresh / reroll;能量|néngliàng|năng lượng|energy;古币|gǔbì|cổ tệ (đồng xu cổ)|ancient coin;拍卖|pāimài|đấu giá|auction;天赋|tiānfù|thiên phú|talent;效果牌|xiàoguǒ pái|thẻ hiệu ứng|effect card;战术牌|zhànshù pái|thẻ chiến thuật|tactic card;装备|zhuāngbèi|trang bị|item;合成|héchéng|ghép, hợp thành|merge / combine;觉醒|juéxǐng|thức tỉnh|awaken;登场|dēngchǎng|ra sân|on deploy;整备|zhěngbèi|chỉnh bị (giữa các vòng)|prepare;牺牲|xīshēng|hy sinh|sacrifice;召唤|zhàohuàn|triệu hồi|summon;开团|kāituán|mở giao tranh|on combat start;凯旋|kǎixuán|khải hoàn (sau khi thắng)|triumph;复生|fùshēng|hồi sinh|revive;摄灵|shèlíng|nhiếp linh (hút cấp)|soul siphon;秘技|mìjì|bí kỹ của kỳ thủ|secret skill;临时等级|línshí děngjí|cấp tạm thời|temporary level;永久等级|yǒngjiǔ děngjí|cấp vĩnh viễn|permanent level;阵容|zhènróng|đội hình|line-up / comp;主C|zhǔ C|chủ lực gánh đội|main carry;前排|qiánpái|hàng trước|front row;后排|hòupái|hàng sau|back row;回合|huíhé|vòng đấu|round;血量|xuèliàng|lượng máu|HP;吃鸡|chījī|về nhất|win 1st place;上分|shàngfēn|leo hạng|climb rank'
+ .split(';').map(l=>{const[zh,py,vi,en]=l.split('|');return{zh,py,vi,en}});

@@ -1,0 +1,13 @@
+{
+  "appId": "vn.zanh.phiendich",
+  "appName": "Phiên Dịch",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#b8322a"
+  },
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": true
+    }
+  }
+}

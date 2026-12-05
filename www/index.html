@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Phiên Dịch</title>
+<style>
+/* Lacquer red booth, warm paper ground, ink. Mobile first, bottom tab bar. */
+:root{color-scheme:light dark;--bg:light-dark(#faf7f2,#141214);--card:light-dark(#fff,#1f1c1f);--ink:light-dark(#1b1a1c,#f2eee9);--mute:light-dark(#6c655f,#a9a19a);--line:light-dark(#e7e0d6,#34302f);--red:#b8322a;--red2:light-dark(#8f241e,#e0584e);--soft:light-dark(#f3ece2,#2a2526)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+button,select,textarea,input{font:inherit;color:inherit}
+button{cursor:pointer}
+.app{display:flex;flex-direction:column;height:100%;padding-top:env(safe-area-inset-top)}
+main{flex:1;overflow-y:auto;padding:12px 12px 20px}
+.view{display:none}.view.on{display:block}
+h2{font-size:20px;margin:6px 0 10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1.5px solid var(--line);background:var(--card);border-radius:999px;padding:6px 12px;min-height:38px;font-size:14px}
+.chip[aria-pressed=true]{border-color:var(--red);background:var(--red);color:#fff}
+.sub .chip[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.card{background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:12px 14px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;margin-top:10px}
+.lg{font-size:13px;font-weight:600;color:var(--red2);grid-column:1/-1}
+.tx{font-size:19px;font-weight:500;line-height:1.4;overflow-wrap:anywhere}
+.ro{font-size:14px;color:var(--mute);grid-column:1;overflow-wrap:anywhere}
+.acts{grid-row:2/span 3;grid-column:2;display:flex;gap:6px;align-items:start}
+.ic{width:42px;height:42px;border-radius:12px;border:1.5px solid var(--line);background:var(--soft);display:grid;place-items:center;padding:0}
+.ic svg{width:20px;height:20px}
+.ic.on{background:var(--red);border-color:var(--red);color:#fff}
+.empty{border:1.5px dashed var(--line);border-radius:14px;padding:18px;color:var(--mute);text-align:center;margin-top:10px}
+.note{font-size:13px;color:var(--mute);margin-top:8px}
+.err{color:var(--red2);font-weight:600}
+select,input[type=search]{min-height:42px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);padding:0 10px;font-size:16px;width:100%}
+label.f{display:grid;gap:4px;font-size:13px;color:var(--mute)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.skel{height:70px;border-radius:14px;margin-top:10px;background:linear-gradient(90deg,var(--soft),var(--card),var(--soft));background-size:200% 100%;animation:sh 1.2s linear infinite}
+@keyframes sh{to{background-position:-200% 0}}
+h3.ph{font-size:15px;margin:16px 0 0;color:var(--mute)}
+nav{display:grid;grid-template-columns:repeat(4,1fr);background:var(--card);border-top:1.5px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{border:0;background:none;min-height:58px;font-size:12px;display:grid;place-items:center;gap:2px;color:var(--mute);padding:6px 0}
+nav button svg{width:22px;height:22px}
+nav button[aria-current=true]{color:var(--red2);font-weight:700}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* translate view */
+.booth{background:var(--red);color:#fff;border-radius:18px;padding:12px;position:relative;overflow:hidden}
+.modes{display:grid;grid-template-columns:1fr 1fr;background:rgba(0,0,0,.22);border-radius:11px;padding:3px;gap:3px}
+.modes button{border:0;background:transparent;color:#fff;border-radius:9px;min-height:40px;font-weight:600;font-size:14px}
+.modes button[aria-pressed=true]{background:#fff;color:var(--red2)}
+.them{display:none;margin-top:8px;font-size:13px;align-items:center;gap:8px}
+.them select{background:rgba(255,255,255,.95);color:#1b1a1c;border:0;min-height:38px;flex:1}
+.isThem .them{display:flex}
+.microw{display:flex;align-items:center;gap:14px;padding:12px 4px 8px}
+.mic{flex:none;width:76px;height:76px;border-radius:50%;border:0;background:#fff;color:var(--red);display:grid;place-items:center;box-shadow:0 8px 22px rgba(0,0,0,.25);position:relative}
+.mic svg{width:34px;height:34px}
+.live .mic{background:#1b1a1c;color:#fff}
+.live .mic::after{content:"";position:absolute;inset:-6px;border-radius:50%;border:2px solid rgba(255,255,255,.7);animation:pl 1.4s ease-out infinite}
+@keyframes pl{from{transform:scale(1);opacity:1}to{transform:scale(1.5);opacity:0}}
+.wave{flex:1;height:44px;opacity:.35;transition:opacity .3s}
+.live .wave{opacity:1}
+.wave path{fill:none;stroke:#fff;stroke-linecap:round}
+.status{font-weight:600;font-size:14px;min-height:1.5em}
+.src{width:100%;min-height:84px;resize:vertical;border:0;border-radius:12px;padding:12px;background:rgba(255,255,255,.96);color:#1b1a1c;font-size:17px;margin-top:6px}
+.row{display:flex;gap:8px;margin-top:8px}
+.btn{border:0;border-radius:11px;min-height:44px;padding:0 16px;font-weight:600;font-size:15px}
+.go{background:#1b1a1c;color:#fff;flex:1}
+.ghost{background:rgba(255,255,255,.2);color:#fff}
+.btnr{background:var(--red);color:#fff}
+.chk{display:flex;align-items:center;gap:8px;font-size:14px;margin:6px 0}
+.chk input{width:20px;height:20px;accent-color:var(--red)}
+details.set{margin-top:12px;border:1.5px solid var(--line);border-radius:14px;background:var(--card);padding:2px 12px 10px}
+details.set summary{min-height:44px;display:flex;align-items:center;font-weight:600}
+input[type=range]{width:100%;accent-color:var(--red)}
+.dsrc{font-size:12px;color:var(--mute);margin-top:12px}
+.py{font-size:14px;color:var(--mute);font-weight:400}
+.hl button{width:100%;text-align:start;border:1.5px solid var(--line);background:var(--card);border-radius:12px;padding:10px 12px;margin-top:8px;display:grid;gap:2px}
+.hl .t{color:var(--mute);font-size:12px}
+.link{border:0;background:none;color:var(--red2);font-weight:600;min-height:40px}
+</style>
+</head>
+<body>
+<div class="app">
+<main>
+
+<!-- TRANSLATE -->
+<section class="view on" id="v-tr">
+  <div class="booth" id="booth">
+    <div class="modes"><button id="mMe" aria-pressed="true">Tôi nói tiếng Việt</button><button id="mThem" aria-pressed="false">Người kia nói</button></div>
+    <div class="them">Họ nói tiếng: <select id="themLang"></select></div>
+    <div class="microw">
+      <button class="mic" id="mic" aria-label="Bắt đầu nghe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"/></svg></button>
+      <div style="flex:1">
+        <svg class="wave" viewBox="0 0 300 44" preserveAspectRatio="none"><path id="w2" stroke-width="2" opacity=".5"/><path id="w1" stroke-width="3"/></svg>
+        <div class="status" id="status">Bấm micro để nói</div>
+      </div>
+    </div>
+    <textarea class="src" id="src" placeholder="Lời nói hiện ở đây, hoặc gõ rồi bấm Dịch"></textarea>
+    <div class="row"><button class="btn go" id="go">Dịch</button><button class="btn ghost" id="clr">Xoá</button></div>
+  </div>
+  <h2 id="tgtT" style="margin-top:14px">Dịch sang</h2>
+  <div class="chips" id="chips"></div>
+  <div id="cards"><div class="empty">Chọn ngôn ngữ, bấm micro và nói. Bản dịch hiện ở đây.</div></div>
+  <div class="note" id="note"></div>
+  <details class="set"><summary>Cài đặt giọng đọc</summary>
+    <label class="chk"><input type="checkbox" id="auto"> Tự đọc bản dịch đầu tiên</label>
+    <label class="f">Tốc độ đọc: <span id="rateV">1.0×</span><input type="range" id="rate" min="0.6" max="1.5" step="0.1" value="1"></label>
+    <label class="f" style="margin-top:10px">Giọng cho ngôn ngữ
+      <select id="vLang"></select></label>
+    <label class="f" style="margin-top:8px">Chọn giọng (máy có sẵn)
+      <select id="vPick"></select></label>
+    <div class="row"><button class="btn btnr" id="vTest">Nghe thử</button><button class="btn" id="vInstall" style="background:var(--soft)">Tải thêm giọng</button></div>
+    <div class="note" id="vNote"></div>
+  </details>
+</section>
+
+<!-- PHRASES -->
+<section class="view" id="v-ph">
+  <h2>Câu giao tiếp</h2>
+  <div class="grid2"><label class="f">Ngôn ngữ<select id="phLang"></select></label><label class="f">Tìm<input type="search" id="phQ" placeholder="Tìm câu…"></label></div>
+  <div class="chips sub" id="phTopics"></div>
+  <div id="phList"></div>
+</section>
+
+<!-- GAME DICT -->
+<section class="view" id="v-gm">
+  <h2>Từ điển Vương Giả Vạn Tượng Kỳ</h2>
+  <div class="chips" id="dTabs"></div>
+  <div class="chips sub" id="dFacs" style="margin-top:8px"></div>
+  <input type="search" id="dQ" placeholder="Tìm tên tướng, phe, thuật ngữ… (Việt, Trung, pinyin, Anh)" style="margin-top:10px">
+  <div id="dList"></div>
+  <div class="dsrc">Số liệu tướng và kỳ thủ theo các trang tra cứu của người chơi (wxqwiki.com, sovipai.com), có thể đổi theo bản cập nhật. Tên tiếng Việt theo âm Hán Việt; tên tiếng Anh là pinyin hoặc tên gốc phương Tây.</div>
+</section>
+
+<!-- HISTORY -->
+<section class="view" id="v-hi">
+  <div style="display:flex;justify-content:space-between;align-items:center"><h2>Lịch sử</h2><button class="link" id="hClr">Xoá hết</button></div>
+  <div class="hl" id="hist"></div>
+</section>
+
+</main>
+<nav id="nav">
+  <button data-v="tr" aria-current="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Dịch</button>
+  <button data-v="ph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 5h16v11H9l-5 4z"/></svg>Câu mẫu</button>
+  <button data-v="gm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="7" width="18" height="11" rx="4"/><path d="M8 11v3M6.5 12.5h3M15 12h.01M17.5 13.5h.01"/></svg>Game</button>
+  <button data-v="hi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>Lịch sử</button>
+</nav>
+</div>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
