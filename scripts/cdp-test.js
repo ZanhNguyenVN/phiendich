@@ -33,7 +33,29 @@ async function main() {
   log('mic after 23s', afterSilence);
   log('RESULT mic-ends-itself', !afterSilence.live);
 
-  // 3) speaker: English and Chinese test voices
+  // 3) timed 30 s: must keep listening through silence, then stop when tapped
+  await ev(`document.querySelector('.mm[data-m="30"]').click()`);
+  await ev(`document.getElementById('mic').click()`);
+  await sleep(12000);
+  const t30 = await state();
+  log('30s mode after 12s', t30);
+  log('RESULT 30s-keeps-listening', t30.live);
+  await ev(`document.getElementById('mic').click()`);
+  await sleep(7000);
+  const t30s = await state();
+  log('30s mode after stop 7s', t30s);
+  log('RESULT 30s-stops-on-tap', !t30s.live);
+
+  // 4) timed 15 s: must end by itself
+  await ev(`document.querySelector('.mm[data-m="15"]').click()`);
+  await ev(`document.getElementById('mic').click()`);
+  await sleep(24000);
+  const t15 = await state();
+  log('15s mode after 24s', t15);
+  log('RESULT 15s-ends-itself', !t15.live);
+  await ev(`document.querySelector('.mm[data-m="auto"]').click()`);
+
+  // 5) speaker: English and Chinese test voices
   for (const c of ['en', 'zh']) {
     await ev(`(() => { const s = document.getElementById('vLang'); s.value = '${c}'; s.dispatchEvent(new Event('change')); document.getElementById('vTest').click(); })()`);
     await sleep(700);

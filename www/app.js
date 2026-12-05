@@ -185,24 +185,37 @@ function wave(a, f, p) { let d = ''; for (let x = 0; x <= 300; x += 5) { const e
 function loop() { ph += .15; amp += (tgt - amp) * .12; tgt = Math.max(.3, tgt * .96); $('w1').setAttribute('d', wave(amp, 2.2, ph)); $('w2').setAttribute('d', wave(amp * .7, 3.2, -ph)); raf = listening ? requestAnimationFrame(loop) : null; }
 loop();
 function setLive(on) { listening = on; $('booth').classList.toggle('live', on); if (on && !raf) loop(); }
-let micGen = 0, stopFallback = null, watchdog = null;
+let micGen = 0, stopReq = false, deadline = 0, tick = null, hardStop = null, heard = '';
+let micMode = S('micMode') || 'auto';   // 'auto' = stop when you stop talking; '15' | '30' | '60' = keep listening that many seconds
+function drawMicModes() {
+  $('micModes').innerHTML = [['auto', 'Tự dừng'], ['15', '15 giây'], ['30', '30 giây'], ['60', '60 giây']]
+    .map(([k, n]) => `<button class="mm" data-m="${k}" aria-pressed="${k === micMode}">${n}</button>`).join('');
+}
+$('micModes').onclick = e => { const b = e.target.closest('.mm'); if (!b || listening) return; micMode = b.dataset.m; W('micMode', micMode); drawMicModes(); };
+drawMicModes();
 function stopMicNow() { try { const p = SR && SR.stop(); if (p && p.catch) p.catch(() => {}); } catch (e) {} }   // the plugin never answers stop(): never await it
-function resetMic(msg, err) { micGen++; clearTimeout(stopFallback); clearTimeout(watchdog); setLive(false); stopMicNow(); if (msg) say(msg, err); }
-const MICERR = {'No match': 'Không nghe rõ, bấm micro nói lại', 'No speech input': 'Không nghe thấy tiếng nói, bấm micro thử lại', 'RecognitionService busy': 'Micro đang bận, bấm lại sau 1 giây', 'Network error': 'Lỗi mạng khi nhận giọng nói', 'Network timeout': 'Mạng chậm, bấm micro thử lại', 'Insufficient permissions': 'Chưa cấp quyền micro cho app', 'Audio recording error': 'Micro đang bị app khác dùng', 'error from server': 'Dịch vụ giọng nói lỗi, thử lại'};
+function clearMicTimers() { clearInterval(tick); clearTimeout(hardStop); }
+function resetMic(msg, err) { micGen++; clearMicTimers(); setLive(false); stopMicNow(); if (msg) say(msg, err); }
+function endMic(g) {
+  if (g !== micGen) return;
+  micGen++; clearMicTimers(); setLive(false);
+  if (heard) doTranslate(); else say('Không nghe rõ, bấm micro nói lại');
+}
+function requestStop(g, wait) {
+  stopReq = true; stopMicNow();
+  clearTimeout(hardStop);
+  hardStop = setTimeout(() => { if (listening && g === micGen) endMic(g); }, wait);
+}
+const MICERR = {'RecognitionService busy': 'Micro đang bận, bấm lại sau 1 giây', 'Network error': 'Lỗi mạng khi nhận giọng nói', 'Network timeout': 'Mạng chậm, bấm micro thử lại', 'Insufficient permissions': 'Chưa cấp quyền micro cho app', 'Audio recording error': 'Micro đang bị app khác dùng', 'error from server': 'Dịch vụ giọng nói lỗi, thử lại'};
 if (SR) {
   SR.addListener('listeningState', d => {
     if (!listening || !d) return;
-    if (d.status === 'started') { say('Đang nghe… (đã nhận tiếng)'); tgt = 1; }
-    if (d.status === 'stopped') say('Đang nhận dạng…');
+    if (d.status === 'started') tgt = 1;
+    if (d.status === 'stopped' && micMode === 'auto') say('Đang nhận dạng…');
   });
 }
 $('mic').onclick = async () => {
-  if (listening) {
-    say('Đang nhận dạng…'); stopMicNow();
-    const g = micGen;
-    stopFallback = setTimeout(() => { if (listening && g === micGen) resetMic('Không nhận được kết quả, bấm micro nói lại'); }, 5000);
-    return;
-  }
+  if (listening) { say('Đang nhận dạng…'); requestStop(micGen, 5000); return; }
   if (!SR) { say('Micro chỉ dùng được trong app Android. Hãy gõ chữ.', true); return; }
   try {
     const a = await withTimeout(SR.available(), 4000);
@@ -212,28 +225,39 @@ $('mic').onclick = async () => {
   } catch (e) { say('Lỗi micro: ' + ((e && e.message) || e), true); return; }
   stopSpeak();
   const g = ++micGen;
+  const timed = micMode !== 'auto';
+  stopReq = false; heard = '';
   base = $('src').value.trim(); if (base) base += ' ';
   setLive(true);
-  say(mode === 'me' ? 'Đang nghe… hãy nói tiếng Việt' : 'Đang nghe người kia nói…');
-  // auto-stop after 15 s (noisy places), then give up 6 s later if no result comes back
-  watchdog = setTimeout(() => {
-    if (!listening || g !== micGen) return;
-    say('Đang nhận dạng…'); stopMicNow();
-    stopFallback = setTimeout(() => { if (listening && g === micGen) resetMic('Không nhận được kết quả, bấm micro nói lại'); }, 6000);
-  }, 15000);
+  deadline = Date.now() + (timed ? +micMode : 15) * 1000;
+  const who = mode === 'me' ? 'Đang nghe tiếng Việt' : 'Đang nghe người kia';
+  const upd = () => {
+    if (g !== micGen || !listening) return;
+    if (!stopReq) say(who + ' · còn ' + Math.max(0, Math.ceil((deadline - Date.now()) / 1000)) + ' giây · bấm micro để dừng');
+    if (Date.now() >= deadline && !stopReq) requestStop(g, 6000);
+  };
+  upd(); tick = setInterval(upd, 500);
   const lang = mode === 'me' ? VI.t : byC($('themLang').value).t;
-  try {
-    const r = await SR.start({language: lang, partialResults: false, popup: false, maxResults: 1});
-    if (g !== micGen) return;
-    clearTimeout(stopFallback); clearTimeout(watchdog); setLive(false);
-    const text = (r && r.matches && r.matches[0]) || '';
-    if (text) { $('src').value = base + text; doTranslate(); }
-    else say('Không nghe rõ, bấm micro nói lại');
-  } catch (e) {
-    if (g !== micGen) return;
-    const m = (e && e.message) || String(e);
-    resetMic(MICERR[m] || ('Lỗi micro: ' + m), true);
+  let busyTries = 0;
+  while (g === micGen) {
+    try {
+      const r = await SR.start({language: lang, partialResults: false, popup: false, maxResults: 1});
+      if (g !== micGen) return;
+      const t = (r && r.matches && r.matches[0]) || '';
+      if (t) { heard += (heard ? ' ' : '') + t; $('src').value = base + heard; tgt = 1; }
+      if (!timed || stopReq || Date.now() >= deadline) break;
+    } catch (e) {
+      if (g !== micGen) return;
+      const m = (e && e.message) || String(e);
+      const silent = m === 'No match' || m === 'No speech input';
+      if (m === 'RecognitionService busy' && busyTries++ < 3 && !stopReq) { await pause(600); continue; }
+      if (timed && silent && !stopReq && Date.now() < deadline) { await pause(150); continue; }   // a pause inside the chosen time: keep listening
+      if (!silent && !stopReq) { resetMic(MICERR[m] || ('Lỗi micro: ' + m), true); return; }
+      break;
+    }
+    await pause(150);   // let the recognizer close before listening again
   }
+  endMic(g);
 };
 
 /* ---------- history ---------- */
