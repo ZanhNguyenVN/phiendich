@@ -15,9 +15,11 @@ if [ -n "$SOCK" ]; then
 fi
 adb exec-out screencap -p > emu-screen.png
 adb logcat -d > emu-full.txt
-grep -E "PD-DIAG|Capacitor/Console|Capacitor/Plugin|SpeechRecognition|TextToSpeech|AndroidRuntime|FATAL" emu-full.txt | tail -300 > emu-log.txt
+grep -E "PD-DIAG|PD-TR-ERR|Capacitor/Console|Capacitor/Plugin|SpeechRecognition|TextToSpeech|AndroidRuntime|FATAL" emu-full.txt | tail -300 > emu-log.txt
 echo "===== DIAG ====="
 grep "PD-DIAG" emu-full.txt || echo "NO PD-DIAG LINE"
+echo "===== TR-ERR ====="
+grep "PD-TR-ERR" emu-full.txt | tail -10
 echo "===== CDP ====="
 grep "CDP-TEST" cdp.txt
 echo "===== ERRORS ====="

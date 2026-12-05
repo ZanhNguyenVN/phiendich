@@ -31,16 +31,39 @@ async function gtrans(text, sl, tl) {
   if (!out) throw new Error('empty');
   return {text: out, roman: rom, src: d[2] || sl};
 }
+async function gdict(text, sl, tl) {
+  // second free Google endpoint (no romanization)
+  const r = await fetch('https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=' + sl + '&tl=' + tl + '&q=' + encodeURIComponent(text));
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const d = await r.json();
+  let t = Array.isArray(d) ? d[0] : null;
+  if (Array.isArray(t)) t = t[0];
+  if (typeof t !== 'string' || !t) throw new Error('empty');
+  return {text: t, roman: '', src: sl};
+}
 async function mymem(text, sl, tl) {
   const r = await fetch('https://api.mymemory.translated.net/get?q=' + encodeURIComponent(text) + '&langpair=' + sl + '|' + tl);
   const d = await r.json();
   const t = d && d.responseData && d.responseData.translatedText;
-  if (!t) throw new Error('empty');
+  if (!t || (d.responseStatus && +d.responseStatus !== 200) || /MYMEMORY WARNING|QUERY LENGTH LIMIT|INVALID/i.test(t)) throw new Error('mymemory: ' + (d && d.responseStatus));
   return {text: t, roman: '', src: sl};
 }
+const pause = ms => new Promise(r => setTimeout(r, ms));
 async function translate(text, sl, tl) {
-  try { return await gtrans(text, sl, tl); }
-  catch (e) { if (sl === 'auto') throw e; return await mymem(text, sl, tl); }
+  const errs = [];
+  const tries = [() => gtrans(text, sl, tl), async () => { await pause(700); return gtrans(text, sl, tl); }, () => gdict(text, sl, tl)];
+  if (sl !== 'auto') tries.push(() => mymem(text, sl, tl));
+  for (const f of tries) {
+    try { return await f(); } catch (e) { errs.push((e && e.message) || String(e)); }
+  }
+  console.log('PD-TR-ERR ' + tl + ' ' + errs.join(' | '));
+  throw new Error(errs[errs.length - 1]);
+}
+// run translations two at a time so Google does not block a burst of requests
+async function mapLimit(items, n, fn) {
+  const out = new Array(items.length); let i = 0;
+  await Promise.all(Array.from({length: Math.min(n, items.length)}, async () => { while (i < items.length) { const k = i++; out[k] = await fn(items[k], k); } }));
+  return out;
 }
 
 /* ---------- speaking ---------- */
@@ -142,7 +165,7 @@ async function doTranslate() {
   const targets = mode === 'me' ? LANGS.filter(l => sel.includes(l.c)) : [VI];
   $('cards').innerHTML = targets.map(() => '<div class="skel"></div>').join('');
   const sl = mode === 'me' ? 'vi' : 'auto';
-  const res = await Promise.all(targets.map(l => translate(text, sl, l.g).then(r => ({code: l.c, text: r.text, roman: r.roman, src: r.src})).catch(() => null)));
+  const res = await mapLimit(targets, 2, l => translate(text, sl, l.g).then(r => ({code: l.c, text: r.text, roman: r.roman, src: r.src})).catch(() => null));
   const items = res.filter(Boolean);
   if (!items.length) { drawCards(cur); say('Dịch chưa được. Kiểm tra mạng rồi thử lại.', true); busy = false; $('go').disabled = false; return; }
   const r = {src: text, items, mode};
@@ -236,7 +259,7 @@ async function drawPh(fromSearch) {
     if (fromSearch) return;
     $('phList').innerHTML = t[2].map(() => '<div class="skel"></div>').join('');
     const want = key;
-    const res = await Promise.all(t[2].map(v => translate(v, 'vi', l.g).catch(() => null)));
+    const res = await mapLimit(t[2], 2, v => translate(v, 'vi', l.g).catch(() => null));
     if (want !== 'ph_' + phLang + '_' + phTopic) return;
     if (res.every(x => !x)) { $('phList').innerHTML = '<div class="empty">Chưa tải được câu. Kiểm tra mạng rồi bấm lại chủ đề.</div>'; return; }
     tr = res.map(x => x ? {text: x.text, roman: x.roman} : null);
