@@ -176,7 +176,7 @@ async function doTranslate() {
   if ($('auto').checked) speak(items[0].text, byC(items[0].code), 'c0');
   busy = false; $('go').disabled = false;
 }
-$('go').onclick = doTranslate;
+$('go').onclick = () => { if (listening) { say('Đang nhận dạng…'); requestStop(micGen, 5000); } else doTranslate(); };
 $('clr').onclick = () => { $('src').value = ''; base = ''; drawCards(null); say('Bấm micro để nói'); };
 
 /* ---------- microphone (native speech recognition) ---------- */
@@ -184,7 +184,10 @@ let listening = false, base = '', last = '', raf = null, ph = 0, amp = .3, tgt =
 function wave(a, f, p) { let d = ''; for (let x = 0; x <= 300; x += 5) { const env = Math.sin(Math.PI * x / 300); d += (x ? 'L' : 'M') + x + ' ' + (22 + Math.sin(x * f / 300 * Math.PI * 2 + p) * 18 * a * env).toFixed(1); } return d; }
 function loop() { ph += .15; amp += (tgt - amp) * .12; tgt = Math.max(.3, tgt * .96); $('w1').setAttribute('d', wave(amp, 2.2, ph)); $('w2').setAttribute('d', wave(amp * .7, 3.2, -ph)); raf = listening ? requestAnimationFrame(loop) : null; }
 loop();
-function setLive(on) { listening = on; $('booth').classList.toggle('live', on); if (on && !raf) loop(); }
+function setLive(on) {
+  listening = on; $('booth').classList.toggle('live', on); if (on && !raf) loop();
+  $('go').textContent = on ? 'Dừng & dịch' : 'Dịch'; $('go').classList.toggle('stop', on); $('go').disabled = false;
+}
 let micGen = 0, stopReq = false, deadline = 0, tick = null, hardStop = null, heard = '';
 let micMode = S('micMode') || 'auto';   // 'auto' = stop when you stop talking; '15' | '30' | '60' = keep listening that many seconds
 function drawMicModes() {

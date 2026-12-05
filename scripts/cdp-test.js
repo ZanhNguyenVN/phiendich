@@ -40,7 +40,8 @@ async function main() {
   const t30 = await state();
   log('30s mode after 12s', t30);
   log('RESULT 30s-keeps-listening', t30.live);
-  await ev(`document.getElementById('mic').click()`);
+  log('RESULT go-button-says-stop', await ev(`document.getElementById('go').textContent`));
+  await ev(`document.getElementById('go').click()`);
   await sleep(7000);
   const t30s = await state();
   log('30s mode after stop 7s', t30s);
