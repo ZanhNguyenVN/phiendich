@@ -79,6 +79,7 @@ async function main() {
   await sleep(800);
   log('card speak 0.8s', await state());
   // 5b) offline recognizer on a recorded Vietnamese sentence, and the online voice
+  log('RESULT vosk-file-natural (said: xin chào các bạn, tôi đến từ Việt Nam)', await ev(`window.__vosk ? window.__vosk.recognizeFile({path: 'test2.wav', lang: 'vi'}).then(r => r.text).catch(e => 'ERR ' + e.message) : 'no plugin'`));
   log('RESULT vosk-file', await ev(`window.__vosk ? window.__vosk.recognizeFile({path: 'test.wav', lang: 'vi'}).then(r => r.text).catch(e => 'ERR ' + e.message) : 'no plugin'`));
   await ev(`(() => { const t = document.getElementById('ttsSrc'); t.value = 'online'; t.dispatchEvent(new Event('change')); const s = document.getElementById('vLang'); s.value = 'vi'; s.dispatchEvent(new Event('change')); document.getElementById('vTest').click(); })()`);
   await sleep(4000);

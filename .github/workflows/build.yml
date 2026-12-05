@@ -98,7 +98,9 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq espeak-ng ffmpeg >/dev/null
           espeak-ng -v vi -s 140 "xin chào các bạn tôi đến từ việt nam" -w /tmp/raw.wav
           ffmpeg -loglevel error -y -i /tmp/raw.wav -ar 16000 -ac 1 -c:a pcm_s16le test.wav
-          ls -l test.wav
+          curl -sL -A "Mozilla/5.0" -o /tmp/gt.mp3 "https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=vi&q=xin%20ch%C3%A0o%20c%C3%A1c%20b%E1%BA%A1n%2C%20t%C3%B4i%20%C4%91%E1%BA%BFn%20t%E1%BB%AB%20Vi%E1%BB%87t%20Nam" || true
+          ffmpeg -loglevel error -y -i /tmp/gt.mp3 -ar 16000 -ac 1 -c:a pcm_s16le test2.wav || true
+          ls -l test.wav test2.wav || true
 
       - name: Enable KVM
         run: |
