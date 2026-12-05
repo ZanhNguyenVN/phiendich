@@ -7,9 +7,15 @@ async function main() {
   if (!page) throw new Error('no page');
   const ws = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
+  ws.onclose = () => { console.log('CDP-TEST CLOSED websocket'); };
   let id = 0; const waiting = {};
   ws.onmessage = m => { const d = JSON.parse(m.data); if (d.id && waiting[d.id]) { waiting[d.id](d); delete waiting[d.id]; } };
-  const ev = expr => new Promise(res => { const i = ++id; waiting[i] = d => res(d.result && d.result.result ? d.result.result.value : d); ws.send(JSON.stringify({id: i, method: 'Runtime.evaluate', params: {expression: expr, awaitPromise: true, returnByValue: true}})); });
+  const ev = expr => new Promise(res => {
+    const i = ++id;
+    const t = setTimeout(() => { delete waiting[i]; console.log('CDP-TEST TIMEOUT ' + expr.slice(0, 80)); res(null); }, 20000);
+    waiting[i] = d => { clearTimeout(t); if (d.result && d.result.exceptionDetails) console.log('CDP-TEST EXCEPTION ' + JSON.stringify(d.result.exceptionDetails).slice(0, 300)); res(d.result && d.result.result ? d.result.result.value : d); };
+    try { ws.send(JSON.stringify({id: i, method: 'Runtime.evaluate', params: {expression: expr, awaitPromise: true, returnByValue: true}})); } catch (e) { console.log('CDP-TEST SEND-FAIL ' + e.message); }
+  });
   const state = () => ev(`({status: document.getElementById('status').textContent, live: document.getElementById('booth').classList.contains('live'), toast: document.getElementById('toast').textContent, diag: document.getElementById('diag').textContent})`);
   const log = (label, v) => console.log('CDP-TEST', label, JSON.stringify(v));
 
