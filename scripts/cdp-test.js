@@ -20,7 +20,7 @@ async function main() {
   const log = (label, v) => console.log('CDP-TEST', label, JSON.stringify(v));
 
   await sleep(1000);
-  await ev(`(() => { const s = document.getElementById('micEng'); s.value = 'app'; s.dispatchEvent(new Event('change')); })()`);
+  await ev(`(() => { const s = document.getElementById('micEng'); s.value = 'vosk'; s.dispatchEvent(new Event('change')); })()`);
   log('start', await state());
 
   // 1) mic: start, then stop by tapping again
@@ -78,6 +78,13 @@ async function main() {
   await ev(`document.querySelector('#cards .play') && document.querySelector('#cards .play').click()`);
   await sleep(800);
   log('card speak 0.8s', await state());
+  // 5b) offline recognizer on a recorded Vietnamese sentence, and the online voice
+  log('RESULT vosk-file', await ev(`window.__vosk ? window.__vosk.recognizeFile({path: 'test.wav', lang: 'vi'}).then(r => r.text).catch(e => 'ERR ' + e.message) : 'no plugin'`));
+  await ev(`(() => { const t = document.getElementById('ttsSrc'); t.value = 'online'; t.dispatchEvent(new Event('change')); const s = document.getElementById('vLang'); s.value = 'vi'; s.dispatchEvent(new Event('change')); document.getElementById('vTest').click(); })()`);
+  await sleep(4000);
+  log('RESULT online-voice', await ev(`window.__ttsOnline + ' | ' + document.getElementById('toast').textContent`));
+  await ev(`(() => { const t = document.getElementById('ttsSrc'); t.value = 'auto'; t.dispatchEvent(new Event('change')); })()`);
+
   // 6) calendar, lunar date, holidays, note + reminders
   await ev(`document.querySelector('#nav button[data-v=cal]').click()`);
   await sleep(500);

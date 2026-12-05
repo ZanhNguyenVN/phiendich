@@ -41,6 +41,15 @@ jobs:
           grep -n "versionCode\|versionName" android/app/build.gradle
           npx cap sync android
 
+      - name: Vietnamese offline speech model
+        run: |
+          curl -L --retry 3 -o /tmp/vi.zip https://alphacephei.com/vosk/models/vosk-model-small-vn-0.4.zip
+          mkdir -p /tmp/vi && unzip -q /tmp/vi.zip -d /tmp/vi
+          dst=android/app/src/main/assets/model-vi
+          mkdir -p $dst && cp -r /tmp/vi/*/* $dst/
+          echo "vosk-small-vn-0.4" > $dst/uuid
+          du -sh $dst && ls $dst
+
       - name: App icon
         continue-on-error: true
         run: npx --yes @capacitor/assets generate --android
@@ -82,6 +91,13 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: PhienDich-apk
+
+      - name: Test audio (Vietnamese, 16 kHz mono)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq espeak-ng ffmpeg >/dev/null
+          espeak-ng -v vi -s 140 "xin chào các bạn tôi đến từ việt nam" -w /tmp/raw.wav
+          ffmpeg -loglevel error -y -i /tmp/raw.wav -ar 16000 -ac 1 -c:a pcm_s16le test.wav
+          ls -l test.wav
 
       - name: Enable KVM
         run: |

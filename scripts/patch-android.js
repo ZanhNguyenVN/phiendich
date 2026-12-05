@@ -29,3 +29,16 @@ if (!xml.includes('android.speech.RecognitionService')) {
 
 fs.writeFileSync(path, xml);
 console.log('Patched', path);
+
+// offline speech plugin (Vosk) + MainActivity that registers it
+const javaDir = 'android/app/src/main/java/vn/zanh/phiendich';
+fs.mkdirSync(javaDir, {recursive: true});
+for (const f of ['VoskSpeechPlugin.java', 'MainActivity.java']) fs.copyFileSync('native/' + f, javaDir + '/' + f);
+const gradlePath = 'android/app/build.gradle';
+let g = fs.readFileSync(gradlePath, 'utf8');
+if (!g.includes('vosk-android')) {
+  g = g.replace(/dependencies \{/, "dependencies {\n    implementation 'com.alphacephei:vosk-android:0.3.47@aar'\n    implementation 'net.java.dev.jna:jna:5.13.0@aar'");
+  g = g.replace(/defaultConfig \{/, "defaultConfig {\n        ndk { abiFilters 'arm64-v8a', 'armeabi-v7a', 'x86_64' }");
+  fs.writeFileSync(gradlePath, g);
+}
+console.log('Added Vosk plugin');

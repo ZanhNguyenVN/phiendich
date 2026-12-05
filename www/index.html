@@ -149,8 +149,11 @@ input[type=range]{width:100%;accent-color:var(--red)}
   <div class="note" id="note"></div>
   <details class="set"><summary>Cài đặt micro và giọng đọc</summary>
     <label class="f">Cách nhận giọng nói
-      <select id="micEng"><option value="app">Nghe trong app (có chế độ 15/30/60 giây)</option><option value="popup">Hộp thoại nghe của Google (ổn định trên mọi máy)</option></select></label>
-    <div class="note" style="margin-bottom:8px">Nếu micro hay báo "Không nghe rõ" hoặc lỗi, chọn Hộp thoại nghe của Google.</div>
+      <select id="micEng"><option value="vosk">Bộ nghe offline trong app (khuyên dùng, chạy trên mọi máy)</option><option value="app">Dịch vụ giọng nói của máy</option><option value="popup">Hộp thoại nghe của Google (máy có dịch vụ Google)</option></select></label>
+    <div class="note" style="margin-bottom:8px">Bộ nghe offline có sẵn tiếng Việt. Chế độ "Người kia nói" sẽ hỏi tải gói tiếng đó (30–80 MB) lần đầu dùng.</div>
+    <div class="note" id="voskInfo"></div>
+    <label class="f" style="margin-top:8px">Nguồn giọng đọc
+      <select id="ttsSrc"><option value="auto">Tự động: giọng của máy, thiếu thì đọc qua mạng</option><option value="online">Luôn đọc qua mạng (đủ mọi thứ tiếng)</option><option value="device">Chỉ giọng có sẵn trong máy</option></select></label>
     <label class="chk"><input type="checkbox" id="auto"> Tự đọc bản dịch đầu tiên</label>
     <label class="f">Tốc độ đọc: <span id="rateV">1.0×</span><input type="range" id="rate" min="0.6" max="1.5" step="0.1" value="1"></label>
     <label class="f" style="margin-top:10px">Giọng cho ngôn ngữ
