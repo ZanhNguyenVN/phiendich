@@ -168,7 +168,7 @@ public class VoskSpeechPlugin extends Plugin implements RecognitionListener {
     @Override public void onTimeout() { emit("final", ""); cleanup(true); }
 
     /* ---------- plain recording + Whisper (Groq) transcription ---------- */
-    private AudioRecord rec;
+    private volatile AudioRecord rec;
     private Thread recThread;
     private volatile boolean recording = false;
     private final ByteArrayOutputStream pcm = new ByteArrayOutputStream();
@@ -202,43 +202,102 @@ public class VoskSpeechPlugin extends Plugin implements RecognitionListener {
         else call.reject("permission_denied");
     }
 
+    private volatile String recSrc = "";
+    private volatile double recPeakRms = 0;
+
+    private AudioRecord openRecorder(int source, int rate) {
+        int min = AudioRecord.getMinBufferSize(rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
+        AudioRecord a = new AudioRecord(source, rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, Math.max(min, rate * 2));
+        if (a.getState() != AudioRecord.STATE_INITIALIZED) { a.release(); return null; }
+        return a;
+    }
+
     private void beginRecord(PluginCall call) {
         stopRecordInternal();
         cleanup(true);
-        int rate = 16000;
-        try {
-            int min = AudioRecord.getMinBufferSize(rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
-            rec = new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, Math.max(min, rate * 2));
-            if (rec.getState() != AudioRecord.STATE_INITIALIZED) throw new Exception("micro chưa sẵn sàng");
-            synchronized (pcm) { pcm.reset(); }
-            recording = true;
-            rec.startRecording();
-        } catch (Exception e) {
-            stopRecordInternal();
-            call.reject("Không bật được micro: " + e.getMessage());
-            return;
-        }
-        final AudioRecord r = rec;
+        final int rate = 16000;
+        final String simFile = call.getString("file", "");   // test only: play a 16 kHz WAV from the app's files instead of the mic
+        recPeakRms = 0;
+        synchronized (pcm) { pcm.reset(); }
+        if (simFile.isEmpty()) {
+            try {
+                rec = openRecorder(MediaRecorder.AudioSource.VOICE_RECOGNITION, rate);
+                recSrc = "VOICE_RECOGNITION";
+                if (rec == null) { rec = openRecorder(MediaRecorder.AudioSource.MIC, rate); recSrc = "MIC"; }
+                if (rec == null) throw new Exception("micro chưa sẵn sàng (có thể app khác đang dùng)");
+                rec.startRecording();
+            } catch (Exception e) {
+                stopRecordInternal();
+                call.reject("Không bật được micro: " + e.getMessage());
+                return;
+            }
+        } else recSrc = "FILE";
+        recording = true;
         recThread = new Thread(() -> {
             short[] buf = new short[1600];   // 100 ms
             byte[] bytes = new byte[3200];
+            int zeroChunks = 0;
+            boolean triedMic = false;
+            InputStream sim = null;
+            try {
+                if (!simFile.isEmpty()) { File f = simFile.startsWith("/") ? new File(simFile) : new File(getContext().getFilesDir(), simFile); sim = new BufferedInputStream(new FileInputStream(f)); sim.skip(44); }
+            } catch (Exception ignored) {}
             while (recording) {
-                int n = r.read(buf, 0, buf.length);
-                if (n <= 0) continue;
+                int n;
+                if (sim != null || !simFile.isEmpty()) {
+                    n = buf.length;
+                    try { Thread.sleep(100); } catch (Exception ignored) {}
+                    int got = 0;
+                    try { if (sim != null) got = sim.read(bytes, 0, bytes.length); } catch (Exception ignored) {}
+                    if (got <= 0) { java.util.Arrays.fill(bytes, (byte) 0); }
+                    else if (got < bytes.length) java.util.Arrays.fill(bytes, got, bytes.length, (byte) 0);
+                    for (int i = 0; i < n; i++) buf[i] = (short) ((bytes[2 * i] & 0xff) | (bytes[2 * i + 1] << 8));
+                } else {
+                    AudioRecord r = rec;
+                    if (r == null) break;
+                    n = r.read(buf, 0, buf.length);
+                    if (n <= 0) { try { Thread.sleep(20); } catch (Exception ignored) {} continue; }
+                }
                 double sum = 0;
+                int maxAbs = 0;
                 for (int i = 0; i < n; i++) {
-                    sum += (double) buf[i] * buf[i];
-                    bytes[2 * i] = (byte) (buf[i] & 0xff);
-                    bytes[2 * i + 1] = (byte) ((buf[i] >> 8) & 0xff);
+                    int x = buf[i];
+                    sum += (double) x * x;
+                    if (Math.abs(x) > maxAbs) maxAbs = Math.abs(x);
+                    bytes[2 * i] = (byte) (x & 0xff);
+                    bytes[2 * i + 1] = (byte) ((x >> 8) & 0xff);
                 }
                 synchronized (pcm) { pcm.write(bytes, 0, n * 2); }
+                double rms = Math.sqrt(sum / n);
+                if (rms > recPeakRms) recPeakRms = rms;
                 JSObject o = new JSObject();
-                o.put("rms", Math.sqrt(sum / n));
+                o.put("rms", rms);
+                // some phones hand the "voice recognition" mic to their own assistant and give apps pure zeros: switch to the plain mic once
+                if (simFile.isEmpty() && !triedMic) {
+                    if (maxAbs == 0) zeroChunks++; else { zeroChunks = 0; triedMic = true; }
+                    if (zeroChunks >= 8) {
+                        triedMic = true;
+                        try {
+                            AudioRecord old = rec;
+                            AudioRecord m = openRecorder(MediaRecorder.AudioSource.MIC, rate);
+                            if (m != null) {
+                                try { old.stop(); old.release(); } catch (Exception ignored) {}
+                                m.startRecording();
+                                rec = m; recSrc = "MIC";
+                                synchronized (pcm) { pcm.reset(); }
+                                o.put("src", "MIC");
+                            }
+                        } catch (Exception ignored) {}
+                    }
+                }
                 notifyListeners("level", o);
             }
+            try { if (sim != null) sim.close(); } catch (Exception ignored) {}
         });
         recThread.start();
-        call.resolve();
+        JSObject res = new JSObject();
+        res.put("src", recSrc);
+        call.resolve(res);
     }
 
     private void stopRecordInternal() {
@@ -254,12 +313,26 @@ public class VoskSpeechPlugin extends Plugin implements RecognitionListener {
         stopRecordInternal();
         byte[] data;
         synchronized (pcm) { data = pcm.toByteArray(); }
+        // quiet recordings: raise the volume so the loudest part is near full scale (Whisper hears soft voices better)
+        int peak = 0;
+        for (int i = 0; i + 1 < data.length; i += 2) { int x = Math.abs((short) ((data[i] & 0xff) | (data[i + 1] << 8))); if (x > peak) peak = x; }
+        double gain = peak > 0 ? Math.min(12.0, 28000.0 / peak) : 1.0;
+        if (gain > 1.5) {
+            for (int i = 0; i + 1 < data.length; i += 2) {
+                int x = (int) Math.round((short) ((data[i] & 0xff) | (data[i + 1] << 8)) * gain);
+                if (x > 32767) x = 32767; if (x < -32768) x = -32768;
+                data[i] = (byte) (x & 0xff); data[i + 1] = (byte) ((x >> 8) & 0xff);
+            }
+        } else gain = 1.0;
         File wav = new File(getContext().getCacheDir(), "rec.wav");
         try {
             writeWav(wav, data, 16000);
             JSObject o = new JSObject();
             o.put("path", wav.getAbsolutePath());
             o.put("seconds", data.length / 32000.0);
+            o.put("peak", recPeakRms);
+            o.put("gain", Math.round(gain * 10) / 10.0);
+            o.put("src", recSrc);
             call.resolve(o);
         } catch (Exception e) { call.reject("Không lưu được bản ghi: " + e.getMessage()); }
     }

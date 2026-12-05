@@ -360,13 +360,14 @@ async function resolveEngine() {
 const ENGINE_NAME = {app: 'Google / dịch vụ của máy', popup: 'Hộp thoại Google', vosk: 'Bộ nghe offline', whisper: 'Whisper qua mạng'};
 const WHISPER_PROMPT_VI = 'Câu nói tiếng Việt có dấu, có thể có từ trong game như Vạn Tượng Kỳ, Lý Bạch, GG.';
 let wState = null;   // current Whisper recording session
+let whLast = null;   // what the last Whisper try heard (shown when nothing came back; read by the emulator test)
 if (VOSK) {
   VOSK.addListener('level', d => {
-    if (!wState) return;
-    const r = (d && d.rms) || 0, now = Date.now();
-    if (now - wState.t0 < 500) { wState.noise = Math.max(wState.noise, r); return; }   // first half second: measure background noise
-    const thr = Math.max(600, wState.noise * 2.2);
-    if (r > thr) { wState.spoke = true; wState.lastVoice = now; tgt = Math.min(1, 0.4 + r / 6000); }
+    if (!wState || wState.finishing) return;
+    const v = wState.vad;
+    PDVad.step(v, (d && d.rms) || 0, Date.now());
+    if (d && d.src) wState.src = d.src;
+    tgt = Math.max(.3, Math.min(1, .3 + v.loud * .7));   // the wave follows your voice
   });
 }
 async function whisperStart() {
@@ -377,18 +378,19 @@ async function whisperStart() {
   stopReq = false; heard = '';
   base = $('src').value.trim(); if (base) base += ' ';
   setLive(true);
-  wState = {g, timed, spoke: false, lastVoice: 0, noise: 0, t0: Date.now(), key};
-  try { await VOSK.recordStart(); }
+  wState = {g, timed, key, vad: PDVad.create(), src: ''};
+  say('Đang mở micro…');
+  try { await VOSK.recordStart(window.__whFile ? {file: window.__whFile} : {}); }
   catch (e) { if (g !== micGen) return; const m = (e && e.message) || String(e); resetMic(m === 'permission_denied' ? 'Bạn chưa cho phép dùng micro' : 'Lỗi micro: ' + m, true); return; }
-  if (g !== micGen) return;
-  wState.t0 = Date.now();
+  if (g !== micGen || !wState) return;
   deadline = Date.now() + (timed ? +micMode : 20) * 1000;
   const who = 'Đang nghe ' + (mode === 'me' ? 'tiếng Việt' : byC($('themLang').value).n);
   const upd = () => {
-    if (!wState || wState.g !== g) return;
-    say(who + ' (Whisper) · còn ' + Math.max(0, Math.ceil((deadline - Date.now()) / 1000)) + ' giây · ' + (wState.spoke ? 'đang nghe thấy bạn' : 'hãy nói'));
+    if (!wState || wState.g !== g || wState.finishing) return;
+    const v = wState.vad;
+    say(who + ' · còn ' + Math.max(0, Math.ceil((deadline - Date.now()) / 1000)) + ' giây · ' + (v.spoke ? 'đang nghe thấy bạn' : 'cứ nói đi') + ' · bấm Dừng & dịch khi nói xong');
     if (Date.now() >= deadline) finishWhisper(g);
-    else if (!timed && wState.spoke && Date.now() - wState.lastVoice > 1300) finishWhisper(g);   // "Tự dừng": 1.3 s of silence after speech
+    else if (!timed && v.spoke && Date.now() - v.lastVoice > 1300) finishWhisper(g);   // "Tự dừng": 1.3 s of quiet after you spoke
   };
   upd(); tick = setInterval(upd, 250);
 }
@@ -396,23 +398,42 @@ async function finishWhisper(g) {
   if (!wState || wState.g !== g || wState.finishing) return;
   wState.finishing = true;
   clearMicTimers();
-  say('Đang nhận dạng bằng Whisper…');
-  const spoke = wState.spoke, key = wState.key;
-  try { await withTimeout(VOSK.recordStop(), 5000); } catch (e) {}
   setLive(false);
-  if (!spoke) { wState = null; micGen++; say('Không nghe thấy tiếng nói, bấm micro nói lại'); return; }
+  say('Đang nhận dạng bằng Whisper…');
+  const v = wState.vad, key = wState.key;
+  let rec = null;
+  try { rec = await withTimeout(VOSK.recordStop(), 5000); } catch (e) {}
+  const secs = rec && rec.seconds ? rec.seconds : 0;
+  const peak = Math.round(Math.max(v.peak, (rec && rec.peak) || 0));
+  whLast = {spoke: v.spoke, peak, secs: +secs.toFixed(1), gain: rec && rec.gain, src: (rec && rec.src) || wState.src, text: null};
+  const info = '(ghi ' + secs.toFixed(1) + ' giây, độ to ' + peak + ')';
+  if (g !== micGen) return;
+  // the mic gave no sound at all: another app (Jovi/BlueLM, a call, a screen recorder) is holding it
+  if (PDVad.silent(v) && (!rec || !rec.peak || rec.peak < PDVad.SILENT_PEAK)) {
+    wState = null; micGen++;
+    say('Micro không thu được tiếng nào ' + info + '. Có thể Jovi/BlueLM hoặc app khác đang giữ micro: tắt "Hey Jovi"/trợ lý giọng nói rồi thử lại.', true);
+    return;
+  }
+  if (secs > 0 && secs < 0.5) { wState = null; micGen++; say('Bản ghi quá ngắn, bấm micro và nói lâu hơn một chút', true); return; }
+  // always send what was recorded, even if the detector was unsure: Whisper decides
   const lang = mode === 'me' ? 'vi' : $('themLang').value;
+  const prompt = mode === 'me' ? WHISPER_PROMPT_VI : '';
   try {
-    const r = await withTimeout(VOSK.transcribe({key, lang, prompt: mode === 'me' ? WHISPER_PROMPT_VI : '', model: 'whisper-large-v3'}), 60000);
+    const r = await withTimeout(VOSK.transcribe({key, lang, prompt, model: 'whisper-large-v3'}), 60000);
     if (g !== micGen) return;
-    heard = ((r && r.text) || '').trim();
-    $('src').value = base + heard;
+    let t = ((r && r.text) || '').trim();
+    whLast.text = t;
+    if (PDVad.invented(t, prompt, v.spoke)) t = '';
     wState = null;
+    if (!t) { micGen++; say('Whisper không nghe ra câu nào ' + info + '. Nói to, rõ và gần micro hơn rồi thử lại.', true); return; }
+    heard = t;
+    $('src').value = base + heard;
     endMic(g);
   } catch (e) {
     if (g !== micGen) return;
     wState = null;
     const m = (e && e.message) || String(e);
+    whLast.err = m.slice(0, 120);
     const msg = /HTTP 401|HTTP 403/.test(m) ? 'Khóa Groq không đúng hoặc đã bị xoá. Kiểm tra lại trong Cài đặt.'
       : /HTTP 429/.test(m) ? 'Tạm hết lượt miễn phí của Groq, đợi một lát rồi thử lại (hoặc chọn Bộ nghe offline).'
       : /HTTP 4|HTTP 5/.test(m) ? 'Groq báo lỗi: ' + m.slice(0, 120)
@@ -435,7 +456,7 @@ $('groqSave').onclick = async () => {
 };
 async function showEngine() { const e = await resolveEngine(); $('engNow').textContent = 'Đang dùng: ' + (ENGINE_NAME[e] || e) + (micEngine === 'auto' ? ' (tự động chọn)' : ''); }
 $('micEng').addEventListener('change', showEngine);
-window.__wh = {resolveEngine, finishWhisper};
+window.__wh = {resolveEngine, finishWhisper, last: () => whLast};
 
 $('mic').onclick = async () => {
   if (listening) { say('Đang nhận dạng…'); requestStop(micGen, 5000); return; }

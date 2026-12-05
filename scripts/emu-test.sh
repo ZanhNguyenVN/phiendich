@@ -6,7 +6,9 @@ adb shell pm grant vn.zanh.phiendich android.permission.RECORD_AUDIO
 adb shell pm grant vn.zanh.phiendich android.permission.POST_NOTIFICATIONS
 adb push test.wav /data/local/tmp/test.wav
 adb shell "cat /data/local/tmp/test.wav | run-as vn.zanh.phiendich sh -c 'mkdir -p files && cat > files/test.wav'" || echo "could not copy test.wav"
-if [ -f test2.wav ]; then adb push test2.wav /data/local/tmp/test2.wav; adb shell "cat /data/local/tmp/test2.wav | run-as vn.zanh.phiendich sh -c 'cat > files/test2.wav'"; fi
+for W in test2.wav test3.wav test4.wav; do
+  if [ -f $W ]; then adb push $W /data/local/tmp/$W; adb shell "cat /data/local/tmp/$W | run-as vn.zanh.phiendich sh -c 'cat > files/$W'"; fi
+done
 adb shell run-as vn.zanh.phiendich ls -l files/
 adb logcat -c
 adb shell monkey -p vn.zanh.phiendich -c android.intent.category.LAUNCHER 1

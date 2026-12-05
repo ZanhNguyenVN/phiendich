@@ -96,7 +96,18 @@ async function main() {
   await ev(`document.getElementById('mic').click()`);
   await sleep(3000);
   log('RESULT whisper-silent-ui', await state());
-  await ev(`(() => { localStorage.removeItem('pd_groqKey'); const s = document.getElementById('micEng'); s.value = 'vosk'; s.dispatchEvent(new Event('change')); })()`);
+  log('whisper-silent-last', await ev(`window.__wh.last()`));
+  // 5d) full Whisper path fed with recorded sentences instead of the mic. With a wrong key the upload must come back
+  // as "Khóa Groq không đúng": that proves speech was detected, listening ended by itself, and the audio was sent.
+  for (const f of ['test2.wav', 'test3.wav', 'test4.wav']) {
+    await ev(`(() => { window.__whFile = '${f}'; document.querySelector('.mm[data-m="auto"]').click(); const s = document.getElementById('micEng'); s.value = 'whisper'; s.dispatchEvent(new Event('change')); document.getElementById('mic').click(); })()`);
+    await sleep(1200);
+    const mid = await state();
+    await sleep(10000);
+    const end = await state();
+    log('RESULT whisper-file ' + f, {midLive: mid.live, endLive: end.live, status: end.status, last: await ev(`window.__wh.last()`)});
+  }
+  await ev(`(() => { window.__whFile = ''; localStorage.removeItem('pd_groqKey'); const s = document.getElementById('micEng'); s.value = 'vosk'; s.dispatchEvent(new Event('change')); })()`);
 
   // 6) calendar, lunar date, holidays, note + reminders
   await ev(`document.querySelector('#nav button[data-v=cal]').click()`);
