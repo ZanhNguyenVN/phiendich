@@ -136,7 +136,7 @@ async function main() {
 
   // 9) text scan: ML Kit on images with Chinese, Japanese, Korean and a Vietnamese business card
   for (const f of ['ocr-cn.png', 'ocr-ja.png', 'ocr-ko.png', 'ocr-vi.png']) {
-    log('RESULT ocr ' + f, await ev(`window.__ocr.recognize({path: '${f}', script: 'auto'}).then(r => r.script + ' | ' + r.text.replace(/\n/g, ' / ')).catch(e => 'ERR ' + e.message)`));
+    log('RESULT ocr ' + f, await ev(`window.__ocr.recognize({path: '${f}', script: 'auto'}).then(r => r.script + ' | ' + r.text.split(String.fromCharCode(10)).join(' / ')).catch(e => 'ERR ' + e.message)`));
   }
   await ev(`(() => { document.querySelector('#wkSeg [data-w=scan]').click(); })()`);
   await ev(`window.__readImage('ocr-card.png')`);
