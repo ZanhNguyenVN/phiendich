@@ -1,6 +1,12 @@
 package vn.zanh.phiendich;
 
 import android.Manifest;
+import android.media.AudioFormat;
+import android.media.AudioRecord;
+import android.media.MediaRecorder;
+import java.io.ByteArrayOutputStream;
+import java.io.DataOutputStream;
+import java.nio.charset.StandardCharsets;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
@@ -160,6 +166,162 @@ public class VoskSpeechPlugin extends Plugin implements RecognitionListener {
         cleanup(true);
     }
     @Override public void onTimeout() { emit("final", ""); cleanup(true); }
+
+    /* ---------- plain recording + Whisper (Groq) transcription ---------- */
+    private AudioRecord rec;
+    private Thread recThread;
+    private volatile boolean recording = false;
+    private final ByteArrayOutputStream pcm = new ByteArrayOutputStream();
+
+    @PluginMethod
+    public void hasGoogle(PluginCall call) {
+        boolean ok = false;
+        try {
+            android.content.ComponentName google = android.content.ComponentName.unflattenFromString(
+                "com.google.android.googlequicksearchbox/com.google.android.voicesearch.serviceapi.GoogleRecognitionService");
+            android.content.Intent probe = new android.content.Intent(android.speech.RecognitionService.SERVICE_INTERFACE).setComponent(google);
+            ok = !getContext().getPackageManager().queryIntentServices(probe, 0).isEmpty();
+        } catch (Exception ignored) {}
+        JSObject r = new JSObject();
+        r.put("google", ok);
+        call.resolve(r);
+    }
+
+    @PluginMethod
+    public void recordStart(PluginCall call) {
+        if (getPermissionState("microphone") != PermissionState.GRANTED) {
+            requestPermissionForAlias("microphone", call, "recPermission");
+            return;
+        }
+        beginRecord(call);
+    }
+
+    @PermissionCallback
+    private void recPermission(PluginCall call) {
+        if (getPermissionState("microphone") == PermissionState.GRANTED) beginRecord(call);
+        else call.reject("permission_denied");
+    }
+
+    private void beginRecord(PluginCall call) {
+        stopRecordInternal();
+        cleanup(true);
+        int rate = 16000;
+        try {
+            int min = AudioRecord.getMinBufferSize(rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
+            rec = new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, Math.max(min, rate * 2));
+            if (rec.getState() != AudioRecord.STATE_INITIALIZED) throw new Exception("micro chưa sẵn sàng");
+            synchronized (pcm) { pcm.reset(); }
+            recording = true;
+            rec.startRecording();
+        } catch (Exception e) {
+            stopRecordInternal();
+            call.reject("Không bật được micro: " + e.getMessage());
+            return;
+        }
+        final AudioRecord r = rec;
+        recThread = new Thread(() -> {
+            short[] buf = new short[1600];   // 100 ms
+            byte[] bytes = new byte[3200];
+            while (recording) {
+                int n = r.read(buf, 0, buf.length);
+                if (n <= 0) continue;
+                double sum = 0;
+                for (int i = 0; i < n; i++) {
+                    sum += (double) buf[i] * buf[i];
+                    bytes[2 * i] = (byte) (buf[i] & 0xff);
+                    bytes[2 * i + 1] = (byte) ((buf[i] >> 8) & 0xff);
+                }
+                synchronized (pcm) { pcm.write(bytes, 0, n * 2); }
+                JSObject o = new JSObject();
+                o.put("rms", Math.sqrt(sum / n));
+                notifyListeners("level", o);
+            }
+        });
+        recThread.start();
+        call.resolve();
+    }
+
+    private void stopRecordInternal() {
+        recording = false;
+        try { if (recThread != null) recThread.join(600); } catch (Exception ignored) {}
+        recThread = null;
+        try { if (rec != null) { rec.stop(); rec.release(); } } catch (Exception ignored) {}
+        rec = null;
+    }
+
+    @PluginMethod
+    public void recordStop(PluginCall call) {
+        stopRecordInternal();
+        byte[] data;
+        synchronized (pcm) { data = pcm.toByteArray(); }
+        File wav = new File(getContext().getCacheDir(), "rec.wav");
+        try {
+            writeWav(wav, data, 16000);
+            JSObject o = new JSObject();
+            o.put("path", wav.getAbsolutePath());
+            o.put("seconds", data.length / 32000.0);
+            call.resolve(o);
+        } catch (Exception e) { call.reject("Không lưu được bản ghi: " + e.getMessage()); }
+    }
+
+    private static void writeWav(File f, byte[] data, int rate) throws Exception {
+        try (DataOutputStream o = new DataOutputStream(new FileOutputStream(f))) {
+            o.writeBytes("RIFF"); o.writeInt(Integer.reverseBytes(36 + data.length)); o.writeBytes("WAVE");
+            o.writeBytes("fmt "); o.writeInt(Integer.reverseBytes(16));
+            o.writeShort(Short.reverseBytes((short) 1)); o.writeShort(Short.reverseBytes((short) 1));
+            o.writeInt(Integer.reverseBytes(rate)); o.writeInt(Integer.reverseBytes(rate * 2));
+            o.writeShort(Short.reverseBytes((short) 2)); o.writeShort(Short.reverseBytes((short) 16));
+            o.writeBytes("data"); o.writeInt(Integer.reverseBytes(data.length));
+            o.write(data);
+        }
+    }
+
+    private static void formField(OutputStream out, String b, String name, String value) throws Exception {
+        out.write(("--" + b + "\r\nContent-Disposition: form-data; name=\"" + name + "\"\r\n\r\n" + value + "\r\n").getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** Sends a WAV file to Groq's Whisper endpoint (free tier) and returns the text. */
+    @PluginMethod
+    public void transcribe(PluginCall call) {
+        String key = call.getString("key", "");
+        String lang = call.getString("lang", "");
+        String prompt = call.getString("prompt", "");
+        String model = call.getString("model", "whisper-large-v3");
+        String path = call.getString("path", new File(getContext().getCacheDir(), "rec.wav").getAbsolutePath());
+        new Thread(() -> {
+            try {
+                String b = "----pd" + System.currentTimeMillis();
+                HttpURLConnection c = (HttpURLConnection) new URL("https://api.groq.com/openai/v1/audio/transcriptions").openConnection();
+                c.setDoOutput(true);
+                c.setRequestMethod("POST");
+                c.setConnectTimeout(20000);
+                c.setReadTimeout(60000);
+                c.setRequestProperty("Authorization", "Bearer " + key);
+                c.setRequestProperty("Content-Type", "multipart/form-data; boundary=" + b);
+                try (OutputStream out = c.getOutputStream()) {
+                    formField(out, b, "model", model);
+                    if (!lang.isEmpty()) formField(out, b, "language", lang);
+                    if (!prompt.isEmpty()) formField(out, b, "prompt", prompt);
+                    formField(out, b, "response_format", "json");
+                    formField(out, b, "temperature", "0");
+                    out.write(("--" + b + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"speech.wav\"\r\nContent-Type: audio/wav\r\n\r\n").getBytes(StandardCharsets.UTF_8));
+                    try (InputStream in = new FileInputStream(path)) { byte[] buf = new byte[65536]; int n; while ((n = in.read(buf)) > 0) out.write(buf, 0, n); }
+                    out.write(("\r\n--" + b + "--\r\n").getBytes(StandardCharsets.UTF_8));
+                }
+                int code = c.getResponseCode();
+                InputStream is = code >= 400 ? c.getErrorStream() : c.getInputStream();
+                ByteArrayOutputStream body = new ByteArrayOutputStream();
+                if (is != null) { byte[] buf = new byte[8192]; int n; while ((n = is.read(buf)) > 0) body.write(buf, 0, n); is.close(); }
+                String txt = body.toString("UTF-8");
+                if (code != 200) { call.reject("HTTP " + code + ": " + (txt.length() > 200 ? txt.substring(0, 200) : txt)); return; }
+                JSObject o = new JSObject();
+                o.put("text", new JSONObject(txt).optString("text", "").trim());
+                call.resolve(o);
+            } catch (Exception e) {
+                call.reject("Không gửi được bản ghi: " + e.getMessage());
+            }
+        }).start();
+    }
 
     /** Downloads and unpacks a Vosk model zip for a language. */
     @PluginMethod

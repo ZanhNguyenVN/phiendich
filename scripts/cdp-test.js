@@ -86,6 +86,18 @@ async function main() {
   log('RESULT online-voice', await ev(`window.__ttsOnline + ' | ' + document.getElementById('toast').textContent`));
   await ev(`(() => { const t = document.getElementById('ttsSrc'); t.value = 'auto'; t.dispatchEvent(new Event('change')); })()`);
 
+  // 5c) Whisper path: Google check, recording to a file, upload with a wrong key (no real key in the test)
+  log('RESULT has-google', await ev(`window.__vosk.hasGoogle().then(r => r.google).catch(e => 'ERR ' + e.message)`));
+  log('RESULT auto-engine', await ev(`(() => { const s = document.getElementById('micEng'); s.value = 'auto'; s.dispatchEvent(new Event('change')); return window.__wh.resolveEngine(); })()`));
+  log('RESULT record-2s', await ev(`window.__vosk.recordStart().then(() => new Promise(r => setTimeout(r, 2000))).then(() => window.__vosk.recordStop()).then(r => r.seconds.toFixed(1) + 's ' + r.path).catch(e => 'ERR ' + e.message)`));
+  log('RESULT whisper-bad-key', await ev(`window.__vosk.transcribe({key: 'gsk_invalid_test_key', lang: 'vi', path: '/data/user/0/vn.zanh.phiendich/files/test2.wav'}).then(r => 'OK ' + r.text).catch(e => e.message.slice(0, 120))`));
+  await ev(`(() => { localStorage.setItem('pd_groqKey', JSON.stringify('gsk_invalid_test_key')); const s = document.getElementById('micEng'); s.value = 'whisper'; s.dispatchEvent(new Event('change')); document.getElementById('mic').click(); })()`);
+  await sleep(3000);
+  await ev(`document.getElementById('mic').click()`);
+  await sleep(3000);
+  log('RESULT whisper-silent-ui', await state());
+  await ev(`(() => { localStorage.removeItem('pd_groqKey'); const s = document.getElementById('micEng'); s.value = 'vosk'; s.dispatchEvent(new Event('change')); })()`);
+
   // 6) calendar, lunar date, holidays, note + reminders
   await ev(`document.querySelector('#nav button[data-v=cal]').click()`);
   await sleep(500);

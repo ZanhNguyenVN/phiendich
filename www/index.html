@@ -120,6 +120,8 @@ input[type=range]{width:100%;accent-color:var(--red)}
 .hrow b{display:block;font-size:15px}.hrow span{display:block;font-size:13px;color:var(--mute)}
 .hrow .hn{font-size:12px}
 .hrow.past{opacity:.5}
+.groq{border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;margin:10px 0;font-size:14px}
+.groq ol{margin:6px 0;padding-left:20px}.groq li{margin:3px 0}.groq a{color:var(--red2)}
 .link{border:0;background:none;color:var(--red2);font-weight:600;min-height:40px}
 </style>
 </head>
@@ -149,8 +151,19 @@ input[type=range]{width:100%;accent-color:var(--red)}
   <div class="note" id="note"></div>
   <details class="set"><summary>Cài đặt micro và giọng đọc</summary>
     <label class="f">Cách nhận giọng nói
-      <select id="micEng"><option value="vosk">Bộ nghe offline trong app (khuyên dùng, chạy trên mọi máy)</option><option value="app">Dịch vụ giọng nói của máy</option><option value="popup">Hộp thoại nghe của Google (máy có dịch vụ Google)</option></select></label>
+      <select id="micEng"><option value="auto">Tự động (khuyên dùng): máy có Google thì dùng Google, không có thì Whisper hoặc offline</option><option value="whisper">Whisper qua mạng (chuẩn nhất, cần khóa Groq miễn phí)</option><option value="vosk">Bộ nghe offline trong app</option><option value="app">Dịch vụ giọng nói của máy (Google)</option><option value="popup">Hộp thoại nghe của Google</option></select></label>
     <div class="note" style="margin-bottom:8px">Bộ nghe offline có sẵn tiếng Việt. Chế độ "Người kia nói" sẽ hỏi tải gói tiếng đó (30–80 MB) lần đầu dùng.</div>
+    <div class="note" id="engNow" style="font-weight:600;color:var(--ink)"></div>
+    <div class="groq">
+      <b>Khóa Groq miễn phí cho Whisper</b> (cho máy không có Google, ví dụ máy nội địa Trung Quốc)
+      <ol>
+        <li>Mở <a href="https://console.groq.com/keys">console.groq.com/keys</a> và đăng nhập bằng email hoặc Google/GitHub (miễn phí, không cần thẻ).</li>
+        <li>Bấm <b>Create API Key</b>, đặt tên bất kỳ (ví dụ "phiendich"), rồi bấm <b>Submit</b>.</li>
+        <li>Bấm sao chép khóa (bắt đầu bằng <code>gsk_</code>), quay lại đây dán vào ô dưới và bấm <b>Lưu khóa</b>.</li>
+      </ol>
+      <div class="row"><input id="groqKey" type="password" placeholder="gsk_..." autocomplete="off" style="flex:1;min-height:42px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:0 10px;font-size:15px"><button class="btn btnr" id="groqSave">Lưu khóa</button></div>
+      <div class="note" id="groqNote">Khóa chỉ lưu trên điện thoại này. Bản ghi giọng nói được gửi tới Groq để chuyển thành chữ.</div>
+    </div>
     <div class="note" id="voskInfo"></div>
     <label class="f" style="margin-top:8px">Nguồn giọng đọc
       <select id="ttsSrc"><option value="auto">Tự động: giọng của máy, thiếu thì đọc qua mạng</option><option value="online">Luôn đọc qua mạng (đủ mọi thứ tiếng)</option><option value="device">Chỉ giọng có sẵn trong máy</option></select></label>
