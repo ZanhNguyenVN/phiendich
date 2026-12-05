@@ -1,5 +1,5 @@
 {
-const {LANGS, VI, TOPICS, FAC, LORDS, HEROES, TERMS, facVi} = window.PD;
+const {LANGS, VI, GROUPS, FAC, LORDS, HEROES, TERMS, facVi} = window.PD;
 const ALL = [VI, ...LANGS];
 const $ = id => document.getElementById(id);
 const S = k => { try { return JSON.parse(localStorage.getItem('pd_' + k)); } catch (e) { return null; } };
@@ -270,24 +270,27 @@ function drawHist() {
 $('hist').onclick = e => { const b = e.target.closest('button'); if (!b) return; const h = hist[+b.dataset.i]; setMode(h.mode || 'me'); drawCards(h); show('tr'); };
 $('hClr').onclick = () => { hist = []; W('hist', hist); drawHist(); };
 
-/* ---------- phrasebook ---------- */
-let phLang = S('phLang') || 'zh', phTopic = S('phTopic') || 'game', phData = [];
+/* ---------- phrasebook: main topic -> sub-topic ---------- */
+let phLang = S('phLang') || 'zh', phGroup = S('phGroup') || 'game', phSub = S('phSub') || '', phData = [];
+const curGroup = () => GROUPS.find(g => g[0] === phGroup) || GROUPS[0];
+const curSub = () => { const g = curGroup(); return g[2].find(x => x[0] === phSub) || g[2][0]; };
 $('phLang').innerHTML = LANGS.map(l => `<option value="${l.c}">${l.n}</option>`).join('');
 $('phLang').value = phLang;
 $('phLang').onchange = () => { phLang = $('phLang').value; W('phLang', phLang); drawPh(); };
 $('phQ').oninput = () => drawPh(true);
-$('phTopics').onclick = e => { const b = e.target.closest('.chip'); if (!b) return; phTopic = b.dataset.k; W('phTopic', phTopic); drawPh(); };
+$('phGroups').onclick = e => { const b = e.target.closest('.chip'); if (!b) return; phGroup = b.dataset.k; phSub = curGroup()[2][0][0]; W('phGroup', phGroup); W('phSub', phSub); drawPh(); };
+$('phTopics').onclick = e => { const b = e.target.closest('.chip'); if (!b) return; phSub = b.dataset.k; W('phSub', phSub); drawPh(); };
 async function drawPh(fromSearch) {
-  $('phTopics').innerHTML = TOPICS.map(([k, n]) => `<button class="chip" data-k="${k}" aria-pressed="${k === phTopic}">${n}</button>`).join('');
-  const t = TOPICS.find(x => x[0] === phTopic) || TOPICS[0];
-  const l = byC(phLang), key = 'ph_' + phLang + '_' + t[0];
+  const g = curGroup(), t = curSub();
+  $('phGroups').innerHTML = GROUPS.map(([k, n]) => `<button class="chip" data-k="${k}" aria-pressed="${k === g[0]}">${n}</button>`).join('');
+  $('phTopics').innerHTML = g[2].map(([k, n, list]) => `<button class="chip" data-k="${k}" aria-pressed="${k === t[0]}">${n} <small>${list.length}</small></button>`).join('');
+  const l = byC(phLang), key = 'ph2_' + phLang + '_' + t[0];
   let tr = S(key);
   if (!tr) {
     if (fromSearch) return;
     $('phList').innerHTML = t[2].map(() => '<div class="skel"></div>').join('');
-    const want = key;
     const res = await mapLimit(t[2], 2, v => translate(v, 'vi', l.g).catch(() => null));
-    if (want !== 'ph_' + phLang + '_' + phTopic) return;
+    if (key !== 'ph2_' + phLang + '_' + curSub()[0]) return;
     if (res.every(x => !x)) { $('phList').innerHTML = '<div class="empty">Chưa tải được câu. Kiểm tra mạng rồi bấm lại chủ đề.</div>'; return; }
     tr = res.map(x => x ? {text: x.text, roman: x.roman} : null);
     if (res.every(Boolean)) W(key, tr);
@@ -326,12 +329,152 @@ $('dFacs').onclick = e => { const b = e.target.closest('.chip'); if (!b) return;
 $('dQ').oninput = drawDict;
 $('dList').onclick = e => { const b = e.target.closest('.play'); if (!b) return; speak(dData[+b.dataset.i], ZH, b.dataset.id); };
 
+/* ---------- calendar: solar + lunar, notes, reminders ---------- */
+const HOL = window.PD_HOL || {countries: [], ev: []};
+const CNAME = Object.fromEntries(HOL.countries);
+const SWATCH = ['#e53935', '#fb8c00', '#f9a825', '#43a047', '#00897b', '#1e88e5', '#5e35b1', '#d81b60'];
+const LN = native ? (window.capacitorLocalNotifications && window.capacitorLocalNotifications.LocalNotifications) || null : null;
+const WD = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
+const p2 = n => String(n).padStart(2, '0');
+const isoD = (y, m, d) => `${y}-${p2(m)}-${p2(d)}`;
+const parts = s => s.split('-').map(Number);
+const todayIso = () => { const t = new Date(); return isoD(t.getFullYear(), t.getMonth() + 1, t.getDate()); };
+const dmy = s => { const [y, m, d] = parts(s); return `${p2(d)}/${p2(m)}/${y}`; };
+const wdOf = s => { const [y, m, d] = parts(s); return new Date(y, m - 1, d).getDay(); };
+const addDays = (s, n) => { const [y, m, d] = parts(s); const t = new Date(y, m - 1, d + n); return isoD(t.getFullYear(), t.getMonth() + 1, t.getDate()); };
+const spanDays = e => Math.round((new Date(...parts(e[3]).map((v, i) => i === 1 ? v - 1 : v)) - new Date(...parts(e[2]).map((v, i) => i === 1 ? v - 1 : v))) / 864e5) + 1;
+const rangeTxt = e => e[2] === e[3] ? dmy(e[2]) : dmy(e[2]) + ' – ' + dmy(e[3]);
+const CAL_MIN = todayIso().slice(0, 7) < '2030-12' ? todayIso().slice(0, 7) : '2030-12', CAL_MAX = '2030-12';
+let calShow = S('calShow') || {VN: '#e53935'};
+let notes = S('notes') || {};
+let calMonth = CAL_MIN, calSel = todayIso() <= '2030-12-31' ? todayIso() : '2030-12-31';
+let dayIdx = {};
+function buildDayIndex() {
+  dayIdx = {};
+  for (const e of HOL.ev) { if (!calShow[e[0]]) continue; for (let d = e[2]; d <= e[3]; d = addDays(d, 1)) (dayIdx[d] = dayIdx[d] || []).push(e); }
+}
+buildDayIndex();
+{ // month picker from now to Dec 2030
+  const opts = []; let [y, m] = parts(CAL_MIN + '-01');
+  while (isoD(y, m, 1).slice(0, 7) <= CAL_MAX) { opts.push(`<option value="${isoD(y, m, 1).slice(0, 7)}">Tháng ${m}/${y}</option>`); m++; if (m > 12) { m = 1; y++; } }
+  $('calJump').innerHTML = opts.join('');
+}
+function setMonth(ym) { calMonth = ym < CAL_MIN ? CAL_MIN : ym > CAL_MAX ? CAL_MAX : ym; drawCal(); }
+function shiftMonth(n) { let [y, m] = parts(calMonth + '-01'); m += n; if (m > 12) { m = 1; y++; } if (m < 1) { m = 12; y--; } setMonth(isoD(y, m, 1).slice(0, 7)); }
+$('calPrev').onclick = () => shiftMonth(-1);
+$('calNext').onclick = () => shiftMonth(1);
+$('calJump').onchange = () => setMonth($('calJump').value);
+$('calToday').onclick = () => { calSel = todayIso(); setMonth(calSel.slice(0, 7)); };
+$('calGrid').onclick = e => { const b = e.target.closest('.cd[data-d]'); if (!b) return; calSel = b.dataset.d; drawCal(); };
+function drawCal() {
+  const [y, m] = parts(calMonth + '-01'), t = todayIso();
+  $('calJump').value = calMonth;
+  $('calPrev').disabled = calMonth <= CAL_MIN; $('calNext').disabled = calMonth >= CAL_MAX;
+  const lead = (wdOf(isoD(y, m, 1)) + 6) % 7, dim = new Date(y, m, 0).getDate();
+  let h = '<div class="cd empty"></div>'.repeat(lead);
+  for (let d = 1; d <= dim; d++) {
+    const s = isoD(y, m, d), [ld, lm, , leap] = Lunar.solar2lunar(d, m, y, 7);
+    const lt = ld === 1 ? `1/${lm}${leap ? 'n' : ''}` : ld === 15 ? `15/${lm}` : String(ld);
+    const cols = [...new Set((dayIdx[s] || []).filter(e => spanDays(e) <= 14).map(e => calShow[e[0]]))].slice(0, 4);   // long seasons (e.g. Chùa Hương) show only in the day view
+    h += `<button class="cd${s === t ? ' today' : ''}${s === calSel ? ' sel' : ''}${wdOf(s) === 0 ? ' sun' : ''}${ld === 1 || ld === 15 ? ' lmark' : ''}" data-d="${s}"><span class="sd">${d}</span><span class="ld">${lt}</span><span class="dots">${cols.map(c => `<i style="background:${esc(c)}"></i>`).join('')}${notes[s] ? '<b class="nt"></b>' : ''}</span></button>`;
+  }
+  $('calGrid').innerHTML = h;
+  $('calLegend').innerHTML = Object.entries(calShow).map(([c, col]) => `<span class="tag"><i style="background:${esc(col)}"></i>${esc(CNAME[c] || c)}</span>`).join('') + '<span class="tag"><b class="ntk"></b>Có ghi chú</span>';
+  drawDay(); drawUpcoming();
+}
+function reminderTimes(s) { const [y, m, d] = parts(s); return [2, 1].map(k => ({k, at: new Date(y, m - 1, d - k, 8, 0, 0)})); }
+function reminderInfo(s) {
+  const fut = reminderTimes(s).filter(r => r.at.getTime() > Date.now());
+  if (!fut.length) return 'Ngày này đã quá thời điểm nhắc (8:00 trước 2 ngày và 1 ngày)';
+  return 'Nhắc lúc 8:00 ngày ' + fut.map(r => `${p2(r.at.getDate())}/${p2(r.at.getMonth() + 1)}`).join(' và ');
+}
+function drawDay() {
+  const s = calSel, [y, m, d] = parts(s), [ld, lm, ly, leap] = Lunar.solar2lunar(d, m, y, 7);
+  $('dayTitle').textContent = `${WD[wdOf(s)]}, ${dmy(s)}`;
+  $('dayLunar').textContent = `Âm lịch: ngày ${ld} tháng ${lm}${leap ? ' (nhuận)' : ''} năm ${Lunar.canChiYear(ly)}`;
+  const evs = dayIdx[s] || [];
+  $('dayEvents').innerHTML = evs.length ? evs.map(e => `<div class="evrow"><i style="background:${esc(calShow[e[0]])}"></i><div><b>${esc(e[1])}</b><span>${esc(CNAME[e[0]] || e[0])} · ${rangeTxt(e)}${e[4] ? ' · ' + esc(e[4]) : ''}</span></div></div>`).join('')
+    : `<div class="note">Không có ngày lễ của các nước đang hiện. Chọn thêm nước ở tab Lễ hội.</div>`;
+  $('noteTx').value = notes[s] || '';
+  noteCount();
+  $('noteDel').style.display = notes[s] ? '' : 'none';
+  $('noteInfo').textContent = reminderInfo(s);
+}
+function noteCount() { $('noteCnt').textContent = $('noteTx').value.length + '/500'; }
+$('noteTx').oninput = noteCount;
+const nid = (s, k) => +s.replace(/-/g, '') * 10 + k;   // e.g. 2027011502 = 2 days before 15/01/2027
+async function scheduleNote(s, text) {
+  if (!LN) return 0;
+  try { await withTimeout(LN.cancel({notifications: [{id: nid(s, 1)}, {id: nid(s, 2)}]}), 4000); } catch (e) {}
+  if (!text) return 0;
+  try {
+    let p = await LN.checkPermissions();
+    if (p.display !== 'granted') { p = await LN.requestPermissions(); if (p.display !== 'granted') { toast('Bạn chưa cho phép thông báo nên app không nhắc được. Bật trong Cài đặt → Ứng dụng → Phiên Dịch → Thông báo.', true); return 0; } }
+    const list = reminderTimes(s).filter(r => r.at.getTime() > Date.now() + 30000).map(r => ({
+      id: nid(s, r.k),
+      title: (r.k === 2 ? 'Còn 2 ngày · ' : 'Ngày mai · ') + WD[wdOf(s)] + ' ' + dmy(s),
+      body: text.length > 240 ? text.slice(0, 237) + '…' : text,
+      schedule: {at: r.at, allowWhileIdle: true},
+      isExactNotification: false
+    }));
+    if (list.length) await withTimeout(LN.schedule({notifications: list}), 8000);
+    return list.length;
+  } catch (e) { toast('Không đặt được nhắc nhở: ' + ((e && e.message) || e), true); return 0; }
+}
+$('noteSave').onclick = async () => {
+  const s = calSel, text = $('noteTx').value.trim().slice(0, 500);
+  if (text) notes[s] = text; else delete notes[s];
+  W('notes', notes);
+  const n = await scheduleNote(s, text);
+  drawCal();
+  toast(!text ? 'Đã xoá ghi chú' : n ? 'Đã lưu ghi chú, sẽ nhắc ' + n + ' lần' : 'Đã lưu ghi chú');
+};
+$('noteDel').onclick = async () => { delete notes[calSel]; W('notes', notes); await scheduleNote(calSel, ''); drawCal(); toast('Đã xoá ghi chú'); };
+function drawUpcoming() {
+  const t = todayIso();
+  const list = Object.keys(notes).filter(d => d >= t).sort().slice(0, 20);
+  $('upcoming').innerHTML = list.length ? list.map(d => `<button class="hrow" data-d="${d}"><div><b>${WD[wdOf(d)]}, ${dmy(d)}</b><span>${esc(notes[d].length > 90 ? notes[d].slice(0, 90) + '…' : notes[d])}</span></div></button>`).join('')
+    : '<div class="empty">Chưa có ghi chú nào. Chọn một ngày trên lịch để ghi chú.</div>';
+}
+$('upcoming').onclick = e => { const b = e.target.closest('[data-d]'); if (!b) return; calSel = b.dataset.d; setMonth(calSel.slice(0, 7)); document.querySelector('main').scrollTop = 0; };
+
+/* ---------- holidays of 30 countries ---------- */
+let hYear = 'next';
+$('hCountry').innerHTML = HOL.countries.map(([c, n]) => `<option value="${c}">${n}</option>`).join('');
+$('hCountry').value = S('hCountry') || 'VN';
+$('hCountry').onchange = () => { W('hCountry', $('hCountry').value); drawHol(); };
+const saveShow = () => { W('calShow', calShow); buildDayIndex(); };
+$('hShow').onchange = () => {
+  const c = $('hCountry').value;
+  if ($('hShow').checked) calShow[c] = calShow[c] || SWATCH.find(x => !Object.values(calShow).includes(x)) || SWATCH[0];
+  else delete calShow[c];
+  saveShow(); drawHol();
+};
+$('hSw').onclick = e => { const b = e.target.closest('.sw'); if (!b) return; calShow[$('hCountry').value] = b.dataset.c; saveShow(); drawHol(); };
+$('hYears').onclick = e => { const b = e.target.closest('.chip'); if (!b) return; hYear = b.dataset.y; drawHol(); };
+$('hShown').onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; $('hCountry').value = b.dataset.c; drawHol(); };
+$('hList').onclick = e => { const b = e.target.closest('[data-d]'); if (!b) return; calSel = b.dataset.d < todayIso() ? todayIso() : b.dataset.d; calMonth = calSel.slice(0, 7); show('cal'); };
+function drawHol() {
+  const c = $('hCountry').value, col = calShow[c], t = todayIso();
+  $('hShow').checked = !!col;
+  $('hSw').innerHTML = SWATCH.map(x => `<button class="sw" data-c="${x}" style="background:${x}" aria-pressed="${col === x}" aria-label="Chọn màu"></button>`).join('');
+  $('hYears').innerHTML = [['next', 'Sắp tới'], ['2027', '2027'], ['2028', '2028'], ['2029', '2029'], ['2030', '2030'], ['all', 'Tất cả']].map(([k, n]) => `<button class="chip" data-y="${k}" aria-pressed="${k === hYear}">${n}</button>`).join('');
+  const list = HOL.ev.filter(e => e[0] === c && (hYear === 'all' || (hYear === 'next' ? e[3] >= t : (e[2].startsWith(hYear) || e[3].startsWith(hYear)))));
+  const shown = hYear === 'next' ? list.slice(0, 40) : list;
+  $('hList').innerHTML = shown.map(e => `<button class="hrow${e[3] < t ? ' past' : ''}" data-d="${e[2]}"><i style="background:${esc(col || '#9e9e9e')}"></i><div><b>${esc(e[1])}</b><span>${WD[wdOf(e[2])]} ${rangeTxt(e)}${e[2] !== e[3] ? ' · ' + spanDays(e) + ' ngày' : ''}</span>${e[4] ? `<span class="hn">${esc(e[4])}</span>` : ''}</div></button>`).join('')
+    || '<div class="empty">Không có sự kiện trong khoảng này.</div>';
+  $('hCount').textContent = list.length + ' sự kiện' + (hYear === 'next' && list.length > 40 ? ', hiện 40 sự kiện gần nhất' : '');
+  $('hShown').innerHTML = Object.keys(calShow).length ? Object.entries(calShow).map(([cc, cl]) => `<button class="tag" data-c="${cc}"><i style="background:${esc(cl)}"></i>${esc(CNAME[cc] || cc)}</button>`).join('') : '<span class="note">Chưa chọn nước nào.</span>';
+}
+
 /* ---------- navigation ---------- */
 let phShown = false;
 function show(v) {
   document.querySelectorAll('.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + v));
   document.querySelectorAll('#nav button').forEach(b => b.setAttribute('aria-current', b.dataset.v === v));
   if (v === 'ph' && !phShown) { phShown = true; drawPh(); }
+  if (v === 'cal') drawCal();
+  if (v === 'hol') drawHol();
   document.querySelector('main').scrollTop = 0;
 }
 $('nav').onclick = e => { const b = e.target.closest('button'); if (b) show(b.dataset.v); };

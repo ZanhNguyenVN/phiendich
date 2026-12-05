@@ -37,8 +37,8 @@ label.f{display:grid;gap:4px;font-size:13px;color:var(--mute)}
 .skel{height:70px;border-radius:14px;margin-top:10px;background:linear-gradient(90deg,var(--soft),var(--card),var(--soft));background-size:200% 100%;animation:sh 1.2s linear infinite}
 @keyframes sh{to{background-position:-200% 0}}
 h3.ph{font-size:15px;margin:16px 0 0;color:var(--mute)}
-nav{display:grid;grid-template-columns:repeat(4,1fr);background:var(--card);border-top:1.5px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
-nav button{border:0;background:none;min-height:58px;font-size:12px;display:grid;place-items:center;gap:2px;color:var(--mute);padding:6px 0}
+nav{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));background:var(--card);border-top:1.5px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{border:0;background:none;min-height:58px;font-size:11px;white-space:nowrap;display:grid;place-items:center;gap:2px;color:var(--mute);padding:6px 0}
 nav button svg{width:22px;height:22px}
 nav button[aria-current=true]{color:var(--red2);font-weight:700}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -83,6 +83,43 @@ input[type=range]{width:100%;accent-color:var(--red)}
 .hl .t{color:var(--mute);font-size:12px}
 .toast{position:fixed;left:12px;right:12px;bottom:calc(70px + env(safe-area-inset-bottom));background:#1b1a1c;color:#fff;border-radius:12px;padding:12px 14px;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.3);opacity:0;transform:translateY(10px);transition:.2s;pointer-events:none;z-index:9}
 .toast.on{opacity:1;transform:none}.toast.bad{background:#8f241e}
+.subtopics{margin-top:10px;padding-top:10px;border-top:1.5px dashed var(--line)}
+.chip small{opacity:.6;font-size:11px}
+.calhead{display:flex;gap:8px;align-items:center}
+.calhead select{flex:1;font-weight:700}
+.calhead .ic:disabled{opacity:.35}
+.wdh{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center;font-size:12px;color:var(--mute);margin:10px 0 4px;font-weight:600}
+.calgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+.cd{border:1.5px solid var(--line);background:var(--card);border-radius:10px;min-height:58px;padding:4px 1px 3px;display:flex;flex-direction:column;align-items:center;gap:1px;color:var(--ink)}
+.cd.empty{visibility:hidden}
+.cd .sd{font-size:16px;font-weight:700;line-height:1.15}
+.cd .ld{font-size:10.5px;color:var(--mute)}
+.cd.lmark .ld{color:var(--red2);font-weight:700}
+.cd.sun .sd{color:var(--red2)}
+.cd.today{border-color:var(--red);border-width:2px}
+.cd.sel{background:var(--red);border-color:var(--red)}.cd.sel .sd,.cd.sel .ld{color:#fff}
+.dots{display:flex;gap:2px;min-height:7px;align-items:center}
+.dots i{width:7px;height:7px;border-radius:50%}
+.cd.sel .dots i{box-shadow:0 0 0 1.5px #fff}
+.dots b.nt,.ntk{width:7px;height:7px;border-radius:2px;background:var(--ink);display:inline-block}
+.cd.sel .dots b.nt{background:#fff}
+.legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12px;margin-top:8px}
+.tag{display:inline-flex;gap:5px;align-items:center;border:0;background:none;padding:2px 0;font-size:12px;color:var(--ink)}
+.tag i{width:10px;height:10px;border-radius:50%;flex:none}
+.daybox{background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:12px 14px;margin-top:12px}
+.daybox h3{margin:0;font-size:18px}
+.evrow{display:flex;gap:8px;align-items:flex-start;margin-top:8px;font-size:14px}
+.evrow i,.hrow i{width:10px;height:10px;border-radius:50%;flex:none;margin-top:6px}
+.evrow b{display:block}.evrow span{color:var(--mute);font-size:13px}
+#noteTx{width:100%;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:10px;font-size:16px;resize:vertical;margin-top:4px}
+.ncount{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin-top:4px;gap:8px}
+.sws{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.sw{width:34px;height:34px;border-radius:50%;border:3px solid var(--bg);box-shadow:0 0 0 1.5px var(--line)}
+.sw[aria-pressed=true]{box-shadow:0 0 0 3px var(--ink)}
+.hrow{width:100%;text-align:start;display:flex;gap:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:10px 12px;margin-top:8px}
+.hrow b{display:block;font-size:15px}.hrow span{display:block;font-size:13px;color:var(--mute)}
+.hrow .hn{font-size:12px}
+.hrow.past{opacity:.5}
 .link{border:0;background:none;color:var(--red2);font-weight:600;min-height:40px}
 </style>
 </head>
@@ -128,7 +165,8 @@ input[type=range]{width:100%;accent-color:var(--red)}
 <section class="view" id="v-ph">
   <h2>Câu giao tiếp</h2>
   <div class="grid2"><label class="f">Ngôn ngữ<select id="phLang"></select></label><label class="f">Tìm<input type="search" id="phQ" placeholder="Tìm câu…"></label></div>
-  <div class="chips sub" id="phTopics"></div>
+  <div class="chips" id="phGroups"></div>
+  <div class="chips sub subtopics" id="phTopics"></div>
   <div id="phList"></div>
 </section>
 
@@ -142,6 +180,45 @@ input[type=range]{width:100%;accent-color:var(--red)}
   <div class="dsrc">Số liệu tướng và kỳ thủ theo các trang tra cứu của người chơi (wxqwiki.com, sovipai.com), có thể đổi theo bản cập nhật. Tên tiếng Việt theo âm Hán Việt; tên tiếng Anh là pinyin hoặc tên gốc phương Tây.</div>
 </section>
 
+<!-- CALENDAR -->
+<section class="view" id="v-cal">
+  <div class="calhead">
+    <button class="ic" id="calPrev" aria-label="Tháng trước"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <select id="calJump" aria-label="Chọn tháng"></select>
+    <button class="ic" id="calNext" aria-label="Tháng sau"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg></button>
+    <button class="link" id="calToday">Hôm nay</button>
+  </div>
+  <div class="wdh"><span>T2</span><span>T3</span><span>T4</span><span>T5</span><span>T6</span><span>T7</span><span>CN</span></div>
+  <div class="calgrid" id="calGrid"></div>
+  <div class="legend" id="calLegend"></div>
+  <div class="daybox">
+    <h3 id="dayTitle"></h3>
+    <div class="note" id="dayLunar" style="margin-top:2px"></div>
+    <div id="dayEvents"></div>
+    <label class="f" style="margin-top:12px">Ghi chú cho ngày này (tối đa 500 ký tự)
+      <textarea id="noteTx" maxlength="500" rows="4" placeholder="Ví dụ: Sinh nhật bạn, nộp báo cáo, chuyến bay…"></textarea></label>
+    <div class="ncount"><span id="noteInfo"></span><span id="noteCnt">0/500</span></div>
+    <div class="row"><button class="btn btnr" id="noteSave" style="flex:1">Lưu ghi chú</button><button class="btn" id="noteDel" style="background:var(--soft)">Xoá</button></div>
+  </div>
+  <h2 style="margin-top:18px">Ghi chú sắp tới</h2>
+  <div id="upcoming"></div>
+</section>
+
+<!-- HOLIDAYS -->
+<section class="view" id="v-hol">
+  <h2>Lễ hội & kỳ nghỉ 30 nước</h2>
+  <label class="f">Quốc gia<select id="hCountry"></select></label>
+  <label class="chk" style="margin-top:10px"><input type="checkbox" id="hShow"> Hiện ngày lễ của nước này trên Lịch</label>
+  <div class="f">Màu trên lịch</div>
+  <div class="sws" id="hSw"></div>
+  <div class="chips sub" id="hYears" style="margin-top:12px"></div>
+  <div class="note" id="hCount"></div>
+  <div id="hList"></div>
+  <h3 class="ph">Đang hiện trên lịch (bấm để xem)</h3>
+  <div class="legend" id="hShown"></div>
+  <div class="dsrc">Ngày lễ theo âm lịch, lịch Hồi giáo, lịch Ấn Độ và lịch Phật giáo được tính toán hoặc lấy theo lịch đã công bố. Lịch nghỉ chính thức của từng nước có thể khác; mục ghi "dự kiến" nên kiểm tra lại khi gần đến ngày.</div>
+</section>
+
 <!-- HISTORY -->
 <section class="view" id="v-hi">
   <div style="display:flex;justify-content:space-between;align-items:center"><h2>Lịch sử</h2><button class="link" id="hClr">Xoá hết</button></div>
@@ -153,6 +230,8 @@ input[type=range]{width:100%;accent-color:var(--red)}
 <nav id="nav">
   <button data-v="tr" aria-current="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Dịch</button>
   <button data-v="ph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 5h16v11H9l-5 4z"/></svg>Câu mẫu</button>
+  <button data-v="cal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Lịch</button>
+  <button data-v="hol"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/></svg>Lễ hội</button>
   <button data-v="gm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="7" width="18" height="11" rx="4"/><path d="M8 11v3M6.5 12.5h3M15 12h.01M17.5 13.5h.01"/></svg>Game</button>
   <button data-v="hi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>Lịch sử</button>
 </nav>
@@ -162,6 +241,9 @@ input[type=range]{width:100%;accent-color:var(--red)}
 <script src="lib/speech-recognition.js"></script>
 <script src="lib/text-to-speech.js"></script>
 <script src="version.js"></script>
+<script src="lib/local-notifications.js"></script>
+<script src="lunar.js"></script>
+<script src="holidays.js"></script>
 <script src="data.js"></script>
 <script src="app.js"></script>
 </body>

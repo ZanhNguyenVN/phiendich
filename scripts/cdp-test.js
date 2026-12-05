@@ -71,6 +71,24 @@ async function main() {
   await ev(`document.querySelector('#cards .play') && document.querySelector('#cards .play').click()`);
   await sleep(800);
   log('card speak 0.8s', await state());
+  // 6) calendar, lunar date, holidays, note + reminders
+  await ev(`document.querySelector('#nav button[data-v=cal]').click()`);
+  await sleep(500);
+  log('calendar today', await ev(`({title: document.getElementById('dayTitle').textContent, lunar: document.getElementById('dayLunar').textContent, cells: document.querySelectorAll('#calGrid .cd[data-d]').length})`));
+  await ev(`(() => { const s = document.getElementById('calJump'); s.value = '2027-02'; s.dispatchEvent(new Event('change')); document.querySelector('.cd[data-d="2027-02-06"]').click(); })()`);
+  await sleep(300);
+  log('RESULT tet-2027-lunar', await ev(`document.getElementById('dayLunar').textContent`));
+  const noteDay = await ev(`(() => { const t = new Date(); t.setDate(t.getDate() + 5); return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); })()`);
+  await ev(`(() => { document.getElementById('calToday').click(); const s = document.getElementById('calJump'); s.value = '${noteDay}'.slice(0, 7); s.dispatchEvent(new Event('change')); document.querySelector('.cd[data-d="${noteDay}"]').click(); document.getElementById('noteTx').value = 'Thử nhắc lịch: họp nhóm lúc 9 giờ'; document.getElementById('noteSave').click(); })()`);
+  await sleep(4000);
+  log('note saved toast', await state());
+  log('RESULT pending-reminders', await ev(`window.capacitorLocalNotifications.LocalNotifications.getPending().then(r => r.notifications.map(n => n.id + ' ' + n.title + ' @ ' + (n.schedule && n.schedule.at)))`));
+  await ev(`(() => { document.querySelector('#nav button[data-v=hol]').click(); const s = document.getElementById('hCountry'); s.value = 'JP'; s.dispatchEvent(new Event('change')); const c = document.getElementById('hShow'); c.checked = true; c.dispatchEvent(new Event('change')); })()`);
+  await sleep(300);
+  log('RESULT holidays-jp', await ev(`document.getElementById('hCount').textContent + ' | ' + document.getElementById('hShown').textContent`));
+  await ev(`document.querySelector('#nav button[data-v=ph]').click()`);
+  await sleep(300);
+  log('RESULT phrase-groups', await ev(`document.querySelectorAll('#phGroups .chip').length + ' groups / ' + document.querySelectorAll('#phTopics .chip').length + ' sub-topics'`));
   ws.close();
 }
 main().catch(e => { console.log('CDP-TEST ERROR', e && e.message); }).finally(() => process.exit(0));

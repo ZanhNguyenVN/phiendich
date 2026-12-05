@@ -15,18 +15,83 @@ PD.LANGS = [
 ];
 PD.VI = {c:'vi',n:'Tiếng Việt',g:'vi',t:'vi-VN'};
 
-PD.TOPICS = [
- ['game','Game: chat nhanh',['Chào mọi người','Chúc may mắn','Đánh hay quá','GG','Đội hình của bạn mạnh thật','Bạn chơi phe nào?','Tôi cần Lý Bạch','Đừng lấy tướng của tôi nhé','Lag quá','Đợi tôi một chút','Xui quá','Bạn may mắn thật','Ván sau gặp lại','Kết bạn nhé','Chơi thêm ván nữa không?','Tôi là người Việt Nam, tôi chưa giỏi tiếng Trung','Cảm ơn, bạn chơi giỏi lắm','Tôi về nhất rồi']],
- ['game2','Game: chiến thuật',['Tôi đang làm mới cửa hàng','Tôi để dành vàng','Tôi sẽ nâng cấp tướng chủ lực','Bạn ghép trang bị gì?','Đội hình này khắc chế được không?','Hàng trước của tôi quá yếu','Tôi cần thêm một tướng đỡ đòn','Bạn đấu giá cái gì vậy?','Kỳ thủ nào mạnh nhất mùa này?','Bạn chọn thiên phú nào?','Tôi chơi đội hình Hà Lạc','Cho tôi xin cách chơi đội hình này']],
- ['greet','Chào hỏi',['Xin chào','Rất vui được gặp bạn','Bạn khỏe không?','Tôi khỏe, cảm ơn','Tôi tên là Nam','Tôi đến từ Việt Nam','Bạn nói tiếng Anh được không?','Tôi chỉ nói được một chút','Xin nói chậm lại','Bạn có thể nhắc lại không?','Tôi không hiểu','Cảm ơn rất nhiều','Xin lỗi','Không sao đâu','Tạm biệt, hẹn gặp lại']],
- ['air','Sân bay',['Quầy làm thủ tục ở đâu?','Tôi muốn gửi hành lý này','Hành lý được bao nhiêu ký?','Tôi muốn ngồi gần cửa sổ','Cửa ra máy bay số mấy?','Chuyến bay có bị trễ không?','Tôi đến đây để du lịch','Tôi sẽ ở lại bảy ngày','Tôi ở khách sạn này','Tôi không có gì cần khai báo','Hành lý của tôi bị thất lạc','Va li của tôi màu đen, cỡ lớn']],
- ['taxi','Taxi, tàu xe',['Làm ơn đưa tôi đến địa chỉ này','Đi đến đó hết bao nhiêu tiền?','Làm ơn bật đồng hồ tính tiền','Mất bao lâu để đến nơi?','Làm ơn dừng ở đây','Ga tàu điện gần nhất ở đâu?','Tôi muốn mua một vé','Tàu này có đi đến trung tâm không?','Tôi phải xuống ở trạm nào?','Tôi phải đổi tuyến ở đâu?','Tôi bị lạc đường']],
- ['hotel','Khách sạn',['Tôi đã đặt phòng trước','Mấy giờ trả phòng?','Bữa sáng phục vụ lúc mấy giờ?','Mật khẩu wifi là gì?','Cho tôi thêm một cái khăn tắm','Điều hòa trong phòng bị hỏng','Phòng tôi không có nước nóng','Tôi có thể gửi hành lý ở đây không?','Làm ơn gọi giúp tôi một chiếc taxi','Tôi muốn ở thêm một đêm','Phòng quá ồn, tôi có thể đổi phòng không?','Tôi muốn trả phòng']],
- ['food','Nhà hàng',['Cho tôi xem thực đơn','Món nào ngon nhất ở đây?','Tôi muốn gọi món này','Cho tôi hai phần','Làm ơn đừng cho cay','Tôi bị dị ứng đậu phộng','Tôi không ăn thịt heo','Cho tôi một ly nước','Món này có gì bên trong?','Tính tiền giúp tôi','Tôi trả bằng thẻ được không?','Cho tôi mang về']],
- ['shop','Mua sắm',['Cái này bao nhiêu tiền?','Đắt quá, bớt chút được không?','Tôi lấy cái này','Có cỡ lớn hơn không?','Tôi có thể thử không?','Có màu khác không?','Tôi chỉ xem thôi','Cho tôi hóa đơn','Tôi muốn đổi cái này','Bạn có nhận thẻ không?','Cho tôi một cái túi']],
- ['road','Hỏi đường',['Nhà vệ sinh ở đâu?','Đi bộ đến đó được không?','Có xa không?','Rẽ trái hay rẽ phải?','Đi thẳng phải không?','Làm ơn chỉ trên bản đồ giúp tôi','Gần đây có ATM không?','Gần đây có siêu thị không?','Trạm xe buýt ở đâu?']],
- ['help','Khẩn cấp, sức khỏe',['Cứu tôi với!','Làm ơn gọi cảnh sát','Làm ơn gọi xe cấp cứu','Tôi bị mất hộ chiếu','Tôi bị mất ví','Tôi cần đến bệnh viện','Tôi bị đau ở đây','Tôi bị sốt','Nhà thuốc gần nhất ở đâu?','Tôi cần liên lạc với Đại sứ quán Việt Nam']],
- ['work','Công việc',['Rất hân hạnh được làm việc với anh','Đây là danh thiếp của tôi','Chúng ta bắt đầu cuộc họp nhé','Tôi đồng ý với ý kiến này','Tôi có ý kiến hơi khác','Anh có thể giải thích thêm không?','Hạn chót là khi nào?','Tôi sẽ gửi email cho anh','Giá này có thể giảm không?','Chúng tôi cần thêm thời gian để xem xét','Cảm ơn vì đã dành thời gian']]
+// Phrasebook: main topics -> sub-topics -> Vietnamese sentences (translated on demand)
+const P = t => t.split('|');
+PD.GROUPS = [
+ ['game', 'Game Vạn Tượng Kỳ', [
+  ['g_quick', 'Chat nhanh', P('Chào mọi người|Chúc may mắn|Đánh hay quá|GG|Xui quá|Bạn may mắn thật|Lag quá|Đợi tôi một chút|Ván sau gặp lại|Cảm ơn nhé|Tôi về nhất rồi|Bạn chơi giỏi lắm')],
+  ['g_strat', 'Chiến thuật, đội hình', P('Tôi đang làm mới cửa hàng|Tôi để dành vàng|Tôi sẽ nâng sao tướng chủ lực|Bạn ghép trang bị gì?|Đội hình này khắc chế được không?|Hàng trước của tôi quá yếu|Tôi cần thêm tướng đỡ đòn|Bạn đấu giá cái gì vậy?|Bạn chọn thiên phú nào?|Cho tôi xin cách chơi đội hình này')],
+  ['g_hero', 'Tướng, kỳ thủ', P('Bạn hay chơi kỳ thủ nào?|Kỳ thủ này có kỹ năng gì?|Tướng nào đang mạnh nhất?|Tôi cần Lý Bạch|Đừng lấy tướng của tôi nhé|Tướng này nên đặt ở hàng sau|Tướng này cần trang bị gì?|Phe nào dễ chơi cho người mới?')],
+  ['g_friend', 'Kết bạn, rủ chơi', P('Kết bạn nhé|Chơi thêm ván nữa không?|Tối nay bạn có chơi không?|Mấy giờ bạn online?|Bạn ở máy chủ nào?|Tôi gửi lời mời cho bạn rồi|Mình chơi cùng nhau nhé|Tôi là người Việt Nam, tiếng Trung chưa giỏi|Tôi phải đi rồi, hẹn gặp lại')],
+  ['g_support', 'Báo lỗi, hỗ trợ', P('Game bị lỗi|Tôi bị mất kết nối|Tôi nạp tiền nhưng chưa nhận được|Tài khoản của tôi bị khóa|Làm sao để đổi tên?|Phần thưởng sự kiện ở đâu?|Mùa giải mới bắt đầu khi nào?|Làm sao để leo hạng nhanh?')]
+ ]],
+ ['greet', 'Chào hỏi, làm quen', [
+  ['hello', 'Chào hỏi', P('Xin chào|Chào buổi sáng|Chào buổi tối|Rất vui được gặp bạn|Lâu rồi không gặp|Tạm biệt|Hẹn gặp lại|Chúc ngủ ngon')],
+  ['intro', 'Giới thiệu bản thân', P('Tôi tên là Nam|Tôi đến từ Việt Nam|Tôi là sinh viên|Tôi làm nhân viên văn phòng|Tôi sống ở Việt Nam|Sở thích của tôi là du lịch và chơi game|Đây là lần đầu tôi đến đây|Tôi đang học ngoại ngữ')],
+  ['ask', 'Hỏi thăm', P('Bạn khỏe không?|Tôi khỏe, cảm ơn|Bạn tên gì?|Bạn đến từ đâu?|Bạn làm nghề gì?|Bạn sống ở đây lâu chưa?|Cuối tuần bạn thường làm gì?|Cho tôi xin liên lạc của bạn nhé')],
+  ['polite', 'Cảm ơn, xin lỗi, nhờ vả', P('Cảm ơn rất nhiều|Không có gì|Xin lỗi|Không sao đâu|Làm phiền bạn một chút|Bạn giúp tôi được không?|Xin lỗi, cho tôi đi qua|Tôi rất cảm kích')],
+  ['nound', 'Khi không hiểu', P('Tôi không hiểu|Bạn nói chậm lại được không?|Bạn nhắc lại được không?|Bạn viết ra giúp tôi được không?|Bạn nói tiếng Anh được không?|Tôi chỉ nói được một chút|Từ này nghĩa là gì?|Tôi đang dùng ứng dụng dịch')]
+ ]],
+ ['air', 'Sân bay', [
+  ['checkin', 'Làm thủ tục', P('Quầy làm thủ tục của hãng này ở đâu?|Tôi muốn gửi hành lý này|Hành lý xách tay được bao nhiêu ký?|Tôi muốn ngồi gần cửa sổ|Tôi muốn ngồi cạnh lối đi|Hành lý của tôi bị quá cân, phí bao nhiêu?|Tôi có thể làm thủ tục trực tuyến không?')],
+  ['board', 'An ninh, lên máy bay', P('Cửa ra máy bay số mấy?|Mấy giờ bắt đầu lên máy bay?|Tôi có phải tháo giày không?|Tôi có thể mang chai nước này không?|Chuyến bay có đúng giờ không?|Chỗ sạc điện thoại ở đâu?|Tôi bị lỡ chuyến bay')],
+  ['immig', 'Nhập cảnh, hải quan', P('Tôi đến đây để du lịch|Tôi đến đây để công tác|Tôi sẽ ở lại bảy ngày|Tôi ở khách sạn này|Đây là vé khứ hồi của tôi|Tôi không có gì cần khai báo|Tôi mang theo thuốc cá nhân|Tôi đi một mình')],
+  ['lostbag', 'Hành lý, chuyến bay trễ', P('Hành lý của tôi bị thất lạc|Va li của tôi màu đen, cỡ lớn|Va li của tôi bị hỏng|Khi nào tôi nhận lại được hành lý?|Chuyến bay bị hủy, tôi phải làm gì?|Tôi có được đổi sang chuyến khác không?|Hãng có hỗ trợ khách sạn không?|Tôi muốn được hoàn tiền')]
+ ]],
+ ['move', 'Đi lại', [
+  ['taxi', 'Taxi, Grab', P('Làm ơn đưa tôi đến địa chỉ này|Đi đến đó hết bao nhiêu tiền?|Làm ơn bật đồng hồ tính tiền|Mất bao lâu để đến nơi?|Làm ơn dừng ở đây|Cho tôi xuống ở góc đường kia|Làm ơn mở cốp xe giúp tôi|Tôi trả bằng thẻ được không?')],
+  ['metro', 'Tàu điện, xe buýt', P('Ga tàu điện gần nhất ở đâu?|Tôi muốn mua một vé|Vé ngày giá bao nhiêu?|Tàu này có đi đến trung tâm không?|Tôi phải xuống ở trạm nào?|Tôi phải đổi tuyến ở đâu?|Xe buýt số mấy đi đến đây?|Chuyến cuối lúc mấy giờ?')],
+  ['train', 'Tàu hỏa, xe khách', P('Tôi muốn đặt vé đi thành phố này|Có ghế nằm không?|Tàu khởi hành từ sân ga nào?|Chuyến này mất bao lâu?|Đây có phải chỗ của tôi không?|Tôi muốn đổi vé sang ngày khác|Toa ăn uống ở đâu?')],
+  ['rent', 'Thuê xe', P('Tôi muốn thuê một chiếc xe máy|Thuê một ngày giá bao nhiêu?|Có bao gồm bảo hiểm không?|Tôi cần đặt cọc bao nhiêu?|Trạm xăng gần nhất ở đâu?|Tôi có thể đỗ xe ở đây không?|Xe bị hỏng, tôi phải làm gì?')],
+  ['road', 'Hỏi đường', P('Nhà ga ở đâu?|Đi bộ đến đó được không?|Có xa không?|Rẽ trái hay rẽ phải?|Đi thẳng phải không?|Làm ơn chỉ trên bản đồ giúp tôi|Tôi bị lạc đường|Gần đây có nhà vệ sinh không?')]
+ ]],
+ ['stay', 'Lưu trú', [
+  ['in', 'Nhận phòng', P('Tôi đã đặt phòng trước|Đây là mã đặt phòng của tôi|Tôi có thể nhận phòng sớm không?|Có bao gồm bữa sáng không?|Bữa sáng phục vụ lúc mấy giờ?|Mật khẩu wifi là gì?|Tôi cần đặt cọc bao nhiêu?|Mấy giờ trả phòng?')],
+  ['svc', 'Yêu cầu dịch vụ', P('Cho tôi thêm một cái khăn tắm|Làm ơn dọn phòng giúp tôi|Tôi muốn giặt quần áo|Làm ơn gọi giúp tôi một chiếc taxi|Gọi tôi dậy lúc sáu giờ sáng|Tôi có thể gửi hành lý ở đây không?|Cho tôi thêm một cái gối|Bạn có ổ cắm chuyển đổi không?')],
+  ['issue', 'Sự cố, phàn nàn', P('Điều hòa trong phòng bị hỏng|Phòng tôi không có nước nóng|Bồn cầu bị tắc|Wifi không vào được|Phòng quá ồn, tôi có thể đổi phòng không?|Tôi bị khóa ngoài phòng|Thẻ phòng không mở được cửa|Phòng chưa được dọn')],
+  ['out', 'Trả phòng', P('Tôi muốn trả phòng|Tôi có thể trả phòng muộn không?|Cho tôi xem hóa đơn|Khoản này là phí gì?|Tôi muốn ở thêm một đêm|Bạn giữ hành lý giúp tôi đến chiều được không?')],
+  ['home', 'Thuê nhà', P('Tôi muốn thuê căn hộ này|Giá thuê một tháng bao nhiêu?|Đã bao gồm điện nước chưa?|Tiền đặt cọc là bao nhiêu?|Hợp đồng tối thiểu bao lâu?|Khi nào tôi có thể dọn vào?|Máy giặt bị hỏng, bạn sửa giúp được không?')]
+ ]],
+ ['food', 'Ăn uống', [
+  ['book', 'Đặt bàn', P('Tôi muốn đặt bàn cho bốn người|Tối nay còn bàn không?|Chúng tôi phải đợi bao lâu?|Cho tôi ngồi ngoài trời|Cho tôi ngồi gần cửa sổ|Tôi đã đặt bàn tên Nam')],
+  ['order', 'Gọi món', P('Cho tôi xem thực đơn|Bạn có thực đơn tiếng Anh không?|Món nào ngon nhất ở đây?|Tôi muốn gọi món này|Cho tôi hai phần|Món này có cay không?|Làm ơn đừng cho cay|Cho tôi thêm một chén cơm|Món này đủ cho mấy người ăn?')],
+  ['diet', 'Dị ứng, ăn kiêng', P('Tôi bị dị ứng đậu phộng|Tôi bị dị ứng hải sản|Tôi ăn chay|Tôi không ăn thịt heo|Món này có sữa không?|Làm ơn không cho bột ngọt|Món này có gì bên trong?')],
+  ['drink', 'Cà phê, trà sữa', P('Cho tôi một ly cà phê sữa đá|Cho tôi một ly trà sữa trân châu|Ít đường, ít đá|Không đường|Cho tôi cỡ lớn|Uống tại đây|Mang đi|Cho tôi một chai nước')],
+  ['pay', 'Thanh toán', P('Tính tiền giúp tôi|Chúng tôi trả riêng|Tôi trả bằng thẻ được không?|Đã tính phí phục vụ chưa?|Hình như hóa đơn bị sai|Cho tôi mang phần còn lại về|Cảm ơn, đồ ăn rất ngon')]
+ ]],
+ ['shop', 'Mua sắm, tiền bạc', [
+  ['price', 'Hỏi giá, trả giá', P('Cái này bao nhiêu tiền?|Đắt quá|Bớt chút được không?|Tôi mua hai cái thì giảm bao nhiêu?|Giá cuối cùng là bao nhiêu?|Tôi chỉ xem thôi|Tôi lấy cái này|Có khuyến mãi không?')],
+  ['clothes', 'Quần áo, giày', P('Có cỡ lớn hơn không?|Có cỡ nhỏ hơn không?|Tôi có thể thử không?|Phòng thử đồ ở đâu?|Có màu khác không?|Cái này hơi chật|Đôi giày này có cỡ bốn mươi hai không?|Chất liệu này là gì?')],
+  ['market', 'Siêu thị, chợ', P('Bạn có bán cái này không?|Quầy rau quả ở đâu?|Cho tôi nửa ký|Cái này có tươi không?|Cho tôi một cái túi|Hạn sử dụng đến khi nào?|Quầy thanh toán ở đâu?')],
+  ['sim', 'SIM, điện thoại', P('Tôi muốn mua một sim điện thoại|Gói dữ liệu một tuần giá bao nhiêu?|Có eSIM không?|Bạn lắp sim giúp tôi được không?|Làm sao để nạp thêm tiền?|Tôi cần mua sạc điện thoại|Điện thoại của tôi bị vỡ màn hình')],
+  ['money', 'Đổi tiền, ATM', P('Tôi muốn đổi tiền|Tỷ giá hôm nay là bao nhiêu?|Có tính phí không?|Cây ATM gần nhất ở đâu?|Thẻ của tôi bị máy nuốt|Thẻ của tôi bị từ chối|Tôi có thể thanh toán bằng mã QR không?')],
+  ['refund', 'Đổi trả, hoàn thuế', P('Tôi muốn đổi cái này|Tôi muốn trả lại hàng|Đây là hóa đơn của tôi|Tôi có được hoàn thuế không?|Quầy hoàn thuế ở đâu?|Bạn gửi hàng về Việt Nam được không?')]
+ ]],
+ ['fun', 'Tham quan, giải trí', [
+  ['ticket', 'Mua vé', P('Cho tôi hai vé người lớn|Có giảm giá cho sinh viên không?|Mấy giờ mở cửa?|Mấy giờ đóng cửa?|Có hướng dẫn viên tiếng Anh không?|Tôi có thể đặt vé trực tuyến không?')],
+  ['photo', 'Chụp ảnh', P('Bạn chụp giúp tôi một tấm ảnh được không?|Chụp thêm một tấm nữa nhé|Ở đây có được chụp ảnh không?|Tôi chụp ảnh với bạn được không?|Chụp cả phía sau nữa nhé')],
+  ['tour', 'Tour, hoạt động', P('Tôi muốn đặt tour này|Tour bao gồm những gì?|Điểm hẹn ở đâu?|Mấy giờ xuất phát?|Có đưa đón ở khách sạn không?|Tôi muốn hủy tour, có được hoàn tiền không?')],
+  ['night', 'Vui chơi, lễ hội', P('Gần đây có chỗ nào vui không?|Quán này mở đến mấy giờ?|Có nhạc sống không?|Vé vào cửa bao nhiêu?|Chợ đêm ở đâu?|Tối nay có lễ hội gì không?|Mấy giờ bắn pháo hoa?')]
+ ]],
+ ['health', 'Sức khỏe, khẩn cấp', [
+  ['pharm', 'Nhà thuốc', P('Nhà thuốc gần nhất ở đâu?|Tôi cần thuốc đau đầu|Tôi cần thuốc cảm cúm|Tôi cần thuốc đau bụng|Thuốc này uống thế nào?|Tôi có cần đơn thuốc không?')],
+  ['doctor', 'Khám bệnh', P('Tôi cần gặp bác sĩ|Tôi muốn đặt lịch khám|Bệnh viện gần nhất ở đâu?|Bác sĩ có nói tiếng Anh không?|Tôi có bảo hiểm du lịch|Tôi cần giấy xác nhận để làm bảo hiểm')],
+  ['symptom', 'Mô tả triệu chứng', P('Tôi bị sốt|Tôi bị ho|Tôi bị đau họng|Tôi bị đau ở đây|Tôi bị chóng mặt|Tôi bị tiêu chảy|Tôi bị dị ứng|Tôi bị đau từ hôm qua')],
+  ['emerg', 'Khẩn cấp', P('Cứu tôi với!|Làm ơn gọi cảnh sát|Làm ơn gọi xe cấp cứu|Có cháy!|Có người bị thương|Tôi bị móc túi|Tôi cần giúp đỡ gấp')],
+  ['lost', 'Mất đồ', P('Tôi bị mất hộ chiếu|Tôi bị mất ví|Tôi bị mất điện thoại|Đồn cảnh sát gần nhất ở đâu?|Tôi cần giấy xác nhận mất đồ|Tôi cần liên lạc với Đại sứ quán Việt Nam')]
+ ]],
+ ['work', 'Công việc', [
+  ['meet', 'Họp, thuyết trình', P('Chúng ta bắt đầu cuộc họp nhé|Tôi xin trình bày ý kiến|Tôi đồng ý với ý kiến này|Tôi có ý kiến hơi khác|Anh có thể giải thích thêm không?|Chúng ta tóm tắt lại nhé|Bước tiếp theo là gì?|Cảm ơn mọi người đã tham dự')],
+  ['nego', 'Đàm phán, báo giá', P('Bạn gửi báo giá cho tôi được không?|Giá này có thể giảm không?|Số lượng tối thiểu là bao nhiêu?|Thời gian giao hàng là bao lâu?|Điều khoản thanh toán như thế nào?|Chúng tôi cần thêm thời gian để xem xét|Chúng ta có thể ký hợp đồng')],
+  ['office', 'Văn phòng, đồng nghiệp', P('Bạn giúp tôi việc này được không?|Hạn chót là khi nào?|Tôi đã hoàn thành rồi|Tôi xin nghỉ phép ngày mai|Tôi sẽ đến muộn mười lăm phút|Máy in bị hỏng|Mình đi ăn trưa nhé')],
+  ['call', 'Điện thoại, email', P('Xin chào, tôi gọi từ Việt Nam|Tôi có thể nói chuyện với anh Minh không?|Tôi sẽ gọi lại sau|Bạn có thể để lại lời nhắn không?|Tôi sẽ gửi email cho anh|Tôi đã nhận được email của anh|Tôi gửi kèm tài liệu')],
+  ['interview', 'Phỏng vấn xin việc', P('Tôi xin tự giới thiệu|Tôi có hai năm kinh nghiệm|Điểm mạnh của tôi là làm việc nhóm|Tôi muốn học hỏi thêm|Khi nào tôi nhận được kết quả?|Tôi có thể bắt đầu từ tuần sau')]
+ ]],
+ ['study', 'Học tập', [
+  ['class', 'Trong lớp', P('Thưa thầy, em có câu hỏi|Thầy nói lại được không ạ?|Bài tập nộp khi nào?|Trang bao nhiêu ạ?|Em chưa hiểu phần này|Bạn cho mình mượn vở được không?')],
+  ['campus', 'Thủ tục, thư viện', P('Thư viện mở cửa đến mấy giờ?|Tôi muốn mượn cuốn sách này|Phòng đào tạo ở đâu?|Tôi muốn đăng ký môn học|Tôi cần giấy xác nhận sinh viên|Ký túc xá ở đâu?')],
+  ['friends', 'Bạn bè', P('Cuối tuần này đi chơi không?|Mình học nhóm nhé|Mai gặp ở đâu?|Chúc mừng sinh nhật!|Chúc bạn thi tốt|Cảm ơn bạn đã giúp mình')]
+ ]]
 ];
 
 PD.FAC = [

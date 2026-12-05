@@ -3,6 +3,7 @@
 set -x
 adb install -r PhienDich.apk
 adb shell pm grant vn.zanh.phiendich android.permission.RECORD_AUDIO
+adb shell pm grant vn.zanh.phiendich android.permission.POST_NOTIFICATIONS
 adb logcat -c
 adb shell monkey -p vn.zanh.phiendich -c android.intent.category.LAUNCHER 1
 sleep 20
@@ -22,6 +23,8 @@ echo "===== TR-ERR ====="
 grep "PD-TR-ERR" emu-full.txt | tail -10
 echo "===== CDP ====="
 grep "CDP-TEST" cdp.txt
+echo "===== ALARMS ====="
+adb shell dumpsys alarm | grep -i -A2 "vn.zanh.phiendich" | head -20
 echo "===== ERRORS ====="
 grep -E "Uncaught|FATAL" emu-log.txt | tail -40
 exit 0

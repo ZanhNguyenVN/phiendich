@@ -32,6 +32,7 @@ jobs:
         run: |
           echo "window.PD_VERSION = '$VER';" > www/version.js
           node scripts/copy-libs.js
+          node scripts/gen-holidays.js
           npx cap add android
           node scripts/patch-android.js
           sed -i "s/versionCode 1$/versionCode ${{ github.run_number }}/; s/versionName \"1.0\"/versionName \"$VER\"/" android/app/build.gradle
