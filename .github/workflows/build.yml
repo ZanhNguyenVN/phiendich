@@ -11,6 +11,8 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      VER: 1.0.${{ github.run_number }}
     steps:
       - uses: actions/checkout@v4
 
@@ -23,25 +25,27 @@ jobs:
           distribution: temurin
           java-version: 21
 
-      - name: Android SDK info
-        run: echo "ANDROID_HOME=$ANDROID_HOME" && ls $ANDROID_HOME/platforms | tail -3
-
       - name: Install packages
         run: npm install
 
       - name: Create Android project
         run: |
+          echo "window.PD_VERSION = '$VER';" > www/version.js
           node scripts/copy-libs.js
           npx cap add android
           node scripts/patch-android.js
+          sed -i "s/versionCode 1$/versionCode ${{ github.run_number }}/; s/versionName \"1.0\"/versionName \"$VER\"/" android/app/build.gradle
+          grep -n "versionCode\|versionName" android/app/build.gradle
           npx cap sync android
 
       - name: App icon
         continue-on-error: true
         run: npx --yes @capacitor/assets generate --android
 
-      - name: Build APK
+      - name: Build APK (same signing key every time, so updates install over the old app)
         run: |
+          mkdir -p ~/.android
+          cp signing/debug.keystore ~/.android/debug.keystore
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
@@ -55,8 +59,42 @@ jobs:
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.${{ github.run_number }}
-          name: Phiên Dịch v1.0.${{ github.run_number }}
+          tag_name: v${{ env.VER }}
+          name: Phiên Dịch v${{ env.VER }}
           body: Tải file PhienDich.apk bên dưới về điện thoại Android rồi mở để cài.
           files: PhienDich.apk
           make_latest: true
+
+  emulator-test:
+    needs: build
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: PhienDich-apk
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run app on an Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: bash scripts/emu-test.sh
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emulator-report
+          path: |
+            emu-log.txt
+            emu-screen.png

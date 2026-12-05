@@ -262,7 +262,24 @@ function show(v) {
 }
 $('nav').onclick = e => { const b = e.target.closest('button'); if (b) show(b.dataset.v); };
 
+/* ---------- self check ---------- */
+async function diag() {
+  const d = {v: window.PD_VERSION || 'dev', native, sr: !!SR, tts: !!TTS};
+  try { d.srAvail = SR ? (await SR.available()).available : null; } catch (e) { d.srAvail = 'ERR ' + ((e && e.message) || e); }
+  try { d.voices = TTS ? ((await TTS.getSupportedVoices()).voices || []).length : null; } catch (e) { d.voices = 'ERR ' + ((e && e.message) || e); }
+  try { d.enTTS = TTS ? (await TTS.isLanguageSupported({lang: 'en-US'})).supported : null; } catch (e) { d.enTTS = 'ERR ' + ((e && e.message) || e); }
+  try { d.tr = (await translate('xin chào', 'vi', 'en')).text; } catch (e) { d.tr = 'ERR ' + ((e && e.message) || e); }
+  console.log('PD-DIAG ' + JSON.stringify(d));
+  return d;
+}
+function showDiag(d) {
+  const ok = x => x === true || (typeof x === 'number' && x > 0) || (typeof x === 'string' && !x.startsWith('ERR'));
+  $('diag').textContent = 'Phiên bản ' + d.v + ' · Micro: ' + (d.sr && d.srAvail === true ? 'sẵn sàng' : 'lỗi (' + d.srAvail + ')') + ' · Giọng đọc: ' + (d.tts && ok(d.voices) ? d.voices + ' giọng' : 'lỗi (' + d.voices + ')') + ' · Dịch: ' + (ok(d.tr) ? 'được' : 'lỗi (' + d.tr + ')');
+}
+$('diagBtn').onclick = () => { $('diag').textContent = 'Đang kiểm tra…'; diag().then(showDiag); };
+
 drawChips(); drawHist(); drawDict(); loadVoices();
+diag().then(showDiag);
 if (!native) say('Đang chạy trên trình duyệt: micro chỉ có trong app Android');
 else if (!SR || !TTS) say('Thiếu thành phần ' + (!SR ? 'micro ' : '') + (!TTS ? 'giọng đọc' : '') + ', hãy báo lại', true);
 }

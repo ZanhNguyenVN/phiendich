@@ -112,6 +112,8 @@ input[type=range]{width:100%;accent-color:var(--red)}
     <div class="row"><button class="btn btnr" id="vTest">Nghe thử</button><button class="btn" id="vInstall" style="background:var(--soft)">Tải thêm giọng</button></div>
     <div class="note" id="vNote"></div>
   </details>
+  <div class="note" id="diag" style="margin-top:12px">Đang kiểm tra máy…</div>
+  <button class="link" id="diagBtn">Kiểm tra lại micro, giọng đọc, kết nối dịch</button>
 </section>
 
 <!-- PHRASES -->
@@ -150,6 +152,7 @@ input[type=range]{width:100%;accent-color:var(--red)}
 <script src="lib/capacitor.js"></script>
 <script src="lib/speech-recognition.js"></script>
 <script src="lib/text-to-speech.js"></script>
+<script src="version.js"></script>
 <script src="data.js"></script>
 <script src="app.js"></script>
 </body>
