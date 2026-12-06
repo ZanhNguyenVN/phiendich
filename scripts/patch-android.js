@@ -10,7 +10,9 @@ const perms = [
   '<uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />',
   '<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />',
   '<uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />',
-  '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />'
+  '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />',
+  // asks once to be left out of battery saving, so the bubble stays after leaving the app or a game
+  '<uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />'
 ];
 for (const p of perms) {
   if (!xml.includes(p)) xml = xml.replace('</manifest>', `    ${p}\n</manifest>`);

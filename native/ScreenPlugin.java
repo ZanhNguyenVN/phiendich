@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.app.AppOpsManager;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.graphics.PixelFormat;
 import android.media.projection.MediaProjectionConfig;
 import android.media.projection.MediaProjectionManager;
@@ -11,6 +12,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.os.Process;
 import android.provider.Settings;
 import android.view.View;
@@ -26,6 +28,8 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
+import java.lang.reflect.Method;
+import java.util.Locale;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
@@ -34,28 +38,60 @@ import java.util.concurrent.TimeUnit;
 public class ScreenPlugin extends Plugin {
 
     private String overlayNote = "";
+    private int opsMode = -1;
+
+    private SharedPreferences prefs() { return getContext().getSharedPreferences("pd_screen", Context.MODE_PRIVATE); }
+
+    static boolean isXiaomi() {
+        String m = (Build.MANUFACTURER + " " + Build.BRAND).toLowerCase(Locale.ROOT);
+        return m.contains("xiaomi") || m.contains("redmi") || m.contains("poco");
+    }
+
+    private static String modeName(int m) {
+        switch (m) {
+            case AppOpsManager.MODE_ALLOWED: return "cho phép";
+            case AppOpsManager.MODE_IGNORED: return "bỏ qua (máy giấu cửa sổ)";
+            case AppOpsManager.MODE_ERRORED: return "chặn";
+            case AppOpsManager.MODE_DEFAULT: return "mặc định";
+            case 4: return "chỉ khi mở app";
+            case -1: return "không đọc được";
+            default: return "mã " + m;
+        }
+    }
+
+    /** The overlay permission as the app-ops record keeps it (allowed, ignored = window taken but hidden, ...), -1 unknown. */
+    private int overlayMode() {
+        try {
+            AppOpsManager ao = (AppOpsManager) getContext().getSystemService(Context.APP_OPS_SERVICE);
+            return Build.VERSION.SDK_INT >= 29
+                ? ao.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_SYSTEM_ALERT_WINDOW, Process.myUid(), getContext().getPackageName())
+                : ao.checkOpNoThrow(AppOpsManager.OPSTR_SYSTEM_ALERT_WINDOW, Process.myUid(), getContext().getPackageName());
+        } catch (Throwable e) { return -1; }
+    }
+
+    /** Xiaomi's own switch "Display pop-up windows while running in the background" (app-ops 10021); -1 if not a Xiaomi or unknown. */
+    private int popupMode() {
+        if (!isXiaomi()) return -1;
+        try {
+            AppOpsManager ao = (AppOpsManager) getContext().getSystemService(Context.APP_OPS_SERVICE);
+            Method m = AppOpsManager.class.getMethod("checkOpNoThrow", int.class, int.class, String.class);
+            return (Integer) m.invoke(ao, 10021, Process.myUid(), getContext().getPackageName());
+        } catch (Throwable e) { return -1; }
+    }
 
     /**
-     * Whether the bubble may be drawn over other apps. Some phones (seen on Xiaomi HyperOS) answer "no" from
-     * Settings.canDrawOverlays although the switch is on, so the app-ops record is asked too, and as a last check a
-     * 1-pixel invisible window is put up and taken down again: if that works, the bubble will work.
+     * Whether the bubble may be drawn over other apps for sure (system answer or app-ops "allowed"). Some phones (seen on
+     * Xiaomi HyperOS) answer "no" although the switch looks on; the service then checks with the screen mirror whether
+     * the bubble really shows, and says so.
      */
     private boolean canOverlay() {
-        if (Build.VERSION.SDK_INT < 23) return true;
-        boolean settings = false, ops = false, window = false;
+        if (Build.VERSION.SDK_INT < 23) { overlayNote = ""; return true; }
+        boolean settings = false;
         try { settings = Settings.canDrawOverlays(getContext()); } catch (Throwable ignored) {}
-        if (!settings) {
-            try {
-                AppOpsManager ao = (AppOpsManager) getContext().getSystemService(Context.APP_OPS_SERVICE);
-                int mode = Build.VERSION.SDK_INT >= 29
-                    ? ao.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_SYSTEM_ALERT_WINDOW, Process.myUid(), getContext().getPackageName())
-                    : ao.checkOpNoThrow(AppOpsManager.OPSTR_SYSTEM_ALERT_WINDOW, Process.myUid(), getContext().getPackageName());
-                ops = mode == AppOpsManager.MODE_ALLOWED;
-            } catch (Throwable ignored) {}
-        }
-        if (!settings && !ops) window = tryWindow();
-        overlayNote = "kiểm tra quyền vẽ: hệ thống " + (settings ? "có" : "chưa") + (settings ? "" : ", app-ops " + (ops ? "có" : "chưa") + (ops ? "" : ", thử cửa sổ " + (window ? "được" : "không được")));
-        return settings || ops || window;
+        opsMode = overlayMode();
+        overlayNote = "quyền vẽ: hệ thống " + (settings ? "có" : "chưa") + ", app-ops " + modeName(opsMode);
+        if (isXiaomi()) overlayNote += ", Xiaomi \"bật lên khi chạy nền\" " + modeName(popupMode());
+        return settings || opsMode == AppOpsManager.MODE_ALLOWED;
     }
 
     private boolean tryWindow() {
@@ -79,28 +115,74 @@ public class ScreenPlugin extends Plugin {
         return ok[0];
     }
 
-    /** The phone's page where the overlay switch is: Xiaomi's own permission page if there is one, else Android's. */
-    private void openOverlaySettings() {
+    /** Xiaomi's own permission page for Phiên Dịch (Other permissions: pop-up windows, lock screen...). */
+    private boolean openMiuiPermissions() {
+        if (!isXiaomi()) return false;
         String pkg = getContext().getPackageName();
-        if (Build.MANUFACTURER.toLowerCase().contains("xiaomi")) {
+        for (String cls : new String[]{"com.miui.permcenter.permissions.PermissionsEditorActivity", "com.miui.permcenter.permissions.AppPermissionsEditorActivity"}) {
             try {
-                Intent mi = new Intent("miui.intent.action.APP_PERM_EDITOR")
-                    .setClassName("com.miui.securitycenter", "com.miui.permcenter.permissions.PermissionsEditorActivity")
-                    .putExtra("extra_pkgname", pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                getContext().startActivity(mi);
-                return;
+                getContext().startActivity(new Intent("miui.intent.action.APP_PERM_EDITOR").setClassName("com.miui.securitycenter", cls)
+                    .putExtra("extra_pkgname", pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                return true;
             } catch (Throwable ignored) {}
         }
+        return false;
+    }
+
+    /** The phone's page where the overlay switch is: Android's own page for Phiên Dịch. */
+    private void openOverlaySettings() {
+        String pkg = getContext().getPackageName();
         try { getContext().startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + pkg)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
-        catch (Throwable e) { getContext().startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
+        catch (Throwable e) { if (!openMiuiPermissions()) getContext().startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
+    }
+
+    private boolean batteryFree() {
+        if (Build.VERSION.SDK_INT < 23) return true;
+        try { return ((PowerManager) getContext().getSystemService(Context.POWER_SERVICE)).isIgnoringBatteryOptimizations(getContext().getPackageName()); }
+        catch (Throwable e) { return false; }
+    }
+
+    /** Asks the system to leave Phiên Dịch out of battery saving (one tap "Allow"); if it already is, the app's own page. */
+    private String keepAliveInner(boolean thenPage) {
+        String pkg = getContext().getPackageName();
+        if (!batteryFree()) {
+            try {
+                getContext().startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + pkg)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                return "asked";
+            } catch (Throwable ignored) {}
+        }
+        if (!thenPage) return "free";
+        if (isXiaomi()) {
+            try {
+                getContext().startActivity(new Intent().setClassName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                return "autostart";
+            } catch (Throwable ignored) {}
+        }
+        getContext().startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + pkg)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        return "page";
+    }
+
+    @PluginMethod
+    public void keepAlive(PluginCall call) {
+        JSObject r = new JSObject();
+        try { r.put("did", keepAliveInner(true)); call.resolve(r); } catch (Throwable e) { call.reject(e.getMessage()); }
     }
 
     @PluginMethod
     public void status(PluginCall call) {
-        android.content.SharedPreferences p = getContext().getSharedPreferences("pd_screen", Context.MODE_PRIVATE);
+        SharedPreferences p = prefs();
         JSObject r = new JSObject();
         r.put("running", ScreenService.running);
         r.put("overlay", canOverlay());
+        r.put("checks", overlayNote);
+        int pop = popupMode();
+        r.put("popup", pop == -1 ? "" : pop == AppOpsManager.MODE_ALLOWED ? "yes" : "no");
+        r.put("xiaomi", isXiaomi());
+        r.put("hidden", p.getBoolean("hidden", false));
+        r.put("shown", p.getBoolean("shown", false));
+        r.put("hiddenInApp", p.getBoolean("hiddenInApp", false));
+        r.put("hiddenOutside", p.getBoolean("hiddenOutside", false));
+        r.put("battery", batteryFree());
         r.put("tl", p.getString("tl", "vi"));
         r.put("err", p.getString("err", ""));
         r.put("trace", p.getString("trace", ""));
@@ -111,16 +193,8 @@ public class ScreenPlugin extends Plugin {
     /** The app's own page in the phone's settings (permissions such as Floating window on vivo / iQOO). */
     @PluginMethod
     public void openSettings(PluginCall call) {
-        if (Build.MANUFACTURER.toLowerCase().contains("xiaomi")) {
-            // Xiaomi keeps "Display pop-up windows" and the other extra switches on its own page
-            try {
-                getContext().startActivity(new Intent("miui.intent.action.APP_PERM_EDITOR")
-                    .setClassName("com.miui.securitycenter", "com.miui.permcenter.permissions.PermissionsEditorActivity")
-                    .putExtra("extra_pkgname", getContext().getPackageName()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-                call.resolve();
-                return;
-            } catch (Throwable ignored) {}
-        }
+        // Xiaomi keeps "Display pop-up windows while running in the background" and the other extra switches on its own page
+        if (openMiuiPermissions()) { call.resolve(); return; }
         Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getContext().getPackageName()));
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         try { getContext().startActivity(i); call.resolve(); } catch (Exception e) { call.reject(e.getMessage()); }
@@ -134,21 +208,37 @@ public class ScreenPlugin extends Plugin {
 
     private void startInner(PluginCall call) {
         String tl = call.getString("tl", "vi");
-        boolean can = canOverlay();
-        ScreenService.trace(getContext(), "bấm bật; " + overlayNote);
-        getContext().getSharedPreferences("pd_screen", Context.MODE_PRIVATE).edit().putString("tl", tl).apply();
+        SharedPreferences p = prefs();
         JSObject r = new JSObject();
-        if (!can) {
-            // the person turns on "Display over other apps" for Phiên Dịch, then taps the button again
+        p.edit().putString("tl", tl).apply();
+        // already on: only the language changes
+        if (ScreenService.running) {
+            Intent s = new Intent(getContext(), ScreenService.class).setAction(ScreenService.ACTION_LANG).putExtra("tl", tl);
+            getContext().startService(s);
+            r.put("ok", true); r.put("running", true);
+            call.resolve(r);
+            return;
+        }
+        long now = System.currentTimeMillis();
+        boolean sure = canOverlay();
+        int pop = popupMode();
+        ScreenService.trace(getContext(), "bấm bật; " + overlayNote);
+        // a page is opened once; a second tap within 3 minutes goes ahead anyway, and the service then sees for itself
+        // whether the bubble shows (some phones answer "no" although the switch is on)
+        if (!sure && now - p.getLong("sentOverlayAt", 0) > 180000 && (opsMode == AppOpsManager.MODE_IGNORED || opsMode == AppOpsManager.MODE_ERRORED || !tryWindow())) {
+            p.edit().putLong("sentOverlayAt", now).apply();
             openOverlaySettings();
             r.put("ok", false); r.put("needs", "overlay");
             call.resolve(r);
             return;
         }
-        if (ScreenService.running) {
-            Intent s = new Intent(getContext(), ScreenService.class).setAction(ScreenService.ACTION_LANG).putExtra("tl", tl);
-            getContext().startService(s);
-            r.put("ok", true); r.put("running", true);
+        // (asked once; again only after the bubble was seen hidden outside the app)
+        if (pop != -1 && pop != AppOpsManager.MODE_ALLOWED && now - p.getLong("sentPopupAt", 0) > 180000
+                && (p.getLong("sentPopupAt", 0) == 0 || p.getBoolean("hiddenOutside", false))) {
+            // Xiaomi: "Display pop-up windows while running in the background" off hides the bubble outside the app
+            p.edit().putLong("sentPopupAt", now).apply();
+            openMiuiPermissions();
+            r.put("ok", false); r.put("needs", "popup");
             call.resolve(r);
             return;
         }
@@ -177,6 +267,12 @@ public class ScreenPlugin extends Plugin {
             .putExtra("tl", call.getString("tl", "vi"));
         try { ContextCompat.startForegroundService(getContext(), s); }
         catch (Throwable e) { ScreenService.trace(getContext(), "LỖI chạy nền: " + e.getMessage()); r.put("ok", false); r.put("err", e.getMessage()); call.resolve(r); return; }
+        // once: ask to be left out of battery saving, so the bubble stays when leaving the app or a game
+        SharedPreferences p = prefs();
+        if (!p.getBoolean("askedBattery", false) && !batteryFree()) {
+            p.edit().putBoolean("askedBattery", true).apply();
+            new Handler(Looper.getMainLooper()).postDelayed(() -> { try { keepAliveInner(false); } catch (Throwable ignored) {} }, 1200);
+        }
         r.put("ok", true);
         call.resolve(r);
     }

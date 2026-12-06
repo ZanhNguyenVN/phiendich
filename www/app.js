@@ -844,22 +844,42 @@ const SCR = native && CX && CX.registerPlugin ? CX.registerPlugin('Screen') : nu
 let scrOn = false;
 const scrSay = t => { $('scrNote').textContent = t; };
 let scrSt = {};
+// what to say when the phone keeps the bubble hidden (the service compares the screen under the bubble with the bubble)
+function scrHiddenNote() {
+  const mi = scrSt.xiaomi;
+  if (scrSt.hidden && scrSt.hiddenInApp) return 'Máy đang giấu bong bóng, ngay cả khi đang mở Phiên Dịch: quyền hiển thị trên ứng dụng khác thật ra chưa được bật (xem dòng "quyền vẽ" bên dưới). Vào Cài đặt → Quyền riêng tư → Quyền đặc biệt → Hiển thị trên ứng dụng khác → Phiên Dịch → bật.' + (mi ? ' Rồi bấm "Mở trang quyền của Phiên Dịch", chọn "Hiển thị cửa sổ bật lên khi đang chạy trong nền" → Luôn cho phép.' : '') + ' Xong thì bấm Tắt rồi Bật lại bong bóng.';
+  return mi
+    ? 'Lần soi gần nhất, máy Xiaomi giấu bong bóng khi bạn ra ngoài Phiên Dịch. Bấm "Mở trang quyền của Phiên Dịch", chọn "Hiển thị cửa sổ bật lên khi đang chạy trong nền" → Luôn cho phép (có mục "Hiển thị cửa sổ bật lên" thì bật luôn). Xong thì bấm Tắt rồi Bật lại bong bóng.'
+    : 'Lần soi gần nhất, máy giấu bong bóng khi bạn ra ngoài Phiên Dịch. Bấm "Mở trang quyền của Phiên Dịch", bật các quyền cửa sổ nổi / hiển thị trên ứng dụng khác / bật lên khi chạy nền, rồi Tắt và Bật lại. (Trang Cài đặt của máy luôn tự giấu bong bóng, chỗ đó là bình thường.)';
+}
 async function scrRefresh(keepNote) {
-  if (!SCR) { $('scrBtn').disabled = true; $('scrPerm').hidden = true; scrSay('Chỉ dùng được trong app Android.'); return; }
+  if (!SCR) { $('scrBtn').disabled = true; $('scrPerm').hidden = true; $('scrKeep').hidden = true; scrSay('Chỉ dùng được trong app Android.'); return; }
   try { scrSt = await SCR.status(); } catch (e) { scrSt = {}; }
   scrOn = !!scrSt.running;
   $('scrBtn').textContent = scrOn ? 'Tắt bong bóng dịch' : 'Bật bong bóng dịch';
   $('scrBtn').className = 'btn ' + (scrOn ? 'btns' : 'btnj');
   // the last steps, so a screenshot of this panel shows where it stopped
-  $('scrTrace').hidden = !scrSt.trace || scrOn;
+  const hid = scrOn && (scrSt.hidden || scrSt.hiddenOutside);
+  $('scrTrace').hidden = !scrSt.trace || (scrOn && !hid);
   $('scrTrace').textContent = scrSt.trace ? 'Các bước vừa rồi (' + (scrSt.phone || '') + '):\n' + scrSt.trace : '';
   if (keepNote) return;
-  if (scrOn) scrSay('Bong bóng đang bật, dịch sang ' + byC($('ocrTrLang').value).n + '. Mở app khác rồi chạm chú chim cánh cụt. Kéo bong bóng để dời chỗ; tắt ở đây hoặc trên thanh thông báo.');
-  else if (scrSt.err) scrSay('Chưa bật được: ' + scrSt.err + '. Trên iQOO/vivo: bấm "Mở trang quyền" bên dưới, vào Quyền và bật "Cửa sổ nổi" (hoặc "Hiển thị trên ứng dụng khác"), rồi bấm Bật lại.');
+  if (hid) scrSay(scrHiddenNote());
+  else if (scrOn) scrSay('Bong bóng đang bật, dịch sang ' + byC($('ocrTrLang').value).n + '. Thoát ra app hay game nào bong bóng cũng nổi trên màn hình: chạm để dịch, chạm lại hoặc chạm chỗ trống để thu về, kéo để dời chỗ. Muốn tắt thì vào đây bấm Tắt.' + (scrSt.battery === false ? ' Nên bấm "Giữ bong bóng chạy nền" để máy không tự tắt nó khi tiết kiệm pin.' : ''));
+  else if (scrSt.err) scrSay('Chưa bật được: ' + scrSt.err + '. Bấm "Mở trang quyền của Phiên Dịch", bật quyền cửa sổ nổi / hiển thị trên ứng dụng khác, rồi bấm Bật lại.');
   else if (scrSt.overlay === false) scrSay('Cần quyền "Hiển thị trên ứng dụng khác" (iQOO/vivo gọi là "Cửa sổ nổi"). Bấm Bật bong bóng dịch để mở cài đặt, bật quyền cho Phiên Dịch rồi quay lại bấm lần nữa.');
   else scrSay('Đã có quyền hiển thị trên ứng dụng khác. Bấm Bật bong bóng dịch; khi máy hỏi ghi màn hình, chọn "Toàn màn hình" rồi bấm Bắt đầu.');
 }
 $('scrPerm').onclick = () => { if (SCR) SCR.openSettings().catch(() => {}); };
+$('scrKeep').onclick = async () => {
+  if (!SCR) return;
+  try {
+    const r = await SCR.keepAlive();
+    const d = r && r.did;
+    if (d === 'asked') scrSay('Bấm "Cho phép" để Phiên Dịch được chạy nền mà không bị tiết kiệm pin tắt.' + (scrSt.xiaomi ? ' Trên Xiaomi nên bật thêm Tự khởi chạy: bấm nút này lần nữa sau khi cho phép.' : ''));
+    else if (d === 'autostart') scrSay('Trong trang vừa mở, bật Phiên Dịch (Tự khởi chạy). Thêm nữa: Cài đặt → Ứng dụng → Phiên Dịch → Tiết kiệm pin → Không hạn chế.');
+    else scrSay('Trong trang vừa mở, vào Pin (hoặc Tiết kiệm pin) → Không hạn chế, rồi quay lại.');
+  } catch (e) { scrSay('Chưa mở được trang pin: ' + ((e && e.message) || e)); }
+};
 $('scrBtn').onclick = async () => {
   if (!SCR) return;
   if (scrOn) { await SCR.stop().catch(() => {}); setTimeout(scrRefresh, 400); return; }
@@ -868,10 +888,12 @@ $('scrBtn').onclick = async () => {
   try {
     const r = await SCR.start({tl: byC($('ocrTrLang').value).g});
     clearTimeout(slow);
-    if (r && r.needs === 'overlay') { await scrRefresh(true); scrSay('Máy báo Phiên Dịch chưa được vẽ trên ứng dụng khác. Trong trang vừa mở, bật "Vẽ trên ứng dụng khác" (Xiaomi: mục "Hiển thị cửa sổ bật lên"), rồi Buộc đóng Phiên Dịch, mở lại và bấm Bật. Xem các bước bên dưới để biết máy trả lời gì.'); return; }
+    if (r && r.needs === 'overlay') { await scrRefresh(true); scrSay('Máy báo Phiên Dịch chưa được hiển thị trên ứng dụng khác. Trong trang vừa mở, tìm Phiên Dịch và bật, rồi quay lại bấm Bật. Nếu công tắc đã bật sẵn mà máy vẫn báo chưa, cứ bấm Bật lần nữa: app sẽ thử luôn và tự soi xem bong bóng có hiện không.'); return; }
+    if (r && r.needs === 'popup') { await scrRefresh(true); scrSay('Xiaomi có thêm một công tắc riêng. Trong trang vừa mở, chọn "Hiển thị cửa sổ bật lên khi đang chạy trong nền" → Luôn cho phép (có mục "Hiển thị cửa sổ bật lên" thì bật luôn). Rồi quay lại bấm Bật bong bóng dịch.'); return; }
     if (r && r.needs === 'capture') { await scrRefresh(true); scrSay('Cần bấm "Bắt đầu" (cho phép ghi màn hình) thì bong bóng mới thấy được chữ để dịch. Bấm nút để thử lại.'); return; }
-    // wait for the bubble to come up, then say what happened
+    // wait for the bubble to come up, then for the service to see whether it really shows
     for (let i = 0; i < 10; i++) { await pause(400); await scrRefresh(true); if (scrOn || scrSt.err) break; }
+    for (let i = 0; scrOn && i < 20 && !scrSt.shown && !scrSt.hidden; i++) { await pause(500); await scrRefresh(true); }
     await scrRefresh();
     if (!scrOn && !scrSt.err) scrSay('Bong bóng chưa hiện. Chụp màn hình phần này gửi mình để xem các bước bên dưới.');
   } catch (e) { clearTimeout(slow); await scrRefresh(true); scrSay('Chưa bật được: ' + ((e && e.message) || e)); }

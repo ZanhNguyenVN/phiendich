@@ -1,6 +1,7 @@
 package vn.zanh.phiendich;
 
 import android.annotation.SuppressLint;
+import android.app.KeyguardManager;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -11,6 +12,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.ServiceInfo;
 import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.hardware.display.DisplayManager;
@@ -24,6 +26,7 @@ import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.IBinder;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.util.Base64;
 import android.util.DisplayMetrics;
 import android.util.Log;
@@ -87,6 +90,18 @@ public class ScreenService extends Service {
     private String tl = "vi";
     private int[] hole = {0, 0, 0};
     private int run = 0;
+    // whether the bubble really shows (some phones take the window and keep it hidden): 1 shows, -1 hidden, 0 not known yet
+    private int seen = 0, hidRuns = 0, checks = 0;
+    private long touchedAt = 0;
+    private boolean toldHidden = false;
+    private Bitmap look;
+    private final Runnable checker = new Runnable() {
+        @Override public void run() {
+            if (!running) return;
+            try { checkBubble(); } catch (Throwable e) { Log.w(TAG, "check: " + e); }
+            main.postDelayed(this, seen == 1 ? 3000 : 1200);
+        }
+    };
 
     @Override public IBinder onBind(Intent i) { return null; }
 
@@ -145,7 +160,11 @@ public class ScreenService extends Service {
         try { prepareWeb(); }
         catch (Throwable e) { fail("không tạo được màn hình dịch", e); return START_NOT_STICKY; }
         running = true;
-        trace(this, "bong bóng đã hiện");
+        prefs().edit().putBoolean("hidden", false).putBoolean("hiddenInApp", false).putBoolean("shown", false).apply();
+        trace(this, "đã đặt bong bóng lên màn hình, đang soi xem máy có cho hiện không");
+        seen = 0; hidRuns = 0; checks = 0; toldHidden = false;
+        main.removeCallbacks(checker);
+        main.postDelayed(checker, 900);
         return START_NOT_STICKY;
     }
 
@@ -264,13 +283,14 @@ public class ScreenService extends Service {
             float sx, sy; int ox, oy; boolean drag;
             @Override public boolean onTouch(View view, MotionEvent e) {
                 switch (e.getActionMasked()) {
-                    case MotionEvent.ACTION_DOWN: sx = e.getRawX(); sy = e.getRawY(); ox = bp.x; oy = bp.y; drag = false; view.setAlpha(0.8f); return true;
+                    case MotionEvent.ACTION_DOWN: touchedAt = System.currentTimeMillis(); sx = e.getRawX(); sy = e.getRawY(); ox = bp.x; oy = bp.y; drag = false; view.setAlpha(0.8f); return true;
                     case MotionEvent.ACTION_MOVE:
                         if (!drag && Math.hypot(e.getRawX() - sx, e.getRawY() - sy) > slop) drag = true;
                         if (drag) { bp.x = ox + Math.round(e.getRawX() - sx); bp.y = oy + Math.round(e.getRawY() - sy); wm.updateViewLayout(bubble, bp); }
                         return true;
                     case MotionEvent.ACTION_UP:
                     case MotionEvent.ACTION_CANCEL:
+                        touchedAt = System.currentTimeMillis();
                         view.setAlpha(1f);
                         if (!drag && e.getActionMasked() == MotionEvent.ACTION_UP) { translateScreen(); return true; }
                         // stick to the nearer side
@@ -287,6 +307,83 @@ public class ScreenService extends Service {
         bubble = v;
         wm.addView(bubble, bp);
         logBubble();
+    }
+
+    /**
+     * Whether the bubble really shows. Some phones accept the window and still keep it hidden (Xiaomi with its own
+     * pop-up switches off, any phone whose overlay permission is set to "ignore"), so the screen mirror is asked: the
+     * spot under the bubble is compared with the bubble's own picture.
+     */
+    private void checkBubble() {
+        View v = bubble;
+        if (v == null || v.getParent() == null || overlayOn || busy || v.getWidth() == 0) return;
+        if (System.currentTimeMillis() - touchedAt < 1500) return;
+        PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+        if (pm != null && !pm.isInteractive()) return;   // screen off or locked: nothing shows, that is fine
+        KeyguardManager km = (KeyguardManager) getSystemService(Context.KEYGUARD_SERVICE);
+        if (km != null && km.isKeyguardLocked()) return;
+        if (look == null || look.getWidth() != v.getWidth() || look.getHeight() != v.getHeight()) {
+            look = Bitmap.createBitmap(v.getWidth(), v.getHeight(), Bitmap.Config.ARGB_8888);
+            v.draw(new Canvas(look));
+        }
+        int[] l = new int[2]; v.getLocationOnScreen(l);
+        double d = differs(l[0], l[1]);
+        if (d < 0) return;
+        boolean shows = d < 48;
+        int was = seen;
+        if (shows) {
+            hidRuns = 0;
+            if (seen != 1) {
+                seen = 1;
+                trace(this, was == -1 ? "bong bóng hiện lại" : "bong bóng hiện thật trên màn hình (đã soi ảnh màn hình)");
+                SharedPreferences.Editor e = prefs().edit().putBoolean("hidden", false).putBoolean("shown", true);
+                if (!MainActivity.visible) e.putBoolean("hiddenOutside", false);
+                e.apply();
+            }
+        } else {
+            hidRuns++;
+            if (hidRuns >= 4 && seen != -1) {
+                seen = -1;
+                boolean inApp = MainActivity.visible;
+                trace(this, "máy đang ẩn bong bóng " + (inApp ? "ngay cả khi mở Phiên Dịch" : "khi ở ngoài Phiên Dịch") + " (lệch " + Math.round(d) + ")");
+                SharedPreferences.Editor e = prefs().edit().putBoolean("hidden", true).putBoolean("hiddenInApp", inApp);
+                if (!inApp) e.putBoolean("hiddenOutside", true);
+                e.apply();
+            }
+            if (hidRuns >= 6 && !toldHidden) {
+                toldHidden = true;
+                try { Toast.makeText(this, "Máy đang ẩn bong bóng dịch. Mở Phiên Dịch → Công việc để xem cách bật.", Toast.LENGTH_LONG).show(); } catch (Exception ignored) {}
+            }
+        }
+        if (++checks <= 6 || seen != was) Log.i(TAG, "check " + Math.round(d) + (shows ? " shows" : " hidden"));
+    }
+
+    /** How far the newest frame at the bubble's spot is from the bubble's picture (0 same, -1 cannot tell). */
+    private double differs(int x0, int y0) {
+        DisplayMetrics m = new DisplayMetrics();
+        ((DisplayManager) getSystemService(Context.DISPLAY_SERVICE)).getDisplay(Display.DEFAULT_DISPLAY).getRealMetrics(m);
+        int size = look.getWidth();
+        synchronized (lock) {
+            if (last == null) return -1;
+            int w = last.getWidth(), h = last.getHeight();
+            if (w != m.widthPixels || h != m.heightPixels) return -1;   // the screen turned: the mirror catches up at the next tap
+            Image.Plane p = last.getPlanes()[0];
+            ByteBuffer buf = p.getBuffer();
+            int ps = p.getPixelStride(), rs = p.getRowStride();
+            double sum = 0; int n = 0;
+            for (int i = 0; i < 9; i++) for (int j = 0; j < 9; j++) {
+                float fx = (i + .5f) / 9f, fy = (j + .5f) / 9f;
+                if ((fx - .5f) * (fx - .5f) + (fy - .5f) * (fy - .5f) > .13f) continue;   // inside the round picture only
+                int bx = (int) (fx * size), by = (int) (fy * size), sx = x0 + bx, sy = y0 + by;
+                if (sx < 0 || sy < 0 || sx >= w || sy >= h || by >= look.getHeight()) continue;
+                int c = look.getPixel(bx, by);
+                if (Color.alpha(c) < 250) continue;
+                int o = sy * rs + sx * ps;
+                sum += Math.abs((buf.get(o) & 255) - Color.red(c)) + Math.abs((buf.get(o + 1) & 255) - Color.green(c)) + Math.abs((buf.get(o + 2) & 255) - Color.blue(c));
+                n++;
+            }
+            return n < 8 ? -1 : sum / n / 3;
+        }
     }
 
     /** Where the bubble really is on the screen (the test taps it there). */
@@ -446,6 +543,7 @@ public class ScreenService extends Service {
 
     private void stopAll() {
         running = false;
+        main.removeCallbacks(checker);
         try { if (overlayOn) wm.removeView(web); } catch (Exception ignored) {}
         overlayOn = false;
         try { if (bubble != null && bubble.getParent() != null) wm.removeView(bubble); } catch (Exception ignored) {}

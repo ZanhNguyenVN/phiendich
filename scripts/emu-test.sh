@@ -10,6 +10,8 @@ for F in ocr-cn.png ocr-ja.png ocr-ko.png ocr-vi.png ocr-card.png ocr-sign.png; 
 done
 adb shell appops set vn.zanh.phiendich SYSTEM_ALERT_WINDOW allow
 adb shell appops set vn.zanh.phiendich PROJECT_MEDIA allow
+# no battery-saving question in the test (the app asks once on a phone)
+adb shell dumpsys deviceidle whitelist +vn.zanh.phiendich
 adb logcat -c
 adb shell monkey -p vn.zanh.phiendich -c android.intent.category.LAUNCHER 1
 sleep 20
@@ -56,6 +58,21 @@ if [ -n "$XY" ]; then
   adb shell input tap 160 330; sleep 2
   adb exec-out screencap -p > shots/13-thu-ve.png
 fi
+# the bubble watches itself in the screen mirror: it must see that it shows, that it is hidden when the overlay permission
+# is set to "ignore" (what some phones do with the switch looking on), and that it shows again when allowed
+echo "===== BUBBLE CHECK ====="
+seen() { adb logcat -d | grep -q "step: $1"; }
+for i in $(seq 1 12); do seen "bong bóng hiện thật" && break; sleep 1; done
+seen "bong bóng hiện thật" && echo "BUBBLE-CHECK shows: PASS" || echo "BUBBLE-CHECK shows: FAIL"
+adb shell appops set vn.zanh.phiendich SYSTEM_ALERT_WINDOW ignore
+for i in $(seq 1 15); do seen "máy đang ẩn bong bóng" && break; sleep 1; done
+adb exec-out screencap -p > shots/14-bong-bong-bi-an.png
+seen "máy đang ẩn bong bóng" && echo "BUBBLE-CHECK hidden: PASS" || echo "BUBBLE-CHECK hidden: FAIL"
+adb shell appops set vn.zanh.phiendich SYSTEM_ALERT_WINDOW allow
+for i in $(seq 1 15); do seen "bong bóng hiện lại" && break; sleep 1; done
+adb exec-out screencap -p > shots/15-bong-bong-hien-lai.png
+seen "bong bóng hiện lại" && echo "BUBBLE-CHECK back: PASS" || echo "BUBBLE-CHECK back: FAIL"
+adb logcat -d | grep "PD-SCREEN" | grep -E "check|step:" | tail -12
 echo "===== SCREEN BUBBLE ====="
 adb logcat -d | grep -E "PD-SCREEN|PD-SCR" | grep -v "bubble" | tail -15
 adb exec-out screencap -p > emu-screen.png
