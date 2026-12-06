@@ -48,7 +48,9 @@ adb exec-out screencap -p > shots/11-truoc-khi-dich.png
 XY=$(adb logcat -d | grep "PD-SCREEN" | grep -o "bubble [0-9]* [0-9]*" | tail -1 | cut -d' ' -f2,3)
 echo "bubble at: $XY"
 if [ -n "$XY" ]; then
-  adb shell input tap $XY; sleep 14
+  adb shell input tap $XY
+  for i in $(seq 1 45); do sleep 1; adb logcat -d | grep -q "PDS result" && break; done
+  sleep 2
   adb exec-out screencap -p > shots/12-man-hinh-da-dich.png
 fi
 echo "===== SCREEN BUBBLE ====="

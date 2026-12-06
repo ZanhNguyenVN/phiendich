@@ -314,9 +314,13 @@ public class ScreenService extends Service {
                 if (shot == null) { done(); Toast.makeText(this, "Chưa chụp được màn hình, thử lại nhé", Toast.LENGTH_SHORT).show(); return; }
                 showOverlay();
                 js("PDScreen.reading()");
+                final long t0 = System.currentTimeMillis();
                 OcrPlugin.readImage(InputImage.fromBitmap(shot, 0), "auto", new OcrPlugin.Done() {
-                    public void ok(JSObject r) { send(shot, r.toString()); }
-                    public void fail(String m) { send(shot, "{\"lines\":[],\"text\":\"\",\"error\":" + JSONObject.quote(m) + "}"); }
+                    public void ok(JSObject r) {
+                        Log.i(TAG, "read " + r.optJSONArray("lines").length() + " lines (" + r.optString("script") + ") in " + (System.currentTimeMillis() - t0) + " ms");
+                        send(shot, r.toString());
+                    }
+                    public void fail(String m) { Log.w(TAG, "read failed: " + m); send(shot, "{\"lines\":[],\"text\":\"\",\"error\":" + JSONObject.quote(m) + "}"); }
                 });
             });
         }
@@ -331,7 +335,9 @@ public class ScreenService extends Service {
                 int[] loc = new int[2];
                 web.getLocationOnScreen(loc);
                 float d = getResources().getDisplayMetrics().density;
-                js("PDScreen.show(" + JSONObject.quote(img) + "," + scan + "," + JSONObject.quote(tl) + "," + loc[0] + "," + loc[1] + "," + d + ")");
+                Log.i(TAG, "show: picture " + img.length() + " chars, window at " + loc[0] + "," + loc[1]);
+                web.evaluateJavascript("PDScreen.show(" + JSONObject.quote(img) + "," + scan + "," + JSONObject.quote(tl) + "," + loc[0] + "," + loc[1] + "," + d + "); 'ok'",
+                    v -> Log.i(TAG, "show returned " + v));
                 shot.recycle();
             });
         });
