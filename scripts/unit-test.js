@@ -56,5 +56,29 @@ eq('VN+London common hours', [s.all, s.ranges], [true, ['15:00–18:00']]);
 s = W.suggest('2027-01-14', 'Asia/Ho_Chi_Minh', ['America/New_York']);
 eq('VN+New York: no common office hour', s.all, false);
 
+// festival stories: every festival in the calendar has a story, links point at stories that exist, greetings use known languages
+global.window = global;
+require('../www/holidays.js');
+require('../www/story/map.js');
+for (const f of ['s1', 's2', 's3', 's4']) require('../www/story/' + f + '.js');
+const ST = global.PD_STORY, LG = 'vi en zh ja ko th ms id tl hi ar tr fr de it es nl ru pt'.split(' ');
+const noStory = [...new Set(global.PD_HOL.ev.filter(e => { const k = ST.keyOf(e[0], e[1]); return !k || !ST.S[k]; }).map(e => e[0] + ': ' + e[1]))];
+eq('every festival has a story', noStory, []);
+const badRel = [], badLang = [], thin = [];
+for (const [k, s] of Object.entries(ST.S)) {
+  for (const r of s.rel || []) if (!ST.S[r]) badRel.push(k + '->' + r);
+  for (const l of Object.keys(s.g || {})) if (!LG.includes(l)) badLang.push(k + ':' + l);
+  if (!s.o || !s.n || !s.y) thin.push(k);
+}
+eq('related festivals exist', badRel, []);
+eq('greeting languages known', badLang, []);
+eq('stories have origin, today and meaning', thin, []);
+eq('notes belong to stories', Object.keys(ST.N).filter(k => !ST.S[k]), []);
+let f = ST.find('JP', 'Halloween (Shibuya)');
+eq('Halloween in Japan: story, Japan note, Japanese greeting', [f.key, !!f.note, ST.greet(f.s, 'JP').lang], ['halloween', true, 'ja']);
+f = ST.find('KR', 'Tết Chuseok (Trung thu)');
+eq('Chuseok is its own story', f && f.key, 'chuseok');
+eq('Mid-Autumn in Singapore has a note', !!ST.find('SG', 'Tết Trung Thu').note, true);
+
 if (fails) { console.log(fails + ' failed'); process.exit(1); }
 console.log('all passed');

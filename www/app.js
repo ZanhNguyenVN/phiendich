@@ -540,15 +540,63 @@ function openFest(e) {
   festEv = e;
   const t = todayIso(), k = daysTo(e[2]), [y, m, d] = parts(e[2]), [ld, lm, ly, leap] = Lunar.solar2lunar(d, m, y, 7);
   $('fHero').style.backgroundImage = PDArt.forEvent(e);
-  $('fCountry').innerHTML = `<i style="background:${esc(calShow[e[0]] || (PDArt.FLAG[e[0]] || ['#999'])[0])}"></i>${esc(CNAME[e[0]] || e[0])}`;
+  $('fCountry').innerHTML = `<i style="background:${esc(calShow[e[0]] || flagAcc(e[0]))}"></i>${esc(CNAME[e[0]] || e[0])}`;
   $('fTitle').textContent = e[1];
   $('fCount').textContent = e[3] < t ? 'Đã qua' : e[2] <= t ? 'Đang diễn ra' : k === 1 ? 'Ngày mai' : 'Còn ' + k + ' ngày';
   $('fWhen').textContent = e[2] === e[3] ? `${WD[wdOf(e[2])]}, ${dmy(e[2])}` : `Từ ${WD[wdOf(e[2])].toLowerCase()} ${dmy(e[2])} đến ${WD[wdOf(e[3])].toLowerCase()} ${dmy(e[3])}, ${spanDays(e)} ngày`;
   $('fLunar').textContent = `Âm lịch ngày bắt đầu: ${ld}/${lm}${leap ? ' nhuận' : ''} năm ${Lunar.canChiYear(ly)}`;
   $('fNote').textContent = e[4] || '';
   $('fNote').hidden = !e[4];
+  drawStory(e);
   $('fest').hidden = false;
+  $('fest').querySelector('.sheet-card').scrollTop = 0;
 }
+// story under the festival: origin, today (with this country's own note), meaning, a greeting to say aloud, related festivals
+const STORY = window.PD_STORY || null;
+const flagAcc = cc => (PDArt.FLAG[cc] || ['#9d6f0c']).find(c => { const n = parseInt(c.slice(1), 16); return ((n >> 16) * .3 + (n >> 8 & 255) * .59 + (n & 255) * .11) < 200; }) || '#9d6f0c';
+let keyIdx = null, festGreet = null, festRel = [];
+function evsOfKey(k) {
+  if (!keyIdx) { keyIdx = {}; for (const ev of HOL.ev) { const s = STORY.keyOf(ev[0], ev[1]); if (s) (keyIdx[s] = keyIdx[s] || []).push(ev); } }
+  return keyIdx[k] || [];
+}
+function pickEv(k, cc) {   // the next one; same country first, then Vietnam
+  const t = todayIso(), all = evsOfKey(k).slice().sort((a, b) => a[2] < b[2] ? -1 : a[2] > b[2] ? 1 : 0);
+  const up = all.filter(x => x[3] >= t), pool = up.length ? up : all.slice().reverse();
+  return pool.find(x => x[0] === cc) || pool.find(x => x[0] === 'VN') || pool[0];
+}
+function drawStory(e) {
+  const box = $('fStory'), f = STORY && STORY.find(e[0], e[1]);
+  festGreet = null; festRel = [];
+  if (!f || !f.s) { box.hidden = true; box.innerHTML = ''; return; }
+  const s = f.s, P = t => `<p>${esc(t)}</p>`, cc = e[0];
+  box.style.setProperty('--fc', flagAcc(cc));
+  let h = `<h3 class="st-h">Câu chuyện</h3><div class="tl"><div class="tl-i"><b class="lb">Nguồn gốc</b>${P(s.o)}</div><div class="tl-i"><b class="lb">Ngày nay</b>${P(s.n)}`;
+  if (f.note) h += `<div class="here" style="--cc:${flagAcc(cc)}"><b class="lb">Ở ${esc(CNAME[cc] || cc)}</b>${P(f.note)}</div>`;
+  h += `</div></div><div class="st-b mean"><b class="lb">Ý nghĩa</b>${P(s.y)}</div>`;
+  if (s.c) h += `<div class="st-b tip"><b class="lb">Nên biết</b>${P(s.c)}</div>`;
+  const g = STORY.greet(s, cc), gl = g && byC(g.lang);
+  if (g && gl) {
+    festGreet = {text: g.text, lang: gl};
+    h += `<div class="card lang greet" style="--lc:${lc(gl.c)}"><div class="lg"><span class="lbadge">${LBADGE[gl.c] || gl.c.toUpperCase()}</span>Câu chúc bằng ${esc(gl.n.replace(/^Tiếng /, 'tiếng '))}</div><div class="tx">${esc(g.text)}</div>${g.roman ? `<div class="ro"><b>Phiên âm:</b> ${esc(g.roman)}</div>` : ''}<div class="acts"><button class="ic play" data-id="fgreet" aria-label="Đọc to câu chúc">${SPK}</button><button class="ic cp" aria-label="Sao chép câu chúc">${CPY}</button></div></div>`;
+  }
+  if (s.k || (s.rel && s.rel.length)) {
+    h += `<h3 class="st-h">Kết nối văn hóa</h3>`;
+    if (s.k) h += `<p style="margin:0">${esc(s.k)}</p>`;
+    const t = todayIso(), seen = new Set([e.join('|')]);
+    festRel = (s.rel || []).map(k => pickEv(k, cc)).filter(x => x && !seen.has(x.join('|')) && seen.add(x.join('|'))).slice(0, 4);
+    if (festRel.length) h += `<div class="rel">` + festRel.map((x, i) => {
+      const n = daysTo(x[2]), soon = x[3] < t ? '' : x[2] <= t ? 'đang diễn ra' : n <= 60 ? (n === 1 ? 'ngày mai' : 'còn ' + n + ' ngày') : '';
+      return `<button class="hrow" data-r="${i}"><span class="thumb" style="background-image:${PDArt.forEvent(x)};--cc:${esc(calShow[x[0]] || flagAcc(x[0]))}"></span><span style="min-width:0"><b>${esc(x[1])}</b><span>${esc(CNAME[x[0]] || x[0])}, <span class="when">${dmy(x[2])}</span>${soon ? `<span class="soon">${soon}</span>` : ''}</span></span></button>`;
+    }).join('') + `</div>`;
+  }
+  box.innerHTML = h; box.hidden = false;
+}
+$('fStory').onclick = ev => {
+  const r = ev.target.closest('[data-r]'); if (r && festRel[+r.dataset.r]) { openFest(festRel[+r.dataset.r]); return; }
+  const b = ev.target.closest('.ic'); if (!b || !festGreet) return;
+  if (b.classList.contains('play')) speak(festGreet.text, festGreet.lang, 'fgreet');
+  else navigator.clipboard.writeText(festGreet.text).then(() => toast('Đã chép câu chúc')).catch(() => toast('Không chép được.', true));
+};
 const closeFest = () => { $('fest').hidden = true; };
 $('fest').onclick = e => { if (e.target.closest('[data-close]')) closeFest(); };
 $('fCal').onclick = () => { const e = festEv; closeFest(); calSel = e[2] < todayIso() ? todayIso() : e[2]; calMonth = calSel.slice(0, 7); show('cal'); };

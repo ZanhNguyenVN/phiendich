@@ -252,6 +252,26 @@ nav button[aria-current=true] span{background:color-mix(in srgb,var(--tab) 18%,t
 .fcount{font:700 18px/1.3 var(--fdisp);color:var(--jade)}
 .fwhen{font-size:15px;font-weight:600;margin-top:4px}
 .fnote{margin:12px 0 4px;font-size:15px;line-height:1.55}
+/* festival story: origin to today on a line, then meaning, greeting, related festivals */
+.story{margin-top:20px;border-top:1px solid var(--line);--fc:var(--gold)}
+.st-h{font:700 19px/1.25 var(--fdisp);letter-spacing:-.01em;margin:18px 0 12px}
+.tl{position:relative;padding-left:24px}
+.tl::before{content:"";position:absolute;left:6px;top:10px;bottom:14px;width:2px;border-radius:2px;background:linear-gradient(var(--fc),var(--jade))}
+.tl-i{position:relative;padding-bottom:16px}
+.tl-i:last-child{padding-bottom:4px}
+.tl-i::before{content:"";position:absolute;left:-24px;top:4px;width:10px;height:10px;border-radius:50%;background:var(--card);border:3px solid var(--fc)}
+.tl-i:last-child::before{border-color:var(--jade);background:var(--jade)}
+.story b.lb{display:block;font:600 13.5px/1.3 var(--fui);color:var(--mute)}
+.story p{margin:4px 0 0;font-size:15px;line-height:1.62}
+.here{margin-top:10px;border-radius:14px;background:var(--card2);padding:10px 12px 11px 13px;border-left:4px solid var(--cc,var(--jade))}
+.here b.lb{color:var(--ink)}
+.st-b{border-radius:16px;padding:11px 14px 12px;margin-top:12px}
+.st-b.mean{background:var(--goldSoft)}.st-b.mean b.lb{color:var(--gold)}
+.st-b.tip{background:var(--jadeSoft)}.st-b.tip b.lb{color:var(--jade)}
+.story .greet{margin-top:14px}
+.story .rel{display:grid;gap:0}
+.story .rel .hrow b{font-size:14.5px}
+.story .rel .hrow span span{display:inline}
 /* world clock: a little sky for the time of day */
 .wcrow{grid-template-columns:auto minmax(0,1fr) auto}
 .wcrow .skyc{grid-row:1/span 2;width:38px;height:38px;border-radius:12px;position:relative;overflow:hidden}
@@ -452,6 +472,7 @@ nav button[aria-current=true] span{background:color-mix(in srgb,var(--tab) 18%,t
       <div class="note" id="fLunar" style="margin-top:2px"></div>
       <p class="fnote" id="fNote"></p>
       <div class="row"><button class="btn btnj" id="fCal" style="flex:1">Xem trên lịch</button><button class="btn btns" id="fNoteBtn">Ghi chú ngày này</button></div>
+      <section class="story" id="fStory" hidden aria-label="Câu chuyện lễ hội"></section>
     </div>
   </div>
 </div>
@@ -475,6 +496,11 @@ nav button[aria-current=true] span{background:color-mix(in srgb,var(--tab) 18%,t
 <script src="holidays.js"></script>
 <script src="data.js"></script>
 <script src="art.js"></script>
+<script src="story/map.js"></script>
+<script src="story/s1.js"></script>
+<script src="story/s2.js"></script>
+<script src="story/s3.js"></script>
+<script src="story/s4.js"></script>
 <script src="card.js"></script>
 <script src="wclock.js"></script>
 <script src="app.js"></script>

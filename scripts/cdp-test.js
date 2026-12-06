@@ -110,6 +110,13 @@ async function main() {
   await ev(`window.__show('hol')`); await sleep(400); shot('05-le-hoi');
   await ev(`document.querySelector('#hList .hrow').click()`); await sleep(600); shot('05b-trang-le-hoi');
   log('RESULT festival-page', await ev(`({open: !document.getElementById('fest').hidden, title: document.getElementById('fTitle').textContent, when: document.getElementById('fCount').textContent + ' | ' + document.getElementById('fWhen').textContent, art: document.getElementById('fHero').style.backgroundImage.length})`));
+  // the story under the festival, opened for Halloween in Japan
+  await ev(`window.__openFest(PD_HOL.ev.find(e => e[0] === 'JP' && /Halloween/.test(e[1]) && e[3] >= new Date().toISOString().slice(0, 10)))`); await sleep(600);
+  await ev(`document.querySelector('#fest .sheet-card').scrollTop = document.getElementById('fStory').offsetTop - 40`); await sleep(400); shot('05c-cau-chuyen');
+  await ev(`document.querySelector('#fest .sheet-card').scrollTop = document.querySelector('#fStory .greet').offsetTop - 40`); await sleep(400); shot('05d-ket-noi');
+  log('RESULT festival-story', await ev(`({shown: !document.getElementById('fStory').hidden, parts: [...document.querySelectorAll('#fStory b.lb')].map(b => b.textContent).join(', '), greet: (document.querySelector('#fStory .greet .tx') || {}).textContent, related: document.querySelectorAll('#fStory [data-r]').length})`));
+  await ev(`document.querySelector('#fStory [data-r]').click()`); await sleep(500);
+  log('RESULT festival-related', await ev(`document.getElementById('fTitle').textContent + ' | ' + document.getElementById('fCountry').textContent`));
   await ev(`document.querySelector('#fest .fclose').click()`); await sleep(300);
   await ev(`window.__show('cal')`); await sleep(400); shot('04-lich');
   await ev(`window.__show('gm')`); await sleep(400); shot('06-game');

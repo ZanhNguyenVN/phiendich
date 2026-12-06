@@ -516,6 +516,83 @@ EACH(y => {
   E(c, 'Giáng sinh & Boxing Day', iso(y, 12, 25), iso(y, 12, 26));
 });
 
+/* ---------------- Cultural days: not public holidays, but widely celebrated (and good stories) ---------------- */
+const CUL = 'Ngày văn hóa, không phải ngày nghỉ';
+const thaipusam = y => {   // full moon of the Tamil month Thai (mid-January to mid-February)
+  for (const [ly, lm] of [[y - 1, 12], [y, 1]]) { const d = lun(ly, lm, 15, 8); if (d >= iso(y, 1, 14) && d <= iso(y, 2, 13)) return d; }
+  return null;
+};
+EACH(y => {
+  const e = easter(y);
+  // Vietnam
+  E('VN', 'Lễ Thất Tịch (Ngưu Lang Chức Nữ)', lun(y, 7, 7, 7), null, 'Âm lịch 7/7. ' + CUL);
+  E('VN', 'Tiết Thanh minh (tảo mộ)', term(y, 15, 7, 3), null, 'Tiết khí Thanh minh. ' + CUL);
+  E('VN', 'Halloween', iso(y, 10, 31), null, CUL);
+  // China, Hong Kong, Taiwan
+  E('CN', 'Valentine', iso(y, 2, 14), null, CUL);
+  E('CN', 'Ngày 520 (Anh yêu em)', iso(y, 5, 20), null, CUL);
+  E('CN', 'Đêm Bình An và Giáng sinh', iso(y, 12, 24), iso(y, 12, 25), CUL);
+  E('TW', 'Lễ Thất Tịch', lun(y, 7, 7, 8), null, 'Âm lịch 7/7. ' + CUL);
+  E('TW', 'Tết Trung Nguyên (tháng cô hồn)', lun(y, 7, 15, 8), null, 'Âm lịch 15/7. ' + CUL);
+  E('HK', 'Lễ hội Vu Lan (Yu Lan)', lun(y, 7, 15, 8), null, 'Âm lịch 15/7. ' + CUL);
+  E('HK', 'Halloween', iso(y, 10, 31), null, CUL);
+  // Japan, Korea
+  E('JP', 'Lễ Setsubun (ném đậu đuổi quỷ)', add(term(y, 315, 9, 2), -1), null, CUL);
+  E('JP', 'Lễ Búp bê Hinamatsuri', iso(y, 3, 3), null, CUL);
+  E('JP', 'Ngắm trăng Tsukimi', lun(y, 8, 15, 9), null, 'Âm lịch 15/8. ' + CUL);
+  E('JP', 'Halloween (Shibuya)', iso(y, 10, 31), null, CUL);
+  E('JP', 'Lễ Shichi-Go-San (trẻ 3, 5, 7 tuổi)', iso(y, 11, 15), null, CUL);
+  E('KR', 'Valentine', iso(y, 2, 14), null, CUL);
+  E('KR', 'Black Day', iso(y, 4, 14), null, CUL);
+  E('KR', 'Ngày Cha Mẹ (Eobeoinal)', iso(y, 5, 8), null, CUL);
+  // Southeast and South Asia
+  E('TH', 'Valentine', iso(y, 2, 14), null, CUL);
+  E('TH', 'Tết Nguyên Đán (phố Tàu Yaowarat)', lun(y, 1, 1, 7), add(lun(y, 1, 1, 7), 2), CUL);
+  E('TH', 'Giáng sinh', iso(y, 12, 24), iso(y, 12, 25), CUL);
+  E('SG', 'Valentine', iso(y, 2, 14), null, CUL);
+  E('SG', 'Tết Trung Nguyên (tháng cô hồn)', lun(y, 7, 15, 8), null, 'Âm lịch 15/7. ' + CUL);
+  E('SG', 'Tết Trung Thu', lun(y, 8, 15, 8), null, 'Âm lịch 15/8. ' + CUL);
+  E('MY', 'Tết Trung Thu', lun(y, 8, 15, 8), null, 'Âm lịch 15/8. ' + CUL);
+  const tp = thaipusam(y); if (tp) E('MY', 'Lễ hội Thaipusam (động Batu)', add(tp, -1), tp, 'Dự kiến, có thể lệch 1 ngày. Nghỉ lễ ở một số bang');
+  E('ID', 'Ngày Kartini', iso(y, 4, 21), null, CUL);
+  E('ID', 'Ngày Batik', iso(y, 10, 2), null, CUL);
+  E('PH', 'Valentine', iso(y, 2, 14), null, CUL);
+  E('PH', 'Simbang Gabi (9 đêm lễ trước Giáng sinh)', iso(y, 12, 16), iso(y, 12, 24), CUL);
+  E('IN', 'Lễ hội mùa màng Pongal và Makar Sankranti', iso(y, 1, 14), iso(y, 1, 17), APX);
+  // Middle East
+  E('TR', 'Lễ hội mùa xuân Hıdırellez', iso(y, 5, 5), iso(y, 5, 6), CUL);
+  E('EG', 'Mặt trời chiếu tượng Abu Simbel', iso(y, 2, 22), null, CUL);
+  E('EG', 'Mặt trời chiếu tượng Abu Simbel', iso(y, 10, 22), null, CUL);
+  // Europe
+  E('GB', 'Đêm thơ Burns (Scotland)', iso(y, 1, 25), null, CUL);
+  E('GB', 'Ngày bánh kếp (Pancake Day)', add(e, -47), null, CUL);
+  E('FR', 'Lễ Nến Chandeleur (ngày bánh crêpe)', iso(y, 2, 2), null, CUL);
+  E('FR', 'Saint-Valentin', iso(y, 2, 14), null, CUL);
+  E('FR', "Cá tháng Tư (Poisson d'avril)", iso(y, 4, 1), null, CUL);
+  E('FR', 'Rượu vang Beaujolais Nouveau', nth(y, 11, 4, 3), null, CUL);
+  E('DE', 'Lễ Thánh Martin (rước đèn lồng)', iso(y, 11, 11), null, CUL);
+  E('DE', 'Ngày Thánh Nikolaus', iso(y, 12, 6), null, CUL);
+  E('IT', 'San Valentino (Terni)', iso(y, 2, 14), null, CUL);
+  E('ES', 'Lễ Sant Jordi (sách và hoa hồng)', iso(y, 4, 23), null, CUL);
+  E('ES', 'Đêm lửa San Juan', iso(y, 6, 23), null, CUL);
+  E('RU', 'Ngày Tatiana (Ngày Sinh viên)', iso(y, 1, 25), null, CUL);
+  E('RU', 'Valentine', iso(y, 2, 14), null, CUL);
+  E('RU', 'Đêm Ivan Kupala', iso(y, 7, 6), iso(y, 7, 7), CUL);
+  // Americas, Oceania
+  E('US', 'Ngày Chuột chũi (Groundhog Day)', iso(y, 2, 2), null, CUL);
+  E('US', "Cá tháng Tư (April Fools' Day)", iso(y, 4, 1), null, CUL);
+  E('CA', 'Valentine', iso(y, 2, 14), null, CUL);
+  E('MX', 'Ngày Tình yêu và Tình bạn (Día del Amor y la Amistad)', iso(y, 2, 14), null, CUL);
+  E('MX', 'Ngày của Mẹ (Día de las Madres)', iso(y, 5, 10), null, CUL);
+  E('BR', 'Ngày của Mẹ (Dia das Mães)', nth(y, 5, 0, 2), null, CUL);
+  E('BR', 'Ngày Tình nhân Brazil (Dia dos Namorados)', iso(y, 6, 12), null, CUL);
+  E('AR', 'Ngày Tình nhân (Día de los Enamorados)', iso(y, 2, 14), null, CUL);
+  E('AR', 'Tuần lễ Ngọt ngào (Semana de la Dulzura)', iso(y, 7, 1), iso(y, 7, 7), CUL);
+  E('AR', 'Ngày Bạn bè (Día del Amigo)', iso(y, 7, 20), null, CUL);
+  E('AU', 'Valentine', iso(y, 2, 14), null, CUL);
+  E('NZ', 'Đêm pháo hoa Guy Fawkes', iso(y, 11, 5), null, CUL);
+});
+
 ev.sort((a, b) => a[2] < b[2] ? -1 : a[2] > b[2] ? 1 : a[0] < b[0] ? -1 : 1);
 const out = 'window.PD_HOL = ' + JSON.stringify({countries: COUNTRIES, ev}) + ';\n';
 fs.writeFileSync(__dirname + '/../www/holidays.js', out);
