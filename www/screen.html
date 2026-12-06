@@ -10,7 +10,7 @@
    its translation. Transparent until the picture is ready, so the real screen shows through while the text is read. */
 html,body{margin:0;height:100%;background:transparent;overflow:hidden;font:500 15px/1.4 'Be Vietnam Pro',system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 #stage{position:fixed;left:0;top:0;transform-origin:0 0;touch-action:none}
-#stage img,#stage canvas{position:absolute;left:0;top:0;display:block}
+#stage canvas{position:absolute;left:0;top:0;display:block}
 [hidden]{display:none!important}
 .pill{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top));transform:translateX(-50%);display:flex;align-items:center;gap:9px;background:rgba(14,20,39,.9);color:#eef1fa;border-radius:18px;padding:9px 16px;font-size:14px;font-weight:600;max-width:calc(100% - 28px);box-sizing:border-box;box-shadow:0 6px 20px rgba(0,0,0,.25)}
 .pill i{flex:none;width:9px;height:9px;border-radius:50%;background:#38cba5;animation:p 1s ease-in-out infinite alternate}
@@ -29,7 +29,7 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;font:500 1
 </style>
 </head>
 <body>
-<div id="stage" hidden><img id="org" alt=""><canvas id="pic" role="img" aria-label="Màn hình đã dịch"></canvas></div>
+<div id="stage" hidden><canvas id="org" role="img" aria-label="Màn hình gốc"></canvas><canvas id="pic" role="img" aria-label="Màn hình đã dịch"></canvas></div>
 <div class="pill" id="pill" hidden><i></i><span id="pillTx"></span></div>
 <div class="langs" id="langs" hidden></div>
 <div class="bar" id="bar" hidden>
@@ -45,6 +45,14 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;font:500 1
   const LANGS = [PD.VI].concat(PD.LANGS);
   const N = window.PDNative;   // the screen service
   let tok = 0, cur = null, pend = {}, seq = 0;
+  const img = new Image();
+  // the bubble's spot is cleared to see-through: the real screen there (bubble already gone) shows instead
+  function punch(cv) {
+    const h = cur && cur.hole; if (!h || !h[2]) return;
+    const k = cv.width / img.naturalWidth, c = cv.getContext('2d');
+    c.save(); c.globalCompositeOperation = 'destination-out';
+    c.beginPath(); c.arc((h[0] + h[2] / 2) * k, (h[1] + h[2] / 2) * k, (h[2] / 2 + 3) * k, 0, Math.PI * 2); c.fill(); c.restore();
+  }
   const say = (t, err) => { $('pill').hidden = !t; $('pillTx').textContent = t || ''; $('pill').classList.toggle('err', !!err); };
   const langOf = g => LANGS.find(l => l.g === g) || LANGS[0];
   // translation by the service (network from the phone, not from this page)
@@ -56,7 +64,7 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;font:500 1
     $('pic').hidden = on; $('orig').setAttribute('aria-pressed', String(on));
   }
   async function paint() {
-    const t = ++tok, l = langOf(cur.tl), img = $('org');
+    const t = ++tok, l = langOf(cur.tl);
     $('langN').textContent = l.n;
     const bl = PDPic.blocks(cur.scan), todo = bl.filter(b => b.letters);
     if (!todo.length) { say(cur.scan.error ? 'Không đọc được chữ trên màn hình' : 'Không thấy chữ nào để dịch', true); return; }
@@ -67,6 +75,7 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;font:500 1
     todo.forEach((b, i) => { b.out = outs[i]; b.same = !outs[i] || norm(outs[i]) === norm(b.text); });
     try { await Promise.race([Promise.all(['500', '600', '700'].map(w => document.fonts.load(w + " 20px 'Be Vietnam Pro'", 'aĂđ'))), new Promise(r => setTimeout(r, 2500))]); } catch (e) {}
     const n = PDPic.paint($('pic'), img, cur.scan, bl, l.c);
+    punch($('pic'));
     const failed = outs.filter(x => !x).length;
     console.log('PDS result ' + JSON.stringify({pieces: todo.length, written: n, failed, tl: l.g, sample: todo.slice(0, 4).map(b => b.text + ' → ' + (b.out || '?'))}));
     showOrig(false);
@@ -75,16 +84,17 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;font:500 1
     else say('');
   }
   window.PDScreen = {
-    reset() { tok++; cur = null; $('stage').hidden = true; $('bar').hidden = true; $('langs').hidden = true; say(''); $('org').removeAttribute('src'); },
+    reset() { tok++; cur = null; $('stage').hidden = true; $('bar').hidden = true; $('langs').hidden = true; say(''); img.removeAttribute('src'); },
     reading() { $('bar').hidden = false; say('Đang đọc chữ trên màn hình…'); },
-    show(src, scan, tl, offX, offY, dpr) {
+    show(src, scan, tl, offX, offY, dpr, hole) {
       console.log('PDS show ' + ((scan.lines || []).length) + ' lines');
-      cur = {scan, tl};
-      const img = $('org');
+      cur = {scan, tl, hole};
       img.onload = () => {
         // the picture has the screen's real pixels; place it so each one lands where it was on the screen
-        const w = img.naturalWidth / dpr, h = img.naturalHeight / dpr;
-        for (const el of [img, $('pic')]) { el.style.width = w + 'px'; el.style.height = h + 'px'; }
+        const w = img.naturalWidth / dpr, h = img.naturalHeight / dpr, org = $('org');
+        org.width = img.naturalWidth; org.height = img.naturalHeight;
+        org.getContext('2d').drawImage(img, 0, 0); punch(org);
+        for (const el of [org, $('pic')]) { el.style.width = w + 'px'; el.style.height = h + 'px'; }
         $('stage').style.transform = `translate(${-offX / dpr}px,${-offY / dpr}px)`;
         $('stage').hidden = false; $('pic').hidden = true;
         paint();

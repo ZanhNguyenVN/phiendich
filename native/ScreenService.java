@@ -85,6 +85,7 @@ public class ScreenService extends Service {
     private WindowManager.LayoutParams op;
     private boolean overlayOn = false, busy = false;
     private String tl = "vi";
+    private int[] hole = {0, 0, 0};
 
     @Override public IBinder onBind(Intent i) { return null; }
 
@@ -298,6 +299,9 @@ public class ScreenService extends Service {
         if (busy || overlayOn) return;
         Log.i(TAG, "tap: reading the screen");
         busy = true;
+        // where the bubble was: if a frame still shows it, that spot is left see-through on the translated screen
+        int[] l = new int[2]; bubble.getLocationOnScreen(l);
+        hole = new int[]{l[0], l[1], bubble.getWidth()};
         // take the bubble off the screen; the frames after that show the screen without it
         try { wm.removeView(bubble); } catch (Exception ignored) {}
         final long at = System.currentTimeMillis();
@@ -333,7 +337,7 @@ public class ScreenService extends Service {
                 web.getLocationOnScreen(loc);
                 float d = getResources().getDisplayMetrics().density;
                 Log.i(TAG, "show: picture " + img.length() + " chars, window at " + loc[0] + "," + loc[1]);
-                web.evaluateJavascript("PDScreen.show(" + JSONObject.quote(img) + "," + scan + "," + JSONObject.quote(tl) + "," + loc[0] + "," + loc[1] + "," + d + "); 'ok'",
+                web.evaluateJavascript("PDScreen.show(" + JSONObject.quote(img) + "," + scan + "," + JSONObject.quote(tl) + "," + loc[0] + "," + loc[1] + "," + d + ",[" + hole[0] + "," + hole[1] + "," + hole[2] + "]); 'ok'",
                     v -> Log.i(TAG, "show returned " + v));
                 shot.recycle();
             });
