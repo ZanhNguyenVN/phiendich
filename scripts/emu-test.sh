@@ -8,6 +8,8 @@ for F in ocr-cn.png ocr-ja.png ocr-ko.png ocr-vi.png ocr-card.png ocr-sign.png; 
   adb push $F /data/local/tmp/$F
   adb shell "cat /data/local/tmp/$F | run-as vn.zanh.phiendich sh -c 'mkdir -p files && cat > files/$F'"
 done
+adb shell appops set vn.zanh.phiendich SYSTEM_ALERT_WINDOW allow
+adb shell appops set vn.zanh.phiendich PROJECT_MEDIA allow
 adb logcat -c
 adb shell monkey -p vn.zanh.phiendich -c android.intent.category.LAUNCHER 1
 sleep 20
@@ -18,6 +20,32 @@ if [ -n "$SOCK" ]; then
   sleep 1
   node scripts/cdp-test.js | tee cdp.txt
 fi
+# screen bubble: if the system still asks to allow screen capture, press its start button
+sleep 2
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb shell cat /sdcard/ui.xml > ui.xml 2>/dev/null
+B=$(python3 - <<'PY'
+import re
+x = open('ui.xml', encoding='utf-8', errors='ignore').read() if __import__('os').path.exists('ui.xml') else ''
+for t in ['Start now', 'Start', 'START NOW', 'Bắt đầu ngay']:
+    m = re.search(r'text="' + re.escape(t) + r'"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x)
+    if m:
+        a, b, c, d = map(int, m.groups()); print((a + c) // 2, (b + d) // 2); break
+PY
+)
+if [ -n "$B" ]; then echo "capture dialog: tapping $B"; adb shell input tap $B; sleep 3; fi
+adb logcat -d | grep -E "PD-SCREEN|PD-SCR" | tail -5
+# open Settings (English text) and tap the bubble: the whole screen should come back translated into Vietnamese
+adb shell input keyevent HOME; sleep 2
+adb shell am start -a android.settings.SETTINGS; sleep 4
+adb exec-out screencap -p > shots/11-truoc-khi-dich.png
+XY=$(adb logcat -d | grep "PD-SCREEN" | grep -o "bubble [0-9]* [0-9]*" | tail -1 | cut -d' ' -f2,3)
+echo "bubble at: $XY"
+if [ -n "$XY" ]; then
+  adb shell input tap $XY; sleep 14
+  adb exec-out screencap -p > shots/12-man-hinh-da-dich.png
+fi
+echo "===== SCREEN BUBBLE ====="
+adb logcat -d | grep -E "PD-SCREEN|PD-SCR" | grep -v "bubble" | tail -15
 adb exec-out screencap -p > emu-screen.png
 adb logcat -d > emu-full.txt
 grep -E "PD-DIAG|PD-TR-ERR|Ocr|mlkit|MLKit|Capacitor/Console|Capacitor/Plugin|SpeechRecognition|TextToSpeech|AndroidRuntime|FATAL" emu-full.txt | tail -300 > emu-log.txt

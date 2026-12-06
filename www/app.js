@@ -838,7 +838,31 @@ $('ocrScript').value = S('ocrScript') || 'auto';
 $('ocrScript').onchange = () => W('ocrScript', $('ocrScript').value);
 $('ocrTrLang').innerHTML = ALL.map(l => `<option value="${l.c}">Sang ${l.n}</option>`).join('');
 $('ocrTrLang').value = S('ocrTr') || 'vi';
-$('ocrTrLang').onchange = () => W('ocrTr', $('ocrTrLang').value);
+$('ocrTrLang').onchange = () => { W('ocrTr', $('ocrTrLang').value); if (scrOn && SCR) SCR.start({tl: byC($('ocrTrLang').value).g}).catch(() => {}); };
+/* the screen translation bubble: floats over every app; a tap translates the whole screen in place */
+const SCR = native && CX && CX.registerPlugin ? CX.registerPlugin('Screen') : null;
+let scrOn = false;
+const scrSay = t => { $('scrNote').textContent = t; };
+async function scrRefresh() {
+  if (!SCR) { $('scrBtn').disabled = true; scrSay('Chỉ dùng được trong app Android.'); return; }
+  try { const st = await SCR.status(); scrOn = !!st.running; } catch (e) { scrOn = false; }
+  $('scrBtn').textContent = scrOn ? 'Tắt bong bóng dịch' : 'Bật bong bóng dịch';
+  $('scrBtn').className = 'btn ' + (scrOn ? 'btns' : 'btnj');
+  if (scrOn) scrSay('Bong bóng đang bật, dịch sang ' + byC($('ocrTrLang').value).n + '. Mở app khác rồi chạm chú chim cánh cụt. Kéo bong bóng để dời chỗ; tắt ở đây hoặc trên thanh thông báo.');
+}
+$('scrBtn').onclick = async () => {
+  if (!SCR) return;
+  if (scrOn) { await SCR.stop().catch(() => {}); setTimeout(scrRefresh, 400); return; }
+  try {
+    const r = await SCR.start({tl: byC($('ocrTrLang').value).g});
+    if (r && r.needs === 'overlay') scrSay('Bật "Hiển thị trên ứng dụng khác" cho Phiên Dịch trong cài đặt vừa mở, rồi quay lại bấm nút này lần nữa.');
+    else if (r && r.needs === 'capture') scrSay('Cần bấm "Bắt đầu" (cho phép ghi màn hình) thì bong bóng mới thấy được chữ để dịch. Bấm nút để thử lại.');
+    else setTimeout(scrRefresh, 600);
+  } catch (e) { scrSay('Chưa bật được: ' + ((e && e.message) || e)); }
+};
+document.addEventListener('visibilitychange', () => { if (!document.hidden) scrRefresh(); });
+scrRefresh();
+window.__screenStart = tl => SCR ? SCR.start({tl}) : Promise.resolve({ok: false});
 const ocrSay = (t, err) => { $('ocrStatus').textContent = t; $('ocrStatus').className = 'note' + (err ? ' err' : ''); };
 function fillCard(c) {
   $('ocrCard').hidden = !c.isCard;

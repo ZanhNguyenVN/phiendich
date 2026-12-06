@@ -33,7 +33,7 @@ import java.util.List;
 @CapacitorPlugin(name = "Ocr")
 public class OcrPlugin extends Plugin {
 
-    private static TextRecognizer recognizer(String script) {
+    static TextRecognizer recognizer(String script) {
         switch (script) {
             case "zh": return TextRecognition.getClient(new ChineseTextRecognizerOptions.Builder().build());
             case "ja": return TextRecognition.getClient(new JapaneseTextRecognizerOptions.Builder().build());
@@ -76,7 +76,7 @@ public class OcrPlugin extends Plugin {
         return sc;
     }
 
-    private static JSObject result(Text t, String script, int width, int height) {
+    static JSObject result(Text t, String script, int width, int height) {
         JSArray lines = new JSArray();
         StringBuilder all = new StringBuilder();
         int bi = -1;
@@ -122,11 +122,21 @@ public class OcrPlugin extends Plugin {
         final InputImage img;
         try { img = InputImage.fromFilePath(getContext(), toUri(path)); }
         catch (Exception e) { call.reject("Không mở được ảnh: " + e.getMessage()); return; }
+        readImage(img, want, new Done() {
+            public void ok(JSObject r) { call.resolve(r); }
+            public void fail(String m) { call.reject(m); }
+        });
+    }
+
+    interface Done { void ok(JSObject r); void fail(String message); }
+
+    /** Runs the text models (all four for "auto"), keeps the reading with the most confident text, Latin when there is no CJK. */
+    static void readImage(final InputImage img, String want, final Done done) {
         final String[] scripts = "auto".equals(want) ? new String[]{"zh", "ja", "ko", "latin"} : new String[]{want};
         final List<TextRecognizer> recs = new ArrayList<>();
         final List<Task<Text>> tasks = new ArrayList<>();
         for (String s : scripts) { TextRecognizer r = recognizer(s); recs.add(r); tasks.add(r.process(img)); }
-        Tasks.whenAllComplete(tasks).addOnCompleteListener(done -> {
+        Tasks.whenAllComplete(tasks).addOnCompleteListener(all -> {
             Text best = null, latin = null; String bestScript = scripts[0]; double bestScore = -1; Exception err = null;
             for (int i = 0; i < scripts.length; i++) {
                 Task<Text> t = tasks.get(i);
@@ -137,10 +147,10 @@ public class OcrPlugin extends Plugin {
                 if (sc > bestScore) { bestScore = sc; best = tx; bestScript = scripts[i]; }
             }
             for (TextRecognizer r : recs) { try { r.close(); } catch (Exception ignored) {} }
-            if (best == null) { call.reject("Không đọc được chữ: " + (err != null ? err.getMessage() : "lỗi không rõ")); return; }
+            if (best == null) { done.fail("Không đọc được chữ: " + (err != null ? err.getMessage() : "lỗi không rõ")); return; }
             // no Chinese, Japanese or Korean in the best reading: the Latin model reads accents (tiếng Việt, français) better
             if (latin != null && !hasCjk(best.getText()) && latin.getText().trim().length() > 0) { best = latin; bestScript = "latin"; }
-            call.resolve(result(best, bestScript, img.getWidth(), img.getHeight()));
+            done.ok(result(best, bestScript, img.getWidth(), img.getHeight()));
         });
     }
 

@@ -300,6 +300,7 @@ nav button[aria-current=true] span{background:color-mix(in srgb,var(--tab) 18%,t
 .wcrow .t{grid-column:3}
 /* work tools: own colours */
 #ocrCam svg{color:#14b88a}#ocrPick svg{color:#3b82f6}
+.scrp{margin-top:0;margin-bottom:12px}.scrhead{display:flex;gap:12px;align-items:center}.scrhead h3{margin:0;font:700 17px/1.25 var(--fdisp)}.scrico{width:52px;height:52px;border-radius:50%;flex:none}
 
 /* narrow phones (360 px and less) */
 @media (max-width:380px){
@@ -424,6 +425,10 @@ nav button[aria-current=true] span{background:color-mix(in srgb,var(--tab) 18%,t
   <div class="seg" id="wkSeg"><button data-w="scan" aria-pressed="true">Quét chữ</button><button data-w="clock" aria-pressed="false">Giờ thế giới</button><button data-w="voice" aria-pressed="false">Ghi chú nói</button></div>
 
   <div id="wk-scan">
+    <div class="panel scrp">
+      <div class="scrhead"><img src="bg/penguin-bubble.png" alt="" class="scrico"><div><h3>Dịch cả màn hình</h3><div class="note" style="margin-top:2px" id="scrNote">Bật bong bóng chim cánh cụt, rồi mở app nào cũng được. Chạm bong bóng là cả màn hình được dịch tại chỗ.</div></div></div>
+      <button class="btn btnj" id="scrBtn" style="width:100%;margin-top:12px">Bật bong bóng dịch</button>
+    </div>
     <div class="bigacts">
       <button class="bigbtn" id="ocrCam"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Chụp ảnh</button>
       <button class="bigbtn" id="ocrPick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M3.5 16l5-5 4 4 3-3 5 5"/><circle cx="15.5" cy="9" r="1.5"/></svg>Chọn ảnh có sẵn</button>

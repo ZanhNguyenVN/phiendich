@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Dịch màn hình</title>
+<link rel="stylesheet" href="fonts.css">
+<style>
+/* Shown over every app when the screen bubble is tapped: the screen as it was, with each piece of text replaced by
+   its translation. Transparent until the picture is ready, so the real screen shows through while the text is read. */
+html,body{margin:0;height:100%;background:transparent;overflow:hidden;font:500 15px/1.4 'Be Vietnam Pro',system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#stage{position:fixed;left:0;top:0;transform-origin:0 0;touch-action:none}
+#stage img,#stage canvas{position:absolute;left:0;top:0;display:block}
+[hidden]{display:none!important}
+.pill{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top));transform:translateX(-50%);display:flex;align-items:center;gap:9px;background:rgba(14,20,39,.9);color:#eef1fa;border-radius:999px;padding:9px 16px;font-size:14px;font-weight:600;white-space:nowrap;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.pill i{width:9px;height:9px;border-radius:50%;background:#38cba5;animation:p 1s ease-in-out infinite alternate}
+.pill.err i{background:#ff7c84;animation:none}
+@keyframes p{from{opacity:.3;transform:scale(.7)}to{opacity:1;transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.pill i{animation:none}}
+.bar{position:fixed;left:12px;right:12px;bottom:calc(18px + env(safe-area-inset-bottom));display:flex;gap:8px;justify-content:center}
+.bar button,.langs button{border:0;border-radius:999px;min-height:46px;padding:0 18px;font:600 15px/1 'Be Vietnam Pro',system-ui,sans-serif;background:rgba(14,20,39,.9);color:#eef1fa;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.bar button[aria-pressed=true]{background:#eef1fa;color:#141b30}
+.bar .close{background:#38cba5;color:#062a20}
+.langs{position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));max-height:52vh;overflow-y:auto;background:rgba(14,20,39,.96);border-radius:22px;padding:14px;display:flex;flex-wrap:wrap;gap:8px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.langs p{margin:0 4px 4px;width:100%;color:#a5aecb;font-size:13px}
+.langs button{min-height:42px;padding:0 14px;background:#1d2746;box-shadow:none}
+.langs button[aria-pressed=true]{background:#38cba5;color:#062a20}
+</style>
+</head>
+<body>
+<div id="stage" hidden><img id="org" alt=""><canvas id="pic" role="img" aria-label="Màn hình đã dịch"></canvas></div>
+<div class="pill" id="pill" hidden><i></i><span id="pillTx"></span></div>
+<div class="langs" id="langs" hidden></div>
+<div class="bar" id="bar" hidden>
+  <button id="orig" aria-pressed="false">Bản gốc</button>
+  <button id="lang">Sang Tiếng Việt</button>
+  <button class="close" id="close">Đóng</button>
+</div>
+<script src="data.js"></script>
+<script src="ocrpic.js"></script>
+<script>
+(function () {
+  const $ = id => document.getElementById(id);
+  const LANGS = [PD.VI].concat(PD.LANGS);
+  const N = window.PDNative;   // the screen service
+  let tok = 0, cur = null, pend = {}, seq = 0;
+  const say = (t, err) => { $('pill').hidden = !t; $('pillTx').textContent = t || ''; $('pill').classList.toggle('err', !!err); };
+  const langOf = g => LANGS.find(l => l.g === g) || LANGS[0];
+  // translation by the service (network from the phone, not from this page)
+  window.__trDone = (id, ok, text) => { const p = pend[id]; if (!p) return; delete pend[id]; ok ? p.res(text) : p.rej(new Error('dịch lỗi')); };
+  const tr = (text, g) => new Promise((res, rej) => { const id = String(++seq); pend[id] = {res, rej}; N ? N.tr(id, text, g) : rej(new Error('no bridge')); });
+  async function each(idx, fn) { let i = 0; await Promise.all([0, 1].map(async () => { while (i < idx.length) await fn(idx[i++]); })); }
+
+  function showOrig(on) {
+    $('pic').hidden = on; $('orig').setAttribute('aria-pressed', String(on));
+  }
+  async function paint() {
+    const t = ++tok, l = langOf(cur.tl), img = $('org');
+    $('lang').textContent = 'Sang ' + l.n;
+    const bl = PDPic.blocks(cur.scan), todo = bl.filter(b => b.letters);
+    if (!todo.length) { say(cur.scan.error ? 'Không đọc được chữ trên màn hình' : 'Không thấy chữ nào để dịch', true); return; }
+    say('Đang dịch sang ' + l.n + '…');
+    const outs = await PDPic.translateAll(todo.map(b => b.text), x => tr(x, l.g), each);
+    if (t !== tok) return;
+    const norm = x => String(x || '').toLowerCase().replace(/[\s.,:;!?'"()-]/g, '');
+    todo.forEach((b, i) => { b.out = outs[i]; b.same = !outs[i] || norm(outs[i]) === norm(b.text); });
+    try { await Promise.race([Promise.all(['500', '600', '700'].map(w => document.fonts.load(w + " 20px 'Be Vietnam Pro'", 'aĂđ'))), new Promise(r => setTimeout(r, 2500))]); } catch (e) {}
+    const n = PDPic.paint($('pic'), img, cur.scan, bl, l.c);
+    const failed = outs.filter(x => !x).length;
+    console.log('PDS result ' + JSON.stringify({pieces: todo.length, written: n, failed, tl: l.g, sample: todo.slice(0, 4).map(b => b.text + ' → ' + (b.out || '?'))}));
+    showOrig(false);
+    if (failed === todo.length) say('Dịch chưa được. Kiểm tra mạng rồi chạm bong bóng lần nữa', true);
+    else if (!n) say('Chữ trên màn hình đã là ' + l.n, true);
+    else say('');
+  }
+  window.PDScreen = {
+    reset() { tok++; cur = null; $('stage').hidden = true; $('bar').hidden = true; $('langs').hidden = true; say(''); $('org').removeAttribute('src'); },
+    reading() { $('bar').hidden = false; say('Đang đọc chữ trên màn hình…'); },
+    show(src, scan, tl, offX, offY, dpr) {
+      cur = {scan, tl};
+      const img = $('org');
+      img.onload = () => {
+        // the picture has the screen's real pixels; place it so each one lands where it was on the screen
+        const w = img.naturalWidth / dpr, h = img.naturalHeight / dpr;
+        for (const el of [img, $('pic')]) { el.style.width = w + 'px'; el.style.height = h + 'px'; }
+        $('stage').style.transform = `translate(${-offX / dpr}px,${-offY / dpr}px)`;
+        $('stage').hidden = false; $('pic').hidden = true;
+        paint();
+      };
+      img.src = src;
+    }
+  };
+  $('close').onclick = () => { if (N) N.close(); else PDScreen.reset(); };
+  $('orig').onclick = () => showOrig($('orig').getAttribute('aria-pressed') !== 'true');
+  // press and hold the picture to see the original, let go to see the translation again
+  $('stage').addEventListener('pointerdown', () => { if (cur) $('pic').hidden = true; });
+  for (const ev of ['pointerup', 'pointercancel']) $('stage').addEventListener(ev, () => { if (cur) showOrig($('orig').getAttribute('aria-pressed') === 'true'); });
+  $('lang').onclick = () => {
+    const box = $('langs');
+    if (!box.hidden) { box.hidden = true; return; }
+    box.innerHTML = '<p>Dịch sang</p>' + LANGS.map(l => `<button data-g="${l.g}" aria-pressed="${!!cur && l.g === cur.tl}">${l.n.replace(/^Tiếng /, '')}</button>`).join('');
+    box.hidden = false;
+  };
+  $('langs').onclick = e => {
+    const b = e.target.closest('[data-g]'); if (!b || !cur) return;
+    cur.tl = b.dataset.g; if (N) N.setLang(cur.tl);
+    $('langs').hidden = true; showOrig(true); paint();
+  };
+})();
+</script>
+</body>
+</html>
