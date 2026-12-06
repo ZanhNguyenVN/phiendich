@@ -862,7 +862,7 @@ $('scrBtn').onclick = async () => {
 };
 document.addEventListener('visibilitychange', () => { if (!document.hidden) scrRefresh(); });
 scrRefresh();
-window.__screenStart = tl => SCR ? SCR.start({tl}) : Promise.resolve({ok: false});
+window.__screenStart = tl => SCR ? SCR.start({tl}).then(r => { setTimeout(scrRefresh, 800); return r; }) : Promise.resolve({ok: false});
 const ocrSay = (t, err) => { $('ocrStatus').textContent = t; $('ocrStatus').className = 'note' + (err ? ' err' : ''); };
 function fillCard(c) {
   $('ocrCard').hidden = !c.isCard;

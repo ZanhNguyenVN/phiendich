@@ -258,7 +258,11 @@ public class ScreenService extends Service {
         logBubble();
     }
 
-    private void logBubble() { Log.i(TAG, "bubble " + (bp.x + bp.width / 2) + " " + (bp.y + bp.height / 2)); }
+    /** Where the bubble really is on the screen (the test taps it there). */
+    private void logBubble() {
+        final View v = bubble;
+        if (v != null) v.postDelayed(() -> { int[] l = new int[2]; v.getLocationOnScreen(l); Log.i(TAG, "bubble " + (l[0] + v.getWidth() / 2) + " " + (l[1] + v.getHeight() / 2)); }, 300);
+    }
 
     // ---- the translated screen: a full-screen web page over everything ----
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
@@ -288,6 +292,7 @@ public class ScreenService extends Service {
 
     private void translateScreen() {
         if (busy || overlayOn) return;
+        Log.i(TAG, "tap: reading the screen");
         busy = true;
         final long at = System.currentTimeMillis();
         bubble.setVisibility(View.INVISIBLE);

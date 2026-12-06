@@ -34,9 +34,16 @@ PY
 )
 if [ -n "$B" ]; then echo "capture dialog: tapping $B"; adb shell input tap $B; sleep 3; fi
 adb logcat -d | grep -E "PD-SCREEN|PD-SCR" | tail -5
-# open Settings (English text) and tap the bubble: the whole screen should come back translated into Vietnamese
+# open an app with English text (Settings hides floating bubbles, so the clock or files app) and tap the bubble:
+# the whole screen should come back translated into Vietnamese
 adb shell input keyevent HOME; sleep 2
-adb shell am start -a android.settings.SETTINGS; sleep 4
+APP=""
+for P in com.google.android.deskclock com.android.deskclock com.google.android.documentsui com.android.documentsui com.android.contacts; do
+  if adb shell pm list packages | grep -q "package:$P$"; then APP=$P; break; fi
+done
+echo "test app: $APP"
+if [ -n "$APP" ]; then adb shell monkey -p $APP -c android.intent.category.LAUNCHER 1 >/dev/null; else adb shell monkey -p vn.zanh.phiendich -c android.intent.category.LAUNCHER 1 >/dev/null; fi
+sleep 5
 adb exec-out screencap -p > shots/11-truoc-khi-dich.png
 XY=$(adb logcat -d | grep "PD-SCREEN" | grep -o "bubble [0-9]* [0-9]*" | tail -1 | cut -d' ' -f2,3)
 echo "bubble at: $XY"
