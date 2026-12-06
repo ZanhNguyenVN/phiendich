@@ -151,10 +151,11 @@
         const r = q.c.map(([x, y]) => rot([x * s, y * s])), xs = r.map(p => p[0]), ys = r.map(p => p[1]);
         return {x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys)};
       }));
-      const edge = [[0, 0], [cw, 0], [cw, ch], [0, ch]].map(rot), ex1 = Math.min(...edge.map(p => p[0]).sort((x, y) => y - x).slice(0, 2)), ey1 = Math.min(...edge.map(p => p[1]).sort((x, y) => y - x).slice(0, 2));
+      // loose bounds of the tilted photo; the colour check below stops at its real edges
+      const edge = [[0, 0], [cw, 0], [cw, ch], [0, ch]].map(rot), ex1 = Math.max(...edge.map(p => p[0])), ey1 = Math.max(...edge.map(p => p[1]));
       const gap = hMed * 0.45, bgB = mix(b.slots[0].col.bgL, b.slots[0].col.bgR);
       const back = (fx, fy) => at(fx * cos - fy * sin, fx * sin + fy * cos);   // tilted frame -> photo
-      const plain = pts => { const d = pts.map(([fx, fy]) => back(fx, fy)).filter(Boolean).map(p => dist(p, bgB)).sort((x, y) => x - y); return d.length && d[d.length >> 1] < 48; };
+      const plain = pts => { const d = pts.map(([fx, fy]) => back(fx, fy)).filter(Boolean).map(p => dist(p, bgB)).sort((x, y) => x - y); return d.length * 2 >= pts.length && d[d.length >> 1] < 48; };   // mostly inside the photo and the same colour
       const right = (y0, y1) => {
         let lim = Math.min(ex1 - gap, ...others.filter(o => o.y1 > y0 && o.y0 < y1 && o.x0 >= X + Wd - hMed * 0.3).map(o => o.x0 - gap));
         for (let x = X + Wd + 2; x <= lim + gap * 0.5; x += Math.max(2, hMed * 0.12)) if (!plain([0.1, 0.35, 0.65, 0.9].map(k => [x, y0 + (y1 - y0) * k]))) { lim = Math.min(lim, x - gap * 0.6); break; }
@@ -163,6 +164,12 @@
       const down = (x0, x1) => {
         let lim = Math.min(ey1 - gap, ...others.filter(o => o.x1 > x0 && o.x0 < x1 && o.y0 >= Y + Hd - hMed * 0.3).map(o => o.y0 - gap));
         for (let y = Y + Hd + 2; y <= lim + gap * 0.5; y += Math.max(2, hMed * 0.12)) if (!plain([0.05, 0.3, 0.55, 0.8, 0.98].map(k => [x0 + (x1 - x0) * k, y]))) { lim = Math.min(lim, y - gap * 0.6); break; }
+        return lim;
+      };
+      const ey0 = Math.min(...edge.map(p => p[1]));
+      const up = (x0, x1) => {
+        let lim = Math.max(ey0 + gap, ...others.filter(o => o.x1 > x0 && o.x0 < x1 && o.y1 <= Y + hMed * 0.3).map(o => o.y1 + gap));
+        for (let y = Y - 2; y >= lim - gap * 0.5; y -= Math.max(2, hMed * 0.12)) if (!plain([0.05, 0.3, 0.55, 0.8, 0.98].map(k => [x0 + (x1 - x0) * k, y]))) { lim = Math.max(lim, y + gap * 0.6); break; }
         return lim;
       };
       const Wmax = Math.max(Wd, Math.min(right(Y, Y + Hd) - X, Wd + Math.max(Wd * 2, hMed * 12)));
@@ -182,10 +189,12 @@
         // a paragraph keeps its width and grows down; a single line grows sideways first
         for (const [w, grow] of sl.length > 1 ? [[Wd, 0], [Wd, 1], [Wmax, 0], [Wmax, 1]] : [[Wd, 0], [Wmax, 0], [Wd, 1], [Wmax, 1]]) {
           if (grow === 0 && w === Wmax && Wmax <= Wd * 1.04) continue;
-          const H = grow ? Math.max(Hd, down(X, X + w) - Y) : Hd;
+          // a single line may also grow upward, staying centred on where it was
+          const dn = grow ? Math.max(0, down(X, X + w) - Y - Hd) : 0, upr = grow && sl.length === 1 ? Math.max(0, Y - up(X, X + w)) : 0;
+          const ext = sl.length === 1 ? Math.min(dn, upr) : 0, H = grow ? Hd + (sl.length === 1 ? ext * 2 : dn) : Hd;
           const room = Math.max(1, Math.floor((H - f * 1.05) / lh + 1.0001 + 0.2));
           const lines = wrap(ctx, b.out, w / 0.88, nospace);
-          lay = {f, lh, lines, w, H: grow ? H : Hd, grow};
+          lay = {f, lh, lines, w, H, grow, ext};
           if (lines.length <= room) break search;
         }
       }
@@ -197,17 +206,23 @@
       ctx.textBaseline = 'middle';
       const T = (lines.length - 1) * lh;
       // stays centred on the original lines when it fits there; otherwise starts at the original top and runs down
-      const y0 = grow && T + f > Hd ? Y + f * 0.55 : Y + Hd / 2 - T / 2;
+      const y0 = grow && !lay.ext && T + f > Hd ? Y + f * 0.55 : Y + Hd / 2 - T / 2;
       const placed = lines.map((t, i) => {
         const m = ctx.measureText(t).width, sq = m > Wt ? Wt / m : 1, mw = m * sq;
         const x = rtl ? X + Wd - mw : centred ? X + (Wd - mw) / 2 : X;
         return {t, x, y: y0 + i * lh, sq, mw};
       });
       // cover the photo under any part of the translation that runs past the original lines
-      const c0 = cols[0], bg = mix(c0.bgL, c0.bgR);
-      ctx.save(); ctx.fillStyle = rgb(bg); ctx.shadowColor = rgb(bg); ctx.shadowBlur = c0.pad;
-      for (const q of placed) if (q.x + q.mw > X + Wd + 1 || q.y + f * 0.6 > Y + Hd + 1) ctx.fillRect(q.x - c0.pad, q.y - lh / 2, q.mw + c0.pad * 2, lh);
-      ctx.restore();
+      const c0 = cols[0];
+      for (const q of placed) if (q.x + q.mw > X + Wd + 1 || q.y + f * 0.6 > Y + Hd + 1 || q.y - f * 0.6 < Y - 1) {
+        // the colour right around this new line, read from the untouched photo, so the patch does not show
+        const x0 = q.x - c0.pad, x1 = q.x + q.mw + c0.pad, y0 = q.y - lh / 2, y1 = q.y + lh / 2, ring = [];
+        for (let t = 0; t <= 1.0001; t += 0.05) ring.push([x0 + (x1 - x0) * t, y0 - c0.pad], [x0 + (x1 - x0) * t, y1 + c0.pad]);
+        const bg = med(ring.map(([fx, fy]) => back(fx, fy)).filter(Boolean)) || mix(c0.bgL, c0.bgR);
+        ctx.save(); ctx.fillStyle = rgb(bg); ctx.shadowColor = rgb(bg); ctx.shadowBlur = c0.pad;
+        ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+        ctx.restore();
+      }
       ctx.fillStyle = rgb(ink);
       for (const q of placed) { ctx.save(); ctx.translate(q.x, q.y); ctx.scale(q.sq, 1); ctx.fillText(q.t, 0, 0); ctx.restore(); }
       ctx.restore();
