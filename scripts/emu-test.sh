@@ -75,8 +75,44 @@ seen "bong bóng hiện lại" && echo "BUBBLE-CHECK back: PASS" || echo "BUBBLE
 adb logcat -d | grep "PD-SCREEN" | grep -E "check|step:" | tail -12
 echo "===== SCREEN BUBBLE ====="
 adb logcat -d | grep -E "PD-SCREEN|PD-SCR" | grep -v "bubble" | tail -15
+# ---- the bubble by accessibility: no screen recording and no "display over other apps" ----
+adb logcat -d > emu-full-1.txt; adb logcat -c
+echo "===== A11Y BUBBLE ====="
+adb shell monkey -p vn.zanh.phiendich -c android.intent.category.LAUNCHER 1 >/dev/null; sleep 3
+node scripts/cdp-eval.js "__screenStop()"
+sleep 2
+# take the overlay permission away: the accessibility bubble must not need it
+adb shell appops set vn.zanh.phiendich SYSTEM_ALERT_WINDOW ignore
+adb shell settings put secure enabled_accessibility_services vn.zanh.phiendich/vn.zanh.phiendich.ScreenA11yService
+adb shell settings put secure accessibility_enabled 1
+for i in $(seq 1 15); do seen "Trợ năng đã kết nối" && break; sleep 1; done
+seen "Trợ năng đã kết nối" && echo "A11Y connected: PASS" || echo "A11Y connected: FAIL"
+node scripts/cdp-eval.js "__screenStart('vi','a11y')"
+for i in $(seq 1 10); do seen "đã đặt bong bóng lên màn hình (Trợ năng)" && break; sleep 1; done
+seen "đã đặt bong bóng lên màn hình (Trợ năng)" && echo "A11Y bubble-up: PASS" || echo "A11Y bubble-up: FAIL"
+for i in $(seq 1 15); do seen "bong bóng hiện thật" && break; sleep 1; done
+seen "bong bóng hiện thật" && echo "A11Y bubble-seen: PASS" || echo "A11Y bubble-seen: FAIL"
+adb exec-out screencap -p > shots/16-tro-nang-trong-app.png
+node scripts/cdp-eval.js "({btn: document.getElementById('scrBtn').textContent, note: document.getElementById('scrNote').textContent})"
+adb shell input keyevent HOME; sleep 2
+if [ -n "$APP" ]; then adb shell monkey -p $APP -c android.intent.category.LAUNCHER 1 >/dev/null; fi
+sleep 4
+XY=$(adb logcat -d | grep "PD-SCREEN" | grep -o "bubble [0-9]* [0-9]*" | tail -1 | cut -d' ' -f2,3)
+echo "a11y bubble at: $XY"
+if [ -n "$XY" ]; then
+  adb shell input tap $XY
+  for i in $(seq 1 45); do sleep 1; adb logcat -d | grep -q "PDS result" && break; done
+  sleep 2
+  adb exec-out screencap -p > shots/17-tro-nang-da-dich.png
+  adb logcat -d | grep -q "PDS result" && echo "A11Y translate: PASS" || echo "A11Y translate: FAIL"
+  adb shell input tap 160 330; sleep 2
+  adb exec-out screencap -p > shots/18-tro-nang-thu-ve.png
+  adb logcat -d | grep -q "overlay closed" && echo "A11Y close: PASS" || echo "A11Y close: FAIL"
+fi
+adb logcat -d | grep -E "PD-SCREEN|PDS" | grep -v "^.*bubble [0-9]" | tail -20
+adb shell appops set vn.zanh.phiendich SYSTEM_ALERT_WINDOW allow
 adb exec-out screencap -p > emu-screen.png
-adb logcat -d > emu-full.txt
+{ cat emu-full-1.txt; adb logcat -d; } > emu-full.txt
 grep -E "PD-DIAG|PD-TR-ERR|Ocr|mlkit|MLKit|Capacitor/Console|Capacitor/Plugin|SpeechRecognition|TextToSpeech|AndroidRuntime|FATAL" emu-full.txt | tail -300 > emu-log.txt
 echo "===== DIAG ====="
 grep "PD-DIAG" emu-full.txt || echo "NO PD-DIAG LINE"

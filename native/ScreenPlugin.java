@@ -2,6 +2,7 @@ package vn.zanh.phiendich;
 
 import android.app.Activity;
 import android.app.AppOpsManager;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -172,7 +173,12 @@ public class ScreenPlugin extends Plugin {
     public void status(PluginCall call) {
         SharedPreferences p = prefs();
         JSObject r = new JSObject();
-        r.put("running", ScreenService.running);
+        r.put("running", ScreenService.running || ScreenA11yService.bubbleOn());
+        r.put("rec", ScreenService.running);
+        r.put("a11y", ScreenA11yService.enabled(getContext()));
+        r.put("a11yOn", ScreenA11yService.bubbleOn());
+        r.put("a11yOk", Build.VERSION.SDK_INT >= 30);
+        r.put("how", p.getString("how", ""));
         r.put("overlay", canOverlay());
         r.put("checks", overlayNote);
         int pop = popupMode();
@@ -211,7 +217,10 @@ public class ScreenPlugin extends Plugin {
         SharedPreferences p = prefs();
         JSObject r = new JSObject();
         p.edit().putString("tl", tl).apply();
+        String mode = call.getString("mode", "auto");
         // already on: only the language changes
+        ScreenA11yService a = ScreenA11yService.instance;
+        if (ScreenA11yService.bubbleOn() && a != null) { a.setLang(tl); r.put("ok", true); r.put("running", true); call.resolve(r); return; }
         if (ScreenService.running) {
             Intent s = new Intent(getContext(), ScreenService.class).setAction(ScreenService.ACTION_LANG).putExtra("tl", tl);
             getContext().startService(s);
@@ -219,6 +228,25 @@ public class ScreenPlugin extends Plugin {
             call.resolve(r);
             return;
         }
+        // Android 11 and newer: the accessibility way first (no recording, not hidden by Xiaomi's pop-up switches)
+        if (Build.VERSION.SDK_INT >= 30 && !"rec".equals(mode)) {
+            if (a != null) {
+                ScreenService.trace(getContext(), "bấm bật (Trợ năng)");
+                String err = a.startBubble(tl);
+                r.put("ok", err == null); r.put("how", "a11y");
+                if (err != null) r.put("err", err);
+                call.resolve(r);
+                return;
+            }
+            // not turned on yet: remember the wish; the bubble comes up by itself as soon as it is turned on
+            p.edit().putBoolean("a11yOn", true).apply();
+            ScreenService.trace(getContext(), "bấm bật; Trợ năng chưa bật, mở trang Trợ năng");
+            openA11ySettings();
+            r.put("ok", false); r.put("needs", "a11y");
+            call.resolve(r);
+            return;
+        }
+        p.edit().putBoolean("a11yOn", false).apply();
         long now = System.currentTimeMillis();
         boolean sure = canOverlay();
         int pop = popupMode();
@@ -279,7 +307,34 @@ public class ScreenPlugin extends Plugin {
 
     @PluginMethod
     public void stop(PluginCall call) {
+        prefs().edit().putBoolean("a11yOn", false).apply();
+        ScreenA11yService a = ScreenA11yService.instance;
+        if (a != null) a.stopBubble();
         if (ScreenService.running) getContext().startService(new Intent(getContext(), ScreenService.class).setAction(ScreenService.ACTION_STOP));
         call.resolve();
+    }
+
+    /** Accessibility settings, at Phiên Dịch's own entry where the phone allows it. */
+    private void openA11ySettings() {
+        String comp = new ComponentName(getContext(), ScreenA11yService.class).flattenToString();
+        try {
+            Intent d = new Intent("android.settings.ACCESSIBILITY_DETAILS_SETTINGS").putExtra("android.intent.extra.COMPONENT_NAME", comp).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            if (d.resolveActivity(getContext().getPackageManager()) != null) { getContext().startActivity(d); return; }
+        } catch (Throwable ignored) {}
+        getContext().startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+    }
+
+    @PluginMethod
+    public void openA11y(PluginCall call) {
+        try { openA11ySettings(); call.resolve(); } catch (Throwable e) { call.reject(e.getMessage()); }
+    }
+
+    /** Android's own page of the app (its menu has "Allow restricted settings", needed for apps installed from a file). */
+    @PluginMethod
+    public void openAppInfo(PluginCall call) {
+        try {
+            getContext().startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getContext().getPackageName())).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            call.resolve();
+        } catch (Throwable e) { call.reject(e.getMessage()); }
     }
 }

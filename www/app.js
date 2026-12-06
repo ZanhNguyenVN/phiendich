@@ -852,24 +852,33 @@ function scrHiddenNote() {
     ? 'Lần soi gần nhất, máy Xiaomi giấu bong bóng khi bạn ra ngoài Phiên Dịch. Bấm "Mở trang quyền của Phiên Dịch", chọn "Hiển thị cửa sổ bật lên khi đang chạy trong nền" → Luôn cho phép (có mục "Hiển thị cửa sổ bật lên" thì bật luôn). Xong thì bấm Tắt rồi Bật lại bong bóng.'
     : 'Lần soi gần nhất, máy giấu bong bóng khi bạn ra ngoài Phiên Dịch. Bấm "Mở trang quyền của Phiên Dịch", bật các quyền cửa sổ nổi / hiển thị trên ứng dụng khác / bật lên khi chạy nền, rồi Tắt và Bật lại. (Trang Cài đặt của máy luôn tự giấu bong bóng, chỗ đó là bình thường.)';
 }
+const A11Y_STEPS = 'Trong trang Trợ năng vừa mở, chọn "Bong bóng dịch màn hình (Phiên Dịch)" (có máy để trong mục "Ứng dụng đã tải xuống") → bật → Cho phép. Nếu máy báo "cài đặt bị hạn chế" hoặc công tắc bị mờ: bấm "Mở thông tin app" bên dưới, bấm dấu ⋮ ở góc trên → "Cho phép cài đặt bị hạn chế", rồi bật lại. Bật xong quay về đây, bong bóng tự hiện.';
 async function scrRefresh(keepNote) {
-  if (!SCR) { $('scrBtn').disabled = true; $('scrPerm').hidden = true; $('scrKeep').hidden = true; scrSay('Chỉ dùng được trong app Android.'); return; }
+  if (!SCR) { $('scrBtn').disabled = true; ['scrPerm', 'scrKeep', 'scrInfo', 'scrRec'].forEach(i => { $(i).hidden = true; }); scrSay('Chỉ dùng được trong app Android.'); return; }
   try { scrSt = await SCR.status(); } catch (e) { scrSt = {}; }
   scrOn = !!scrSt.running;
+  const viaA11y = !!scrSt.a11yOn;
   $('scrBtn').textContent = scrOn ? 'Tắt bong bóng dịch' : 'Bật bong bóng dịch';
   $('scrBtn').className = 'btn ' + (scrOn ? 'btns' : 'btnj');
+  $('scrInfo').hidden = !scrSt.a11yOk || !!scrSt.a11y;
+  $('scrRec').hidden = !scrSt.a11yOk || scrOn;
+  $('scrPerm').hidden = !!scrSt.a11yOk && !scrSt.rec;
   // the last steps, so a screenshot of this panel shows where it stopped
-  const hid = scrOn && (scrSt.hidden || scrSt.hiddenOutside);
+  const hid = scrOn && (scrSt.hidden || (!viaA11y && scrSt.hiddenOutside));
   $('scrTrace').hidden = !scrSt.trace || (scrOn && !hid);
   $('scrTrace').textContent = scrSt.trace ? 'Các bước vừa rồi (' + (scrSt.phone || '') + '):\n' + scrSt.trace : '';
   if (keepNote) return;
   if (hid) scrSay(scrHiddenNote());
-  else if (scrOn) scrSay('Bong bóng đang bật, dịch sang ' + byC($('ocrTrLang').value).n + '. Thoát ra app hay game nào bong bóng cũng nổi trên màn hình: chạm để dịch, chạm lại hoặc chạm chỗ trống để thu về, kéo để dời chỗ. Muốn tắt thì vào đây bấm Tắt.' + (scrSt.battery === false ? ' Nên bấm "Giữ bong bóng chạy nền" để máy không tự tắt nó khi tiết kiệm pin.' : ''));
-  else if (scrSt.err) scrSay('Chưa bật được: ' + scrSt.err + '. Bấm "Mở trang quyền của Phiên Dịch", bật quyền cửa sổ nổi / hiển thị trên ứng dụng khác, rồi bấm Bật lại.');
+  else if (scrOn) scrSay('Bong bóng đang bật' + (viaA11y ? ' (dùng Trợ năng, không cần ghi màn hình)' : '') + ', dịch sang ' + byC($('ocrTrLang').value).n + '. Thoát ra app hay game nào bong bóng cũng nổi trên màn hình: chạm để dịch, chạm lại hoặc chạm chỗ trống để thu về, kéo để dời chỗ. Muốn tắt thì vào đây bấm Tắt.' + (scrSt.battery === false ? ' Nên bấm "Giữ bong bóng chạy nền" để máy không tự tắt nó khi tiết kiệm pin.' : ''));
+  else if (scrSt.err) scrSay('Chưa bật được: ' + scrSt.err + '.' + (scrSt.a11yOk ? ' Thử bấm Bật lại, hoặc dùng cách cũ (quyền ghi màn hình) bên dưới.' : ' Bấm "Mở trang quyền của Phiên Dịch", bật quyền cửa sổ nổi / hiển thị trên ứng dụng khác, rồi bấm Bật lại.'));
+  else if (scrSt.a11yOk && scrSt.a11y) scrSay('Trợ năng của Phiên Dịch đã bật. Bấm Bật bong bóng dịch là bong bóng hiện ngay, không cần ghi màn hình.');
+  else if (scrSt.a11yOk) scrSay('Bấm Bật bong bóng dịch. Lần đầu máy mở trang Trợ năng để bạn bật "Bong bóng dịch màn hình (Phiên Dịch)" một lần; sau đó không phải ghi màn hình, không còn viên đỏ. Phiên Dịch chỉ chụp màn hình lúc bạn chạm bong bóng.');
   else if (scrSt.overlay === false) scrSay('Cần quyền "Hiển thị trên ứng dụng khác" (iQOO/vivo gọi là "Cửa sổ nổi"). Bấm Bật bong bóng dịch để mở cài đặt, bật quyền cho Phiên Dịch rồi quay lại bấm lần nữa.');
   else scrSay('Đã có quyền hiển thị trên ứng dụng khác. Bấm Bật bong bóng dịch; khi máy hỏi ghi màn hình, chọn "Toàn màn hình" rồi bấm Bắt đầu.');
 }
 $('scrPerm').onclick = () => { if (SCR) SCR.openSettings().catch(() => {}); };
+$('scrInfo').onclick = () => { if (SCR) SCR.openAppInfo().catch(() => {}); };
+$('scrRec').onclick = () => scrStart('rec');
 $('scrKeep').onclick = async () => {
   if (!SCR) return;
   try {
@@ -880,27 +889,38 @@ $('scrKeep').onclick = async () => {
     else scrSay('Trong trang vừa mở, vào Pin (hoặc Tiết kiệm pin) → Không hạn chế, rồi quay lại.');
   } catch (e) { scrSay('Chưa mở được trang pin: ' + ((e && e.message) || e)); }
 };
-$('scrBtn').onclick = async () => {
+async function scrStart(mode) {
   if (!SCR) return;
-  if (scrOn) { await SCR.stop().catch(() => {}); setTimeout(scrRefresh, 400); return; }
-  scrSay('Đang bật… nếu máy hỏi ghi màn hình, chọn "Toàn màn hình" rồi bấm Bắt đầu.');
+  scrSay(mode === 'rec' ? 'Đang bật… nếu máy hỏi ghi màn hình, chọn "Toàn màn hình" rồi bấm Bắt đầu.' : 'Đang bật…');
   const slow = setTimeout(() => scrSay('Máy chưa trả lời. Nếu không thấy hộp hỏi ghi màn hình, bấm "Mở trang quyền" và kiểm tra quyền Cửa sổ nổi, rồi bấm Bật lại.'), 15000);
   try {
-    const r = await SCR.start({tl: byC($('ocrTrLang').value).g});
+    const r = await SCR.start({tl: byC($('ocrTrLang').value).g, mode});
     clearTimeout(slow);
+    if (r && r.needs === 'a11y') { await scrRefresh(true); scrSay(A11Y_STEPS); return; }
     if (r && r.needs === 'overlay') { await scrRefresh(true); scrSay('Máy báo Phiên Dịch chưa được hiển thị trên ứng dụng khác. Trong trang vừa mở, tìm Phiên Dịch và bật, rồi quay lại bấm Bật. Nếu công tắc đã bật sẵn mà máy vẫn báo chưa, cứ bấm Bật lần nữa: app sẽ thử luôn và tự soi xem bong bóng có hiện không.'); return; }
     if (r && r.needs === 'popup') { await scrRefresh(true); scrSay('Xiaomi có thêm một công tắc riêng. Trong trang vừa mở, chọn "Hiển thị cửa sổ bật lên khi đang chạy trong nền" → Luôn cho phép (có mục "Hiển thị cửa sổ bật lên" thì bật luôn). Rồi quay lại bấm Bật bong bóng dịch.'); return; }
     if (r && r.needs === 'capture') { await scrRefresh(true); scrSay('Cần bấm "Bắt đầu" (cho phép ghi màn hình) thì bong bóng mới thấy được chữ để dịch. Bấm nút để thử lại.'); return; }
-    // wait for the bubble to come up, then for the service to see whether it really shows
+    // wait for the bubble to come up, then for it to see whether it really shows
     for (let i = 0; i < 10; i++) { await pause(400); await scrRefresh(true); if (scrOn || scrSt.err) break; }
     for (let i = 0; scrOn && i < 20 && !scrSt.shown && !scrSt.hidden; i++) { await pause(500); await scrRefresh(true); }
     await scrRefresh();
     if (!scrOn && !scrSt.err) scrSay('Bong bóng chưa hiện. Chụp màn hình phần này gửi mình để xem các bước bên dưới.');
   } catch (e) { clearTimeout(slow); await scrRefresh(true); scrSay('Chưa bật được: ' + ((e && e.message) || e)); }
+}
+$('scrBtn').onclick = async () => {
+  if (!SCR) return;
+  if (scrOn) {
+    const wasA11y = scrSt.a11yOn;
+    await SCR.stop().catch(() => {});
+    setTimeout(async () => { await scrRefresh(); if (wasA11y) scrSay('Đã cất bong bóng. Trợ năng của Phiên Dịch vẫn bật nhưng không làm gì khi bong bóng tắt; muốn tắt hẳn thì vào Cài đặt → Trợ năng.'); }, 400);
+    return;
+  }
+  scrStart('auto');
 };
 document.addEventListener('visibilitychange', () => { if (!document.hidden) scrRefresh(); });
 scrRefresh();
-window.__screenStart = tl => SCR ? SCR.start({tl}).then(r => { setTimeout(scrRefresh, 800); return r; }) : Promise.resolve({ok: false});
+window.__screenStart = (tl, mode) => SCR ? SCR.start({tl, mode: mode || 'rec'}).then(r => { setTimeout(scrRefresh, 800); return r; }) : Promise.resolve({ok: false});
+window.__screenStop = () => SCR ? SCR.stop().then(() => { setTimeout(scrRefresh, 400); return true; }) : Promise.resolve(false);
 const ocrSay = (t, err) => { $('ocrStatus').textContent = t; $('ocrStatus').className = 'note' + (err ? ' err' : ''); };
 function fillCard(c) {
   $('ocrCard').hidden = !c.isCard;

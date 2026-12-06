@@ -7,7 +7,7 @@ const shot = name => { try { execSync('adb exec-out screencap -p > shots/' + nam
 
 async function main() {
   const list = await (await fetch('http://127.0.0.1:9222/json')).json();
-  const page = list.find(p => p.type === 'page') || list[0];
+  const page = list.find(p => p.type === 'page' && !/screen\.html/.test(p.url)) || list[0];
   if (!page) throw new Error('no page');
   const ws = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
