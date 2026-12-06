@@ -180,8 +180,12 @@ let mode = 'me', sel = S('sel') || ['en', 'zh'], cur = null, busy = false, hist 
 $('themLang').innerHTML = LANGS.map(l => `<option value="${l.c}">${l.n}</option>`).join('');
 $('themLang').value = S('them') || 'zh';
 $('themLang').onchange = () => W('them', $('themLang').value);
+// every language has a colour and a short badge
+const LCOL = {en: '#2563eb', zh: '#dc2626', ja: '#db2777', ko: '#7c3aed', fr: '#0369a1', de: '#a16207', es: '#ea580c', th: '#9333ea', ru: '#1e40af', it: '#15803d', pt: '#059669', id: '#e11d48', lo: '#4d7c0f', km: '#b45309', ar: '#047857', hi: '#c2410c', tr: '#b91c1c', nl: '#0f766e', ms: '#0891b2', tl: '#1d4ed8', vi: '#d97706'};
+const LBADGE = {en: 'EN', zh: '中', ja: '日', ko: '한', fr: 'FR', de: 'DE', es: 'ES', th: 'ไทย', ru: 'RU', it: 'IT', pt: 'PT', id: 'ID', lo: 'ລາວ', km: 'ខ្មែរ', ar: 'ع', hi: 'हि', tr: 'TR', nl: 'NL', ms: 'MS', tl: 'TL', vi: 'VI'};
+const lc = c => LCOL[c] || '#64748b';
 function drawChips() {
-  $('chips').innerHTML = LANGS.map(l => `<button class="chip" data-c="${l.c}" aria-pressed="${sel.includes(l.c)}">${l.n}</button>`).join('');
+  $('chips').innerHTML = LANGS.map(l => `<button class="chip" data-c="${l.c}" style="--lc:${lc(l.c)}" aria-pressed="${sel.includes(l.c)}">${l.n}</button>`).join('');
   $('chips').style.display = mode === 'me' ? 'flex' : 'none';
   $('tgtT').textContent = mode === 'me' ? 'Dịch sang (chọn nhiều)' : 'Dịch lời họ sang tiếng Việt';
   $('booth').classList.toggle('isThem', mode === 'them');
@@ -196,7 +200,7 @@ function drawCards(r) {
   if (!r) { $('cards').innerHTML = '<div class="empty">Chọn ngôn ngữ, bấm micro và nói. Bản dịch hiện ở đây.</div>'; return; }
   $('cards').innerHTML = `<div class="note">Câu gốc: ${esc(r.src)}</div>` + r.items.map((t, i) => {
     const l = byC(t.code);
-    return `<div class="card"><div class="lg">${esc(l.n)}</div><div class="tx">${esc(t.text)}</div>${t.roman ? `<div class="ro"><b>Phiên âm:</b> ${esc(t.roman)}</div>` : ''}<div class="acts"><button class="ic play" data-id="c${i}" data-i="${i}" aria-label="Đọc to">${SPK}</button><button class="ic cp" data-i="${i}" aria-label="Sao chép">${CPY}</button></div></div>`;
+    return `<div class="card lang" style="--lc:${lc(l.c)}"><div class="lg"><span class="lbadge">${LBADGE[l.c] || l.c.toUpperCase()}</span>${esc(l.n)}</div><div class="tx">${esc(t.text)}</div>${t.roman ? `<div class="ro"><b>Phiên âm:</b> ${esc(t.roman)}</div>` : ''}<div class="acts"><button class="ic play" data-id="c${i}" data-i="${i}" aria-label="Đọc to">${SPK}</button><button class="ic cp" data-i="${i}" aria-label="Sao chép">${CPY}</button></div></div>`;
   }).join('');
   markPlay();
 }
@@ -321,6 +325,7 @@ $('hist').onclick = e => { const b = e.target.closest('button'); if (!b) return;
 $('hClr').onclick = () => { hist = []; W('hist', hist); drawHist(); };
 
 /* ---------- phrasebook: main topic -> sub-topic ---------- */
+const GICON = {game: ['🎮', '#7c3aed'], greet: ['👋', '#0ea5e9'], air: ['✈️', '#2563eb'], move: ['🚕', '#f59e0b'], stay: ['🏨', '#0d9488'], food: ['🍜', '#ea580c'], shop: ['🛍️', '#db2777'], fun: ['🎡', '#9333ea'], health: ['🩺', '#dc2626'], work: ['💼', '#475569'], study: ['📚', '#16a34a']};
 let phLang = S('phLang') || 'zh', phGroup = S('phGroup') || 'game', phSub = S('phSub') || '', phData = [];
 const curGroup = () => GROUPS.find(g => g[0] === phGroup) || GROUPS[0];
 const curSub = () => { const g = curGroup(); return g[2].find(x => x[0] === phSub) || g[2][0]; };
@@ -332,7 +337,7 @@ $('phGroups').onclick = e => { const b = e.target.closest('.chip'); if (!b) retu
 $('phTopics').onclick = e => { const b = e.target.closest('.chip'); if (!b) return; phSub = b.dataset.k; W('phSub', phSub); drawPh(); };
 async function drawPh(fromSearch) {
   const g = curGroup(), t = curSub();
-  $('phGroups').innerHTML = GROUPS.map(([k, n]) => `<button class="chip" data-k="${k}" aria-pressed="${k === g[0]}">${n}</button>`).join('');
+  $('phGroups').innerHTML = GROUPS.map(([k, n]) => `<button class="chip" data-k="${k}" style="--gc:${(GICON[k] || [, '#475569'])[1]}" aria-pressed="${k === g[0]}"><span class="em">${(GICON[k] || ['💬'])[0]}</span>${n}</button>`).join('');
   $('phTopics').innerHTML = g[2].map(([k, n, list]) => `<button class="chip" data-k="${k}" aria-pressed="${k === t[0]}">${n} <small>${list.length}</small></button>`).join('');
   const l = byC(phLang), key = 'ph2_' + phLang + '_' + t[0];
   let tr = S(key);
@@ -349,7 +354,7 @@ async function drawPh(fromSearch) {
   phData = [];
   const html = t[2].map((v, i) => ({v, r: tr[i]})).filter(x => x.r && (!q || (x.v + ' ' + x.r.text + ' ' + x.r.roman).toLowerCase().includes(q))).map(x => {
     const i = phData.push({text: x.r.text, lang: l}) - 1;
-    return `<div class="card"><div class="lg">${esc(x.v)}</div><div class="tx">${esc(x.r.text)}</div>${x.r.roman ? `<div class="ro"><b>Phiên âm:</b> ${esc(x.r.roman)}</div>` : ''}<div class="acts"><button class="ic play" data-id="p${i}" data-i="${i}" aria-label="Đọc to">${SPK}</button></div></div>`;
+    return `<div class="card topic" style="--gc:${(GICON[g[0]] || [, '#475569'])[1]}"><div class="lg">${esc(x.v)}</div><div class="tx">${esc(x.r.text)}</div>${x.r.roman ? `<div class="ro"><b>Phiên âm:</b> ${esc(x.r.roman)}</div>` : ''}<div class="acts"><button class="ic play" data-id="p${i}" data-i="${i}" aria-label="Đọc to">${SPK}</button></div></div>`;
   }).join('');
   $('phList').innerHTML = html || '<div class="empty">Không có câu nào khớp.</div>';
   markPlay();
@@ -358,20 +363,22 @@ $('phList').onclick = e => { const b = e.target.closest('.play'); if (!b) return
 
 /* ---------- game dictionary ---------- */
 let dTab = S('dTab') || 'fac', dFac = '', dData = [];
+const FCOL = {'河洛': '#d97706', '逐鹿': '#dc2626', '日落海': '#0284c7', '三分之地': '#16a34a', '大河流域': '#7c3aed', '无阵营': '#64748b'};
+const TCOL = {1: '#64748b', 2: '#16a34a', 3: '#2563eb', 4: '#9333ea', 5: '#ea580c'};
 const ZH = byC('zh');
 function drawDict() {
   const tabs = [['fac', '6 phe'], ['lord', LORDS.length + ' kỳ thủ'], ['hero', HEROES.length + ' tướng'], ['term', 'Thuật ngữ']];
   $('dTabs').innerHTML = tabs.map(([k, n]) => `<button class="chip" data-tab="${k}" aria-pressed="${k === dTab}">${n}</button>`).join('');
-  $('dFacs').innerHTML = dTab === 'hero' ? ['', ...FAC.map(f => f[0])].map(f => `<button class="chip" data-fac="${f}" aria-pressed="${f === dFac}">${f ? facVi(f) : 'Tất cả phe'}</button>`).join('') : '';
+  $('dFacs').innerHTML = dTab === 'hero' ? ['', ...FAC.map(f => f[0])].map(f => `<button class="chip" data-fac="${f}" style="--fc:${FCOL[f] || 'var(--ink)'}" aria-pressed="${f === dFac}">${f ? facVi(f) : 'Tất cả phe'}</button>`).join('') : '';
   let rows;
-  if (dTab === 'fac') rows = FAC.map(f => ({zh: f[0], py: f[1], vi: f[2], en: f[3], meta: HEROES.filter(x => x.fac === f[0]).length + ' tướng' + (f[4] ? ' · ' + f[4] : '')}));
+  if (dTab === 'fac') rows = FAC.map(f => ({zh: f[0], py: f[1], vi: f[2], en: f[3], fac: f[0], meta: HEROES.filter(x => x.fac === f[0]).length + ' tướng' + (f[4] ? ' · ' + f[4] : '')}));
   else if (dTab === 'lord') rows = LORDS;
   else if (dTab === 'hero') rows = HEROES.filter(x => !dFac || x.fac === dFac).slice().sort((a, b) => a.t - b.t);
   else rows = TERMS;
   const q = $('dQ').value.trim().toLowerCase();
   rows = rows.filter(r => !q || (r.zh + ' ' + r.py + ' ' + r.vi + ' ' + r.en + ' ' + (r.meta || '')).toLowerCase().includes(q));
   dData = [];
-  $('dList').innerHTML = rows.map(r => { const i = dData.push(r.zh) - 1; return `<div class="card"><div class="tx">${esc(r.zh)} <span class="py">${esc(r.py)}</span></div><div class="ro"><b>Việt:</b> ${esc(r.vi)} · <b>Anh:</b> ${esc(r.en)}</div>${r.meta ? `<div class="ro">${esc(r.meta)}</div>` : ''}<div class="acts"><button class="ic play" data-id="d${i}" data-i="${i}" aria-label="Đọc tiếng Trung">${SPK}</button></div></div>`; }).join('') || '<div class="empty">Không có mục nào khớp.</div>';
+  $('dList').innerHTML = rows.map(r => { const i = dData.push(r.zh) - 1; return `<div class="card${r.fac ? ' fac' : ''}"${r.fac ? ` style="--fc:${FCOL[r.fac] || '#64748b'}"` : ''}><div class="tx">${esc(r.zh)} <span class="py">${esc(r.py)}</span></div><div class="ro"><b>Việt:</b> ${esc(r.vi)}, <b>Anh:</b> ${esc(r.en)}</div>${r.meta ? `<div class="ro">${r.t ? `<span class="tier" style="--tc:${TCOL[r.t] || '#64748b'}">Bậc ${r.t}</span>` : ''}${esc(r.t ? r.meta.replace(/^Bậc \d+ · /, '') : r.meta)}</div>` : ''}<div class="acts"><button class="ic play" data-id="d${i}" data-i="${i}" aria-label="Đọc tiếng Trung">${SPK}</button></div></div>`; }).join('') || '<div class="empty">Không có mục nào khớp.</div>';
   markPlay();
 }
 $('dTabs').onclick = e => { const b = e.target.closest('.chip'); if (!b) return; dTab = b.dataset.tab; W('dTab', dTab); drawDict(); };
@@ -426,12 +433,26 @@ function drawCal() {
     const s = isoD(y, m, d), [ld, lm, , leap] = Lunar.solar2lunar(d, m, y, 7);
     const lt = ld === 1 ? `1/${lm}${leap ? 'n' : ''}` : ld === 15 ? `15/${lm}` : String(ld);
     const cols = [...new Set((dayIdx[s] || []).filter(e => spanDays(e) <= 14).map(e => calShow[e[0]]))].slice(0, 4);   // long seasons (e.g. Chùa Hương) show only in the day view
-    h += `<button class="cd${s === t ? ' today' : ''}${s === calSel ? ' sel' : ''}${wdOf(s) === 0 ? ' sun' : ''}${ld === 1 ? ' lnew' : ld === 15 ? ' lfull' : ''}" data-d="${s}"><span class="sd">${d}</span><span class="ld">${lt}</span><span class="dots">${cols.map(c => `<i style="background:${esc(c)}"></i>`).join('')}${notes[s] ? '<b class="nt"></b>' : ''}</span></button>`;
+    const wd = wdOf(s), evc = cols[0];
+    h += `<button class="cd${s === t ? ' today' : ''}${s === calSel ? ' sel' : ''}${wd === 0 ? ' sun' : ''}${wd === 0 || wd === 6 ? ' wk' : ''}${s < t ? ' past' : ''}${evc ? ' ev' : ''}${ld === 1 ? ' lnew' : ld === 15 ? ' lfull' : ''}" data-d="${s}"${evc ? ` style="--evc:${esc(evc)};--evbg:${esc(evc)}33"` : ''}><span class="sd">${d}</span><span class="ld">${lt}</span><span class="dots">${cols.map(c => `<i style="background:${esc(c)}"></i>`).join('')}${notes[s] ? '<b class="nt"></b>' : ''}</span></button>`;
   }
   $('calGrid').innerHTML = h;
-  $('calLegend').innerHTML = Object.entries(calShow).map(([c, col]) => `<span class="tag"><i style="background:${esc(col)}"></i>${esc(CNAME[c] || c)}</span>`).join('') + '<span class="tag"><b class="ntk"></b>Có ghi chú</span>';
+  $('calLegend').innerHTML = Object.entries(calShow).map(([c, col]) => `<span class="tag"><i style="background:${esc(col)}"></i>${esc(CNAME[c] || c)}</span>`).join('') + '<span class="tag"><span class="sq" style="background:var(--goldSoft);border:1px solid var(--gold)"></span>Mùng 1, rằm</span><span class="tag"><span class="sq" style="background:var(--wkbg);border:1px solid var(--line)"></span>Cuối tuần</span><span class="tag"><b class="ntk"></b>Có ghi chú</span>';
+  drawBanner(y, m);
   drawDay(); drawUpcoming();
 }
+// month picture: the month's main festival (Vietnam first, then the other countries shown), or the season
+let banEv = null;
+function drawBanner(y, m) {
+  const ym = isoD(y, m, 1).slice(0, 7);
+  const inMonth = HOL.ev.filter(e => calShow[e[0]] && (e[2].slice(0, 7) === ym || e[3].slice(0, 7) === ym) && spanDays(e) <= 14);
+  const pick = inMonth.find(e => e[0] === 'VN' && PDArt.themeOf(e[1]) !== 'national') || inMonth.find(e => e[0] === 'VN') || inMonth.find(e => PDArt.themeOf(e[1]) !== 'national') || inMonth[0] || null;
+  banEv = pick;
+  $('calBanner').style.backgroundImage = pick ? PDArt.forEvent(pick) : PDArt.url(PDArt.SEASON[m], '', ym);
+  $('mbMonth').textContent = 'Tháng ' + m + ' năm ' + y;
+  $('mbEvent').textContent = pick ? pick[1] + ', ' + rangeTxt(pick) : 'Chưa có lễ hội của các nước đang hiện';
+}
+$('calBanner').onclick = () => { if (banEv) openFest(banEv); };
 function reminderTimes(s) { const [y, m, d] = parts(s); return [2, 1].map(k => ({k, at: new Date(y, m - 1, d - k, 8, 0, 0)})); }
 function reminderInfo(s) {
   const fut = reminderTimes(s).filter(r => r.at.getTime() > Date.now());
@@ -442,8 +463,12 @@ function drawDay() {
   const s = calSel, [y, m, d] = parts(s), [ld, lm, ly, leap] = Lunar.solar2lunar(d, m, y, 7);
   $('dayTitle').textContent = `${WD[wdOf(s)]}, ${dmy(s)}`;
   $('dayLunar').textContent = `Âm lịch: ngày ${ld} tháng ${lm}${leap ? ' (nhuận)' : ''} năm ${Lunar.canChiYear(ly)}`;
-  const evs = dayIdx[s] || [];
-  $('dayEvents').innerHTML = evs.length ? evs.map(e => `<div class="evrow"><i style="background:${esc(calShow[e[0]])}"></i><div><b>${esc(e[1])}</b><span>${esc(CNAME[e[0]] || e[0])}, ${rangeTxt(e)}${e[4] ? '. ' + esc(e[4]) : ''}</span></div></div>`).join('')
+  // Vietnam first, then short festivals before long seasons
+  const evs = (dayIdx[s] || []).slice().sort((a, b) => (b[0] === 'VN') - (a[0] === 'VN') || spanDays(a) - spanDays(b));
+  dayEvs = evs;
+  $('dayArt').hidden = !evs.length;
+  if (evs.length) $('dayArt').style.backgroundImage = PDArt.forEvent(evs[0]);
+  $('dayEvents').innerHTML = evs.length ? evs.map((e, i) => `<button class="evrow" data-i="${i}"><span class="thumb" style="background-image:${PDArt.forEvent(e)};--cc:${esc(calShow[e[0]])}"></span><div><b>${esc(e[1])}</b><span>${esc(CNAME[e[0]] || e[0])}, ${rangeTxt(e)}${e[4] ? '. ' + esc(e[4]) : ''}</span></div></button>`).join('')
     : `<div class="note">Không có ngày lễ của các nước đang hiện. Chọn thêm nước ở mục Lễ hội 30 nước.</div>`;
   if (dict && dict.btn === $('noteMic')) dictStop();
   $('noteTx').value = notes[s] || '';
@@ -451,6 +476,8 @@ function drawDay() {
   $('noteDel').style.display = notes[s] ? '' : 'none';
   $('noteInfo').textContent = reminderInfo(s);
 }
+let dayEvs = [];
+$('dayEvents').onclick = e => { const b = e.target.closest('[data-i]'); if (b && dayEvs[+b.dataset.i]) openFest(dayEvs[+b.dataset.i]); };
 function noteCount() { $('noteCnt').textContent = $('noteTx').value.length + '/500'; }
 $('noteTx').oninput = noteCount;
 const nid = (s, k) => +s.replace(/-/g, '') * 10 + k;   // e.g. 2027011502 = 2 days before 15/01/2027
@@ -504,7 +531,29 @@ $('hShow').onchange = () => {
 $('hSw').onclick = e => { const b = e.target.closest('.sw'); if (!b) return; calShow[$('hCountry').value] = b.dataset.c; saveShow(); drawHol(); };
 $('hYears').onclick = e => { const b = e.target.closest('.chip'); if (!b) return; hYear = b.dataset.y; drawHol(); };
 $('hShown').onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; $('hCountry').value = b.dataset.c; drawHol(); };
-$('hList').onclick = e => { const b = e.target.closest('[data-d]'); if (!b) return; calSel = b.dataset.d < todayIso() ? todayIso() : b.dataset.d; calMonth = calSel.slice(0, 7); show('cal'); };
+let holShown = [];
+$('hList').onclick = e => { const b = e.target.closest('[data-i]'); if (b && holShown[+b.dataset.i]) openFest(holShown[+b.dataset.i]); };
+const daysTo = s => Math.round((new Date(...parts(s).map((v, i) => i === 1 ? v - 1 : v)) - new Date(...parts(todayIso()).map((v, i) => i === 1 ? v - 1 : v))) / 864e5);
+// festival page: picture, dates, countdown, lunar date, note
+let festEv = null;
+function openFest(e) {
+  festEv = e;
+  const t = todayIso(), k = daysTo(e[2]), [y, m, d] = parts(e[2]), [ld, lm, ly, leap] = Lunar.solar2lunar(d, m, y, 7);
+  $('fHero').style.backgroundImage = PDArt.forEvent(e);
+  $('fCountry').innerHTML = `<i style="background:${esc(calShow[e[0]] || (PDArt.FLAG[e[0]] || ['#999'])[0])}"></i>${esc(CNAME[e[0]] || e[0])}`;
+  $('fTitle').textContent = e[1];
+  $('fCount').textContent = e[3] < t ? 'Đã qua' : e[2] <= t ? 'Đang diễn ra' : k === 1 ? 'Ngày mai' : 'Còn ' + k + ' ngày';
+  $('fWhen').textContent = e[2] === e[3] ? `${WD[wdOf(e[2])]}, ${dmy(e[2])}` : `Từ ${WD[wdOf(e[2])].toLowerCase()} ${dmy(e[2])} đến ${WD[wdOf(e[3])].toLowerCase()} ${dmy(e[3])}, ${spanDays(e)} ngày`;
+  $('fLunar').textContent = `Âm lịch ngày bắt đầu: ${ld}/${lm}${leap ? ' nhuận' : ''} năm ${Lunar.canChiYear(ly)}`;
+  $('fNote').textContent = e[4] || '';
+  $('fNote').hidden = !e[4];
+  $('fest').hidden = false;
+}
+const closeFest = () => { $('fest').hidden = true; };
+$('fest').onclick = e => { if (e.target.closest('[data-close]')) closeFest(); };
+$('fCal').onclick = () => { const e = festEv; closeFest(); calSel = e[2] < todayIso() ? todayIso() : e[2]; calMonth = calSel.slice(0, 7); show('cal'); };
+$('fNoteBtn').onclick = () => { const e = festEv; closeFest(); calSel = e[2] < todayIso() ? todayIso() : e[2]; calMonth = calSel.slice(0, 7); show('cal'); setTimeout(() => { $('noteTx').scrollIntoView({block: 'center'}); $('noteTx').focus(); }, 300); };
+window.__openFest = openFest;
 function drawHol() {
   const c = $('hCountry').value, col = calShow[c], t = todayIso();
   $('hShow').checked = !!col;
@@ -512,7 +561,8 @@ function drawHol() {
   $('hYears').innerHTML = [['next', 'Sắp tới'], ['2027', '2027'], ['2028', '2028'], ['2029', '2029'], ['2030', '2030'], ['all', 'Tất cả']].map(([k, n]) => `<button class="chip" data-y="${k}" aria-pressed="${k === hYear}">${n}</button>`).join('');
   const list = HOL.ev.filter(e => e[0] === c && (hYear === 'all' || (hYear === 'next' ? e[3] >= t : (e[2].startsWith(hYear) || e[3].startsWith(hYear)))));
   const shown = hYear === 'next' ? list.slice(0, 40) : list;
-  $('hList').innerHTML = shown.map(e => `<button class="hrow${e[3] < t ? ' past' : ''}" data-d="${e[2]}"><i style="background:${esc(col || '#9e9e9e')}"></i><div><b>${esc(e[1])}</b><span>${WD[wdOf(e[2])]} ${rangeTxt(e)}${e[2] !== e[3] ? ' · ' + spanDays(e) + ' ngày' : ''}</span>${e[4] ? `<span class="hn">${esc(e[4])}</span>` : ''}</div></button>`).join('')
+  holShown = shown;
+  $('hList').innerHTML = shown.map((e, i) => { const k = daysTo(e[2]); return `<button class="hrow${e[3] < t ? ' past' : ''}" data-i="${i}" data-d="${e[2]}"><span class="thumb" style="background-image:${PDArt.forEvent(e)};--cc:${esc(col || 'transparent')}"></span><div><b>${esc(e[1])}</b><span class="when">${WD[wdOf(e[2])]} ${rangeTxt(e)}${e[2] !== e[3] ? ', ' + spanDays(e) + ' ngày' : ''}${k > 0 && k <= 30 ? `<span class="soon">còn ${k} ngày</span>` : e[2] <= t && e[3] >= t ? '<span class="soon">đang diễn ra</span>' : ''}</span>${e[4] ? `<span class="hn">${esc(e[4])}</span>` : ''}</div></button>`; }).join('')
     || '<div class="empty">Không có sự kiện trong khoảng này.</div>';
   $('hCount').textContent = list.length + ' sự kiện' + (hYear === 'next' && list.length > 40 ? ', hiện 40 sự kiện gần nhất' : '');
   $('hShown').innerHTML = Object.keys(calShow).length ? Object.entries(calShow).map(([cc, cl]) => `<button class="tag" data-c="${cc}"><i style="background:${esc(cl)}"></i>${esc(CNAME[cc] || cc)}</button>`).join('') : '<span class="note">Chưa chọn nước nào.</span>';
@@ -646,10 +696,15 @@ function stopClockTick() { clearInterval(clockT); clockT = null; }
 function drawWc() {
   const now = Date.now(), hp = CK.parts(now, HOME), ho = CK.offsetMin(now, HOME);
   const pill = p => { const st = CK.status(p); return `<span class="st ${st[0]}">${st[1]}</span>`; };
-  let h = `<div class="wcrow"><b>${esc(homeName)}</b><span class="t">${CK.hm(hp)}</span><span class="m">Giờ của bạn, ${WD[hp.wd].toLowerCase()} ${hp.d}/${hp.m} ${pill(hp)}</span></div>`;
+  const skyc = p => {   // night, dawn, day, dusk
+    const h = p.h + p.mi / 60;
+    const [g1, g2, sun, sx, sy] = h < 5 || h >= 21 ? ['#0b1640', '#26346e', '#f5f0c8', 22, 8] : h < 8 ? ['#ff9a6b', '#ffd59e', '#fff2a8', 8, 22] : h < 17 ? ['#4fb3ff', '#bfe6ff', '#ffe066', 20, 6] : ['#7b4bb5', '#ff8a65', '#ffd08a', 22, 22];
+    return `<span class="skyc" style="background:linear-gradient(${g1},${g2})"><i style="background:${sun};left:${sx}px;top:${sy}px${h < 5 || h >= 21 ? ';box-shadow:-4px -2px 0 0 ' + g1 + ' inset' : ''}"></i></span>`;
+  };
+  let h = `<div class="wcrow">${skyc(hp)}<b>${esc(homeName)}</b><span class="t">${CK.hm(hp)}</span><span class="m">Giờ của bạn, ${WD[hp.wd].toLowerCase()} ${hp.d}/${hp.m} ${pill(hp)}</span></div>`;
   h += wcSel.map(id => {
     const c = cityOf(id), p = CK.parts(now, c[2]), dw = CK.dayWord(p, hp);
-    return `<div class="wcrow"><b>${esc(c[1])}</b><span class="t">${CK.hm(p)}</span><span class="m">${CK.diffText(CK.offsetMin(now, c[2]) - ho)}${dw ? ', ' + dw : ''} ${pill(p)} <button class="x" data-rm="${id}">Bỏ</button></span></div>`;
+    return `<div class="wcrow">${skyc(p)}<b>${esc(c[1])}</b><span class="t">${CK.hm(p)}</span><span class="m">${CK.diffText(CK.offsetMin(now, c[2]) - ho)}${dw ? ', ' + dw : ''} ${pill(p)} <button class="x" data-rm="${id}">Bỏ</button></span></div>`;
   }).join('');
   $('wcList').innerHTML = h;
   $('wcAdd').innerHTML = '<option value="">Chọn thành phố…</option>' + CK.CITIES.filter(c => !wcSel.includes(c[0]) && c[2] !== HOME).map(c => `<option value="${c[0]}">${esc(c[1])}</option>`).join('');

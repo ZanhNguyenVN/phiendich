@@ -7,10 +7,10 @@
 <link rel="stylesheet" href="fonts.css">
 <style>
 /* Night-indigo booth, jade seal, moon gold. Be Vietnam Pro for reading, Bricolage Grotesque for titles and numbers. */
-:root{color-scheme:light dark;--bg:#edf0f6;--card:#fff;--card2:#f4f6fa;--ink:#141b30;--mute:#5a6582;--line:#d8dee9;--jade:#0b8467;--onjade:#fff;--jadeSoft:#d9f1e9;--gold:#9d6f0c;--goldSoft:#f5ead0;--bad:#c42d3a;--night:#131b32;--night2:#1d2746;--nline:#34416b;--nink:#eef1fa;--nmute:#a5aecb;--seal:#38cba5;--sealDeep:#0d7a60;
+:root{color-scheme:light dark;--wkbg:#f3f1fb;--evA:30;--bg:#edf0f6;--card:#fff;--card2:#f4f6fa;--ink:#141b30;--mute:#5a6582;--line:#d8dee9;--jade:#0b8467;--onjade:#fff;--jadeSoft:#d9f1e9;--gold:#9d6f0c;--goldSoft:#f5ead0;--bad:#c42d3a;--night:#131b32;--night2:#1d2746;--nline:#34416b;--nink:#eef1fa;--nmute:#a5aecb;--seal:#38cba5;--sealDeep:#0d7a60;
 --fui:'Be Vietnam Pro',system-ui,-apple-system,Roboto,sans-serif;--fdisp:'Bricolage Grotesque','Be Vietnam Pro',system-ui,sans-serif}
 /* the dark theme is a media query because older Android WebViews (phones without Google Play) skip the newer colour function */
-@media (prefers-color-scheme:dark){:root{--bg:#0e1427;--card:#172038;--card2:#1e2743;--ink:#e9ecf6;--mute:#97a0bf;--line:#2a3453;--jade:#38cba5;--onjade:#062a20;--jadeSoft:#15392f;--gold:#ebba4f;--goldSoft:#3a311d;--bad:#ff7c84}}
+@media (prefers-color-scheme:dark){:root{--wkbg:#1b2340;--bg:#0e1427;--card:#172038;--card2:#1e2743;--ink:#e9ecf6;--mute:#97a0bf;--line:#2a3453;--jade:#38cba5;--onjade:#062a20;--jadeSoft:#15392f;--gold:#ebba4f;--goldSoft:#3a311d;--bad:#ff7c84}}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%}
 body{background:var(--bg);color:var(--ink);font:400 16px/1.5 var(--fui);overflow-x:clip}
@@ -183,6 +183,83 @@ details.set summary{min-height:48px;display:flex;align-items:center;font-weight:
 .plan div b{font:700 18px var(--fdisp);font-variant-numeric:tabular-nums}
 .sugg{margin-top:12px;font-size:14px;background:var(--card2);border-radius:14px;padding:10px 12px}
 .sugg b{font-weight:600}
+
+/* ---------- more colour and detail ---------- */
+/* the booth: night sky with faint stars and a jade aurora */
+.booth{background:
+  radial-gradient(120% 70% at 50% -12%,rgba(56,203,165,.30),transparent 60%),
+  radial-gradient(70% 60% at 100% 10%,rgba(139,92,246,.28),transparent 65%),
+  radial-gradient(60% 50% at 0% 30%,rgba(236,72,153,.18),transparent 70%),
+  url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cg fill='%23fff'%3E%3Ccircle cx='12' cy='18' r='1' opacity='.7'/%3E%3Ccircle cx='70' cy='9' r='.8' opacity='.5'/%3E%3Ccircle cx='130' cy='30' r='1.2' opacity='.8'/%3E%3Ccircle cx='40' cy='70' r='.7' opacity='.45'/%3E%3Ccircle cx='104' cy='84' r='1' opacity='.6'/%3E%3Ccircle cx='150' cy='120' r='.8' opacity='.5'/%3E%3Ccircle cx='22' cy='132' r='1.1' opacity='.7'/%3E%3Ccircle cx='86' cy='146' r='.7' opacity='.4'/%3E%3C/g%3E%3C/svg%3E"),
+  var(--night)}
+/* each language has its own colour */
+.chip[data-c]::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--lc,#888);margin-right:7px;vertical-align:1px}
+.chip[data-c][aria-pressed=true]{background:var(--lc);border-color:var(--lc);color:#fff}
+.chip[data-c][aria-pressed=true]::before{background:#fff}
+.card.lang{border-left:5px solid var(--lc)}
+.lbadge{display:inline-grid;place-items:center;min-width:28px;height:22px;padding:0 6px;border-radius:7px;background:var(--lc);color:#fff;font:700 12px/1 var(--fui);margin-right:8px;vertical-align:1px}
+/* topics: an emoji and a colour each */
+#phGroups .chip{padding-left:10px}
+#phGroups .chip .em{font-size:16px;margin-right:6px;vertical-align:-1px}
+#phGroups .chip[aria-pressed=true]{background:var(--gc);border-color:var(--gc);color:#fff}
+.card.topic{border-left:5px solid var(--gc)}
+/* game: faction colours, tier badges */
+.card.fac{border-left:5px solid var(--fc)}
+.tier{display:inline-block;border-radius:7px;padding:1px 8px;font:700 12px/1.6 var(--fui);color:#fff;background:var(--tc);margin-right:6px}
+#dFacs .chip[data-fac][aria-pressed=true]{background:var(--fc,var(--ink));border-color:var(--fc,var(--ink));color:#fff}
+/* bottom bar: each tab its own colour */
+nav button[data-v=tr]{--tab:#14b88a}nav button[data-v=ph]{--tab:#3b82f6}nav button[data-v=cal]{--tab:#ef4444}nav button[data-v=gm]{--tab:#8b5cf6}nav button[data-v=wk]{--tab:#f59e0b}
+nav button[aria-current=true] span{background:color-mix(in srgb,var(--tab) 18%,transparent);color:var(--tab)}
+@supports not (background:color-mix(in srgb,red 10%,transparent)){nav button[aria-current=true] span{background:var(--card2)}}
+/* calendar: month picture, coloured days */
+.mban{display:block;width:100%;height:104px;margin:12px 0 2px;border:0;border-radius:20px;padding:0;background-size:cover;background-position:center;position:relative;overflow:hidden;text-align:start;color:#fff}
+.mban::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(8,12,28,.72),rgba(8,12,28,.15) 70%)}
+.mban-t{position:absolute;left:16px;bottom:12px;right:16px;z-index:1;display:grid;gap:2px}
+.mban-t b{font:800 26px/1.05 var(--fdisp);letter-spacing:-.02em}
+.mban-t span{font-size:13px;font-weight:600;opacity:.95}
+.cd{position:relative;overflow:hidden}
+.cd.wk{background:var(--wkbg)}
+.cd.lfull:not(.ev),.cd.lnew:not(.ev){background:var(--goldSoft)}
+.cd.ev{background:linear-gradient(var(--evbg),var(--evbg)),var(--card);box-shadow:inset 0 3px 0 var(--evc)}
+.cd.past{opacity:.45}
+.cd.today{border:2px solid var(--gold)}
+.cd.sel{background:var(--jade)!important;box-shadow:none}
+.legend .sq{width:12px;height:12px;border-radius:4px;display:inline-block;flex:none}
+.dayart{height:96px;margin:-14px -16px 12px;border-radius:20px 20px 0 0;background-size:cover;background-position:center;position:relative}
+.dayart::after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(0deg,var(--card),transparent 55%)}
+.evrow{width:100%;border:0;background:none;color:inherit;text-align:start;padding:0;align-items:center}
+.evrow .thumb{width:44px;height:44px}
+/* festival list: a picture per festival */
+.hrow{align-items:center}
+.thumb{width:56px;height:56px;border-radius:14px;flex:none;background-size:cover;background-position:center;box-shadow:inset 0 -4px 0 var(--cc,transparent)}
+.hrow .when{font-weight:600;color:var(--ink)}
+.hrow .soon{display:inline-block;margin-left:6px;font-size:11.5px;font-weight:700;color:var(--jade)}
+/* festival sheet */
+.sheet{position:fixed;inset:0;z-index:20;display:grid;align-items:end}
+.sheet[hidden]{display:none}
+.sheet-bd{position:absolute;inset:0;background:rgba(8,12,28,.55)}
+.sheet-card{position:relative;background:var(--card);border-radius:26px 26px 0 0;max-height:88vh;overflow-y:auto;padding-bottom:calc(18px + env(safe-area-inset-bottom));animation:up .22s ease-out}
+@keyframes up{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
+.fhero{height:230px;background-size:cover;background-position:center;position:relative;border-radius:26px 26px 0 0}
+.fhero::after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(0deg,rgba(8,12,28,.85),rgba(8,12,28,.05) 60%)}
+.fhero-t{position:absolute;left:18px;right:18px;bottom:16px;z-index:1;color:#fff}
+.fhero-t h2{margin:6px 0 0;font:800 26px/1.15 var(--fdisp);letter-spacing:-.02em;color:#fff}
+.fcountry{display:inline-flex;align-items:center;gap:7px;background:rgba(255,255,255,.18);backdrop-filter:blur(6px);border-radius:999px;padding:4px 11px 4px 8px;font-size:13px;font-weight:600}
+.fcountry i{width:10px;height:10px;border-radius:50%}
+.fclose{position:absolute;top:12px;right:12px;z-index:2;width:40px;height:40px;border-radius:50%;border:0;background:rgba(8,12,28,.45);color:#fff;display:grid;place-items:center}
+.fclose svg{width:20px;height:20px}
+.fbody{padding:16px 18px 4px}
+.fcount{font:700 18px/1.3 var(--fdisp);color:var(--jade)}
+.fwhen{font-size:15px;font-weight:600;margin-top:4px}
+.fnote{margin:12px 0 4px;font-size:15px;line-height:1.55}
+/* world clock: a little sky for the time of day */
+.wcrow{grid-template-columns:auto minmax(0,1fr) auto}
+.wcrow .skyc{grid-row:1/span 2;width:38px;height:38px;border-radius:12px;position:relative;overflow:hidden}
+.wcrow .skyc i{position:absolute;width:14px;height:14px;border-radius:50%}
+.wcrow .t{grid-column:3}
+/* work tools: own colours */
+#ocrCam svg{color:#14b88a}#ocrPick svg{color:#3b82f6}
+
 /* narrow phones (360 px and less) */
 @media (max-width:380px){
   .modes button{font-size:13px}
@@ -267,10 +344,12 @@ details.set summary{min-height:48px;display:flex;align-items:center;font-weight:
     <button class="ic" id="calNext" aria-label="Tháng sau"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg></button>
     <button class="link" id="calToday">Hôm nay</button>
   </div>
+  <button class="mban" id="calBanner"><span class="mban-t"><b id="mbMonth"></b><span id="mbEvent"></span></span></button>
   <div class="wdh"><span>T2</span><span>T3</span><span>T4</span><span>T5</span><span>T6</span><span>T7</span><span>CN</span></div>
   <div class="calgrid" id="calGrid"></div>
   <div class="legend" id="calLegend"></div>
   <div class="panel daybox">
+    <div class="dayart" id="dayArt" hidden></div>
     <h3 id="dayTitle"></h3>
     <div class="note" id="dayLunar" style="margin-top:2px"></div>
     <div id="dayEvents"></div>
@@ -360,6 +439,22 @@ details.set summary{min-height:48px;display:flex;align-items:center;font-weight:
 </section>
 
 </main>
+<div class="sheet" id="fest" hidden>
+  <div class="sheet-bd" data-close></div>
+  <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="fTitle">
+    <div class="fhero" id="fHero">
+      <button class="fclose" data-close aria-label="Đóng"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <div class="fhero-t"><span class="fcountry" id="fCountry"></span><h2 id="fTitle"></h2></div>
+    </div>
+    <div class="fbody">
+      <div class="fcount" id="fCount"></div>
+      <div class="fwhen" id="fWhen"></div>
+      <div class="note" id="fLunar" style="margin-top:2px"></div>
+      <p class="fnote" id="fNote"></p>
+      <div class="row"><button class="btn btnj" id="fCal" style="flex:1">Xem trên lịch</button><button class="btn btns" id="fNoteBtn">Ghi chú ngày này</button></div>
+    </div>
+  </div>
+</div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <nav id="nav">
   <button data-v="tr" aria-current="true"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span>Dịch</button>
@@ -379,6 +474,7 @@ details.set summary{min-height:48px;display:flex;align-items:center;font-weight:
 <script src="lunar.js"></script>
 <script src="holidays.js"></script>
 <script src="data.js"></script>
+<script src="art.js"></script>
 <script src="card.js"></script>
 <script src="wclock.js"></script>
 <script src="app.js"></script>

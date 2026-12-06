@@ -108,6 +108,9 @@ async function main() {
   log('RESULT phrase-groups', await ev(`document.querySelectorAll('#phGroups .chip').length + ' groups / ' + document.querySelectorAll('#phTopics .chip').length + ' sub-topics'`));
   await sleep(2500); shot('03-cau-mau');
   await ev(`window.__show('hol')`); await sleep(400); shot('05-le-hoi');
+  await ev(`document.querySelector('#hList .hrow').click()`); await sleep(600); shot('05b-trang-le-hoi');
+  log('RESULT festival-page', await ev(`({open: !document.getElementById('fest').hidden, title: document.getElementById('fTitle').textContent, when: document.getElementById('fCount').textContent + ' | ' + document.getElementById('fWhen').textContent, art: document.getElementById('fHero').style.backgroundImage.length})`));
+  await ev(`document.querySelector('#fest .fclose').click()`); await sleep(300);
   await ev(`window.__show('cal')`); await sleep(400); shot('04-lich');
   await ev(`window.__show('gm')`); await sleep(400); shot('06-game');
   await ev(`window.__show('hi')`); await sleep(400); shot('02-lich-su');
