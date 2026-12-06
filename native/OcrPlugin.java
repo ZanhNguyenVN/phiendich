@@ -1,11 +1,13 @@
 package vn.zanh.phiendich;
 
 import android.content.ActivityNotFoundException;
+import android.content.ComponentName;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.graphics.Rect;
 import android.net.Uri;
 import android.provider.ContactsContract;
+import android.speech.RecognitionService;
 
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
@@ -128,6 +130,19 @@ public class OcrPlugin extends Plugin {
             if (latin != null && !hasCjk(best.getText()) && latin.getText().trim().length() > 0) { best = latin; bestScript = "latin"; }
             call.resolve(result(best, bestScript));
         });
+    }
+
+    /** Whether Google's speech service is installed: the app listens with it when it is (see scripts/patch-plugins.js). */
+    @PluginMethod
+    public void googleSpeech(PluginCall call) {
+        boolean ok = false;
+        try {
+            ComponentName g = ComponentName.unflattenFromString("com.google.android.googlequicksearchbox/com.google.android.voicesearch.serviceapi.GoogleRecognitionService");
+            ok = !getContext().getPackageManager().queryIntentServices(new Intent(RecognitionService.SERVICE_INTERFACE).setComponent(g), 0).isEmpty();
+        } catch (Exception ignored) {}
+        JSObject o = new JSObject();
+        o.put("google", ok);
+        call.resolve(o);
     }
 
     /** Opens the phone's "new contact" screen filled in from a business card. Nothing is saved until the user taps save there. */

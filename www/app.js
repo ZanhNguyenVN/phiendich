@@ -765,6 +765,7 @@ $('cSave').onclick = async () => {
 async function diag() {
   const d = {v: window.PD_VERSION || 'dev', native, sr: !!SR, tts: !!TTS};
   try { d.srAvail = SR ? (await SR.available()).available : null; } catch (e) { d.srAvail = 'ERR ' + ((e && e.message) || e); }
+  try { d.google = OCR ? (await withTimeout(OCR.googleSpeech(), 4000)).google : null; } catch (e) { d.google = null; }
   try { d.voices = TTS ? ((await TTS.getSupportedVoices()).voices || []).length : null; } catch (e) { d.voices = 'ERR ' + ((e && e.message) || e); }
   try { d.enTTS = TTS ? (await TTS.isLanguageSupported({lang: 'en-US'})).supported : null; } catch (e) { d.enTTS = 'ERR ' + ((e && e.message) || e); }
   try { if (TTS) { await withTimeout(TTS.speak({text: 'ok', lang: 'en-US', rate: 1, pitch: 1, volume: 0}), 8000); d.ttsSpeak = 'ok'; } } catch (e) { d.ttsSpeak = 'ERR ' + ((e && e.message) || e); }
@@ -774,7 +775,7 @@ async function diag() {
 }
 function showDiag(d) {
   const ok = x => x === true || (typeof x === 'number' && x > 0) || (typeof x === 'string' && !x.startsWith('ERR'));
-  $('diag').textContent = 'Phiên bản ' + d.v + ' · Micro: ' + (d.sr && d.srAvail === true ? 'sẵn sàng' : 'lỗi (' + d.srAvail + ')') + ' · Giọng đọc: ' + (d.tts && ok(d.voices) ? d.voices + ' giọng' : 'lỗi (' + d.voices + ')') + ' · Dịch: ' + (ok(d.tr) ? 'được' : 'lỗi (' + d.tr + ')');
+  $('diag').textContent = 'Phiên bản ' + d.v + ' · Micro: ' + (d.sr && d.srAvail === true ? (d.google === false ? 'máy chưa có Google, có thể nghe sai tiếng Việt' : d.google ? 'nghe bằng Google' : 'sẵn sàng') : 'lỗi (' + d.srAvail + ')') + ' · Giọng đọc: ' + (d.tts && ok(d.voices) ? d.voices + ' giọng' : 'lỗi (' + d.voices + ')') + ' · Dịch: ' + (ok(d.tr) ? 'được' : 'lỗi (' + d.tr + ')');
 }
 $('diagBtn').onclick = () => { $('diag').textContent = 'Đang kiểm tra…'; diag().then(showDiag); };
 
