@@ -868,7 +868,7 @@ $('scrBtn').onclick = async () => {
   try {
     const r = await SCR.start({tl: byC($('ocrTrLang').value).g});
     clearTimeout(slow);
-    if (r && r.needs === 'overlay') { await scrRefresh(true); scrSay('Bật "Hiển thị trên ứng dụng khác" (hoặc "Cửa sổ nổi") cho Phiên Dịch trong cài đặt vừa mở, rồi quay lại bấm nút này lần nữa.'); return; }
+    if (r && r.needs === 'overlay') { await scrRefresh(true); scrSay('Máy báo Phiên Dịch chưa được vẽ trên ứng dụng khác. Trong trang vừa mở, bật "Vẽ trên ứng dụng khác" (Xiaomi: mục "Hiển thị cửa sổ bật lên"), rồi Buộc đóng Phiên Dịch, mở lại và bấm Bật. Xem các bước bên dưới để biết máy trả lời gì.'); return; }
     if (r && r.needs === 'capture') { await scrRefresh(true); scrSay('Cần bấm "Bắt đầu" (cho phép ghi màn hình) thì bong bóng mới thấy được chữ để dịch. Bấm nút để thử lại.'); return; }
     // wait for the bubble to come up, then say what happened
     for (let i = 0; i < 10; i++) { await pause(400); await scrRefresh(true); if (scrOn || scrSt.err) break; }
