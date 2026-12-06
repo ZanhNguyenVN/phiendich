@@ -19,6 +19,11 @@ button{cursor:pointer}
 :focus-visible{outline:2.5px solid var(--jade);outline-offset:2px}
 .app{display:flex;flex-direction:column;height:100%;padding-top:env(safe-area-inset-top)}
 main{flex:1;overflow-y:auto;padding:14px 14px 28px}
+/* wallpaper: two penguins on an ice floe under the aurora; it stays still while the page scrolls over it */
+main{background:url(bg/penguin-light.svg) center bottom/cover no-repeat}
+@media (prefers-color-scheme:dark){main{background-image:url(bg/penguin-dark.svg)}}
+/* text that sits right on the wallpaper keeps a soft halo of the page colour, so it reads over the bright ice too */
+main :is(h1,h2,h3,.note,.status,.dsrc,label.f,.chk,.py):not(.card *):not(.panel *):not(.booth *):not(.sheet *){text-shadow:0 0 6px var(--bg),0 0 2px var(--bg)}
 .view{display:none}.view.on{display:block}
 .vh{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:2px 2px 12px;min-height:44px}
 h1{font:800 clamp(24px,7.4vw,29px)/1.1 var(--fdisp);letter-spacing:-.025em;margin:0}
