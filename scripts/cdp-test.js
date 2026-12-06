@@ -82,10 +82,19 @@ async function main() {
   await ev(`document.querySelector('#cards .play') && document.querySelector('#cards .play').click()`);
   await sleep(800);
   log('card speak 0.8s', await state());
+  // holding a speaker button stops reading
+  await ev(`document.querySelector('#cards .play').dispatchEvent(new PointerEvent('pointerdown', {bubbles: true}))`);
+  await sleep(800);
+  log('RESULT hold-stops', await ev(`({on: !!document.querySelector('#cards .play.on'), toast: document.getElementById('toast').textContent})`));
+  await ev(`document.dispatchEvent(new PointerEvent('pointerup', {bubbles: true}))`);
   // 5b) the online voice
   await ev(`(() => { const t = document.getElementById('ttsSrc'); t.value = 'online'; t.dispatchEvent(new Event('change')); const s = document.getElementById('vLang'); s.value = 'vi'; s.dispatchEvent(new Event('change')); document.getElementById('vTest').click(); })()`);
   await sleep(4000);
   log('RESULT online-voice', await ev(`window.__ttsOnline + ' | ' + document.getElementById('toast').textContent`));
+  // each tap on the same speaker reads the text another way
+  const styles = [];
+  for (let i = 0; i < 2; i++) { await ev(`document.getElementById('vTest').click()`); await sleep(1500); styles.push(await ev(`window.__speakStyle() + ' | ' + document.getElementById('toast').textContent`)); await sleep(3500); }
+  log('RESULT speak-styles', styles);
   await ev(`(() => { const t = document.getElementById('ttsSrc'); t.value = 'auto'; t.dispatchEvent(new Event('change')); })()`);
 
   // 6) calendar, lunar date, holidays, note + reminders
@@ -156,6 +165,17 @@ async function main() {
   await ev(`document.getElementById('ocrTr').click()`);
   await sleep(4000);
   log('RESULT ocr-translate', await ev(`document.getElementById('ocrOut').innerText.slice(0, 200)`));
+  // a shop sign: the translation is written over the photo, in place of the Chinese, at the same size
+  await ev(`(() => { const s = document.getElementById('ocrTrLang'); s.value = 'vi'; s.dispatchEvent(new Event('change')); })()`);
+  await ev(`window.__readImage('ocr-sign.png', window.Capacitor.convertFileSrc('/data/data/vn.zanh.phiendich/files/ocr-sign.png'))`);
+  for (let i = 0; i < 30 && (await ev(`window.__pic().state`)) !== 'done'; i++) await sleep(1000);
+  log('RESULT photo-translate', await ev(`JSON.stringify(window.__pic())`));
+  await ev(`document.getElementById('ocrPicBox').scrollIntoView({block: 'start'})`); await sleep(500); shot('07b-anh-dich');
+  await ev(`document.querySelector('#ocrPicBar [data-pv=org]').click()`); await sleep(400); shot('07c-anh-goc');
+  await ev(`document.querySelector('#ocrPicBar [data-pv=tr]').click()`);
+  await ev(`window.__picView.open()`); await sleep(500); shot('07d-anh-toan-man-hinh');
+  log('RESULT photo-view', await ev(`({open: !document.getElementById('picView').hidden, w: document.getElementById('picBig').width})`));
+  await ev(`document.getElementById('picClose').click()`);
   ws.close();
 }
 main().catch(e => { console.log('CDP-TEST ERROR', e && e.message); }).finally(() => process.exit(0));

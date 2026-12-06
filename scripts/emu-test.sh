@@ -4,7 +4,7 @@ set -x
 adb install -r PhienDich-x86_64.apk
 adb shell pm grant vn.zanh.phiendich android.permission.RECORD_AUDIO
 adb shell pm grant vn.zanh.phiendich android.permission.POST_NOTIFICATIONS
-for F in ocr-cn.png ocr-ja.png ocr-ko.png ocr-vi.png ocr-card.png; do
+for F in ocr-cn.png ocr-ja.png ocr-ko.png ocr-vi.png ocr-card.png ocr-sign.png; do
   adb push $F /data/local/tmp/$F
   adb shell "cat /data/local/tmp/$F | run-as vn.zanh.phiendich sh -c 'mkdir -p files && cat > files/$F'"
 done

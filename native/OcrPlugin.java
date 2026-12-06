@@ -3,6 +3,7 @@ package vn.zanh.phiendich;
 import android.content.ActivityNotFoundException;
 import android.content.ContentValues;
 import android.content.Intent;
+import android.graphics.Point;
 import android.graphics.Rect;
 import android.net.Uri;
 import android.provider.ContactsContract;
@@ -75,10 +76,12 @@ public class OcrPlugin extends Plugin {
         return sc;
     }
 
-    private static JSObject result(Text t, String script) {
+    private static JSObject result(Text t, String script, int width, int height) {
         JSArray lines = new JSArray();
         StringBuilder all = new StringBuilder();
+        int bi = -1;
         for (Text.TextBlock b : t.getTextBlocks()) {
+            bi++;
             for (Text.Line l : b.getLines()) {
                 String x = l.getText().trim();
                 if (x.isEmpty()) continue;
@@ -88,6 +91,15 @@ public class OcrPlugin extends Plugin {
                 o.put("h", r != null ? r.height() : 0);
                 o.put("top", r != null ? r.top : 0);
                 o.put("left", r != null ? r.left : 0);
+                o.put("w", r != null ? r.width() : 0);
+                o.put("b", bi);
+                // the four corners, clockwise from top-left, so a tilted line can be covered and rewritten at its angle
+                Point[] cp = l.getCornerPoints();
+                if (cp != null && cp.length == 4) {
+                    JSArray pts = new JSArray();
+                    for (Point p : cp) { pts.put(p.x); pts.put(p.y); }
+                    o.put("pts", pts);
+                }
                 lines.put(o);
                 if (all.length() > 0) all.append('\n');
                 all.append(x);
@@ -97,6 +109,8 @@ public class OcrPlugin extends Plugin {
         res.put("text", all.toString());
         res.put("lines", lines);
         res.put("script", script);
+        res.put("width", width);
+        res.put("height", height);
         return res;
     }
 
@@ -126,7 +140,7 @@ public class OcrPlugin extends Plugin {
             if (best == null) { call.reject("Không đọc được chữ: " + (err != null ? err.getMessage() : "lỗi không rõ")); return; }
             // no Chinese, Japanese or Korean in the best reading: the Latin model reads accents (tiếng Việt, français) better
             if (latin != null && !hasCjk(best.getText()) && latin.getText().trim().length() > 0) { best = latin; bestScript = "latin"; }
-            call.resolve(result(best, bestScript));
+            call.resolve(result(best, bestScript, img.getWidth(), img.getHeight()));
         });
     }
 

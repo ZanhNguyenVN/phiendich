@@ -163,8 +163,24 @@ details.set summary{min-height:48px;display:flex;align-items:center;font-weight:
 .bigacts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .bigbtn{border:1px solid var(--line);background:var(--card);border-radius:20px;min-height:92px;display:grid;justify-items:center;align-content:center;gap:6px;font-weight:600;font-size:15px}
 .bigbtn svg{width:28px;height:28px;color:var(--jade)}
-.shot{display:none;width:100%;max-height:260px;object-fit:contain;border-radius:16px;background:var(--card2);margin-top:12px;border:1px solid var(--line)}
-.shot.on{display:block}
+/* photo with the translation written over it */
+.pic{position:relative;margin-top:12px}
+.pic img,.pic canvas{display:block;width:100%;max-height:64vh;object-fit:contain;border-radius:16px;background:var(--card2);border:1px solid var(--line)}
+.pic img[hidden],.pic canvas[hidden]{display:none}
+.pic-bar{display:flex;gap:8px;align-items:center;margin-top:8px}
+.pic-bar[hidden]{display:none}
+.pic-bar .seg{flex:1;margin:0}
+.pic-busy{position:absolute;left:10px;top:10px;background:rgba(8,12,28,.72);color:#fff;font-size:13px;font-weight:600;border-radius:999px;padding:6px 12px}
+.pic-busy[hidden]{display:none}
+.pview{position:fixed;inset:0;z-index:30;background:#05070d;touch-action:none;overflow:hidden}
+.pview[hidden]{display:none}
+.pview canvas{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
+.pview-bar{position:absolute;left:12px;right:12px;top:calc(10px + env(safe-area-inset-top));display:flex;gap:10px;align-items:center}
+.pview-bar .seg{flex:1;margin:0;background:rgba(20,27,48,.8);border-color:rgba(255,255,255,.15)}
+.pview-bar .seg button{color:#c9d0e6}
+.pview-bar .seg button[aria-pressed=true]{background:#fff;color:#141b30}
+.pview-bar .fclose{position:static;flex:none}
+.pview-hint{position:absolute;left:0;right:0;bottom:calc(16px + env(safe-area-inset-bottom));text-align:center;color:#a5aecb;font-size:13px}
 .fields{display:grid;gap:10px;margin-top:10px}
 .wcrow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 12px;padding:12px 0;border-top:1px solid var(--line)}
 .wcrow:first-of-type{border-top:0}
@@ -409,7 +425,15 @@ nav button[aria-current=true] span{background:color-mix(in srgb,var(--tab) 18%,t
     </div>
     <label class="f" style="margin-top:12px">Loại chữ trong ảnh
       <select id="ocrScript"><option value="auto">Tự nhận (Trung, Nhật, Hàn, Anh, Việt…)</option><option value="zh">Chữ Trung</option><option value="ja">Chữ Nhật</option><option value="ko">Chữ Hàn</option><option value="latin">Chữ Latin (Anh, Việt, Pháp…)</option></select></label>
-    <img class="shot" id="ocrImg" alt="Ảnh vừa quét">
+    <div class="pic" id="ocrPicBox" hidden>
+      <img id="ocrImg" alt="Ảnh vừa quét">
+      <canvas id="ocrPic" role="img" aria-label="Ảnh với bản dịch viết đè lên chữ gốc" hidden></canvas>
+      <div class="pic-bar" id="ocrPicBar" hidden>
+        <div class="seg"><button data-pv="tr" aria-pressed="true">Bản dịch</button><button data-pv="org" aria-pressed="false">Ảnh gốc</button></div>
+        <button class="ic" id="ocrZoom" aria-label="Xem ảnh toàn màn hình"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg></button>
+      </div>
+      <div class="pic-busy" id="ocrPicBusy" hidden>Đang dịch trên ảnh…</div>
+    </div>
     <div class="note" id="ocrStatus">Chụp tài liệu, biển báo, thực đơn hoặc danh thiếp. App đọc chữ ngay trên máy, không cần mạng.</div>
     <textarea class="ta" id="ocrText" rows="6" placeholder="Chữ đọc được hiện ở đây, bạn sửa lại được" style="margin-top:10px"></textarea>
     <div class="row"><button class="btn btns" id="ocrCopy">Chép chữ</button><select id="ocrTrLang" aria-label="Dịch sang" style="flex:1"></select><button class="btn btnj" id="ocrTr">Dịch</button></div>
@@ -476,6 +500,11 @@ nav button[aria-current=true] span{background:color-mix(in srgb,var(--tab) 18%,t
     </div>
   </div>
 </div>
+<div class="pview" id="picView" hidden role="dialog" aria-modal="true" aria-label="Ảnh toàn màn hình">
+  <canvas id="picBig"></canvas>
+  <div class="pview-bar"><div class="seg"><button data-pv="tr" aria-pressed="true">Bản dịch</button><button data-pv="org" aria-pressed="false">Ảnh gốc</button></div><button class="fclose" id="picClose" aria-label="Đóng"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="pview-hint">Chụm hai ngón để phóng to, chạm hai lần để phóng nhanh</div>
+</div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <nav id="nav">
   <button data-v="tr" aria-current="true"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span>Dịch</button>
@@ -502,6 +531,7 @@ nav button[aria-current=true] span{background:color-mix(in srgb,var(--tab) 18%,t
 <script src="story/s3.js"></script>
 <script src="story/s4.js"></script>
 <script src="card.js"></script>
+<script src="ocrpic.js"></script>
 <script src="wclock.js"></script>
 <script src="app.js"></script>
 </body>

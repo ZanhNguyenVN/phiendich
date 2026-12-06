@@ -35,3 +35,22 @@ page('ocr-card.png', [
     ('Email: anh.nguyen@anphat.com.vn', latin(40)),
     ('www.anphat.com.vn', latin(40)),
 ], h=820)
+
+# a shop sign for the translated photo: red banner, menu, two-line notice, a sticker tilted 8 degrees
+import math
+W, H = 1200, 960
+im = Image.new('RGB', (W, H), (246, 238, 220)); d = ImageDraw.Draw(im)
+for y in range(H):
+    d.line([(0, y), (W, y)], fill=(246 - y // 40, 238 - y // 40, 220 - y // 35))
+bold = lambda size: font('/usr/share/fonts/**/NotoSansCJK-Bold.ttc', size, 2)
+d.rectangle([0, 0, W, 210], fill=(170, 28, 36))
+d.text((80, 50), '欢迎光临', font=bold(110), fill=(255, 236, 200))
+for y, a, b in [(290, '牛肉粉', '45元'), (400, '冰咖啡', '25元')]:
+    d.text((90, y), a, font=cjk(64, 2), fill=(70, 40, 20)); d.text((820, y), b, font=cjk(64, 2), fill=(70, 40, 20))
+d.text((90, 560), '本店营业时间为早上八点', font=cjk(46, 2), fill=(90, 60, 40))
+d.text((90, 630), '至晚上十点，欢迎再来', font=cjk(46, 2), fill=(90, 60, 40))
+st = Image.new('RGBA', (420, 170), (0, 0, 0, 0)); sd = ImageDraw.Draw(st)
+sd.rounded_rectangle([0, 0, 419, 169], 26, fill=(30, 90, 200, 255))
+sd.text((60, 30), '今日特价', font=bold(80), fill=(255, 255, 255, 255))
+rot = st.rotate(8, expand=True, resample=Image.BICUBIC); im.paste(rot, (700, 720), rot)
+im.save('ocr-sign.png'); print('made ocr-sign.png')

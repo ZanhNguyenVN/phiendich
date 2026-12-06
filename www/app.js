@@ -51,6 +51,7 @@ async function mymem(text, sl, tl) {
 }
 const pause = ms => new Promise(r => setTimeout(r, ms));
 async function translate(text, sl, tl) {
+  if (window.__trHook) return window.__trHook(text, sl, tl);   // test stand-in, never set in the app
   const errs = [];
   const tries = [() => gtrans(text, sl, tl), async () => { await pause(700); return gtrans(text, sl, tl); }, () => gdict(text, sl, tl)];
   if (sl !== 'auto') tries.push(() => mymem(text, sl, tl));
@@ -99,13 +100,14 @@ async function onlineClip(part, lang) {
   if (!r || r.status !== 200 || !r.data) throw new Error('máy chủ giọng đọc trả về ' + (r && r.status));
   return 'data:audio/mpeg;base64,' + r.data;
 }
-async function speakOnline(text, lang, rate) {
+async function speakOnline(text, lang, rate, keepPitch = true) {
   window.__ttsOnline = 'loading';
   for (const part of ttsChunks(text)) {
     const src = await onlineClip(part, lang);
     const stopped = await new Promise((res, rej) => {
       const a = new Audio(src);
-      a.playbackRate = Math.min(1.5, Math.max(0.6, rate));
+      a.preservesPitch = keepPitch;   // false: a slower clip also sounds deeper, a faster one higher
+      a.playbackRate = Math.min(1.6, Math.max(0.5, rate));
       onlineStop = () => { a.pause(); res(true); };
       a.onplaying = () => { window.__ttsOnline = 'playing'; };
       a.onended = () => res(false);
@@ -122,8 +124,29 @@ async function stopSpeak() {
   if (onlineStop) { try { onlineStop(); } catch (e) {} onlineStop = null; }
   try { TTS ? await withTimeout(TTS.stop(), 1500) : speechSynthesis.cancel(); } catch (e) {}
 }
+/* each tap on the same speaker button reads the text a different way; holding the button stops reading */
+const STYLES = [
+  {n: 'bình thường'},
+  {n: 'chậm, rõ từng chữ', rate: 0.62},
+  {n: 'giọng khác', other: true},
+  {n: 'giọng cao, nhanh hơn', rate: 1.15, pitch: 1.3}
+];
+let lastSay = {key: '', n: 0, t: 0}, altTurn = {};
+// another voice of the same language on this phone; Google voices with the same speaker code sound the same
+function otherVoice(lang, cur) {
+  const spk = v => String(v.name || v.voiceURI || '').toLowerCase().replace(/-(local|network)$/, '');
+  const list = voices.map((v, i) => ({v, i})).filter(x => langMatch(x.v, lang));
+  const seen = new Set([cur >= 0 ? spk(voices[cur]) : '']), alts = [];
+  for (const x of list) { const k = spk(x.v); if (!seen.has(k) && !/-language$/.test(k)) { seen.add(k); alts.push(x); } }
+  // with the phone's default voice we cannot tell which one it is, so ask for two others to be sure one differs
+  if (alts.length < (cur >= 0 ? 1 : 2)) return -1;
+  altTurn[lang.c] = ((altTurn[lang.c] || 0) + 1) % alts.length;
+  return alts[altTurn[lang.c]].i;
+}
 async function speak(text, lang, id) {
-  if (playing === id) { stopSpeak(); toast('Đã dừng đọc'); return; }
+  const key = id + '|' + text, now = Date.now();
+  const n = key === lastSay.key && now - lastSay.t < 600000 ? (lastSay.n + 1) % STYLES.length : 0;
+  lastSay = {key, n, t: now};
   if (listening) resetMic('Đã dừng nghe để đọc');
   await stopSpeak();
   const src = $('ttsSrc').value;   // auto | device | online
@@ -134,23 +157,41 @@ async function speak(text, lang, id) {
     device = sup && (!voices.length || voices.some(v => langMatch(v, lang)));
   }
   if (!device && src === 'device') { toast('Máy chưa có giọng ' + lang.n + '. Chọn nguồn giọng "Tự động" để đọc qua mạng.', true); return; }
-  playing = id; markPlay();
-  toast('Đang đọc ' + lang.n + (device ? '' : ' qua mạng') + '… (không nghe thấy thì tăng âm lượng nhạc/phương tiện)');
-  const rate = +$('rate').value;
+  const st = STYLES[n], base = +$('rate').value;
   const uri = vpref[lang.c];
-  const vi = uri ? voices.findIndex(v => v.voiceURI === uri) : -1;
+  let vi = uri ? voices.findIndex(v => v.voiceURI === uri) : -1;
+  let rate = base * (st.rate || 1), pitch = st.pitch || 1, keep = true, name = st.n;
+  if (st.other) {
+    const alt = device ? otherVoice(lang, vi) : -1;
+    if (alt >= 0) vi = alt;
+    else { name = 'giọng trầm'; pitch = 0.72; rate = base * 0.92; }   // no second voice: same voice, lower
+  }
+  if (!device && pitch !== 1) { keep = false; rate = pitch < 1 ? base * 0.84 : base * 1.16; }   // online clip: pitch only moves with speed
+  playing = id; markPlay();
+  toast('Đang đọc ' + lang.n + (device ? '' : ' qua mạng') + (n ? ', kiểu ' + (n + 1) + '/' + STYLES.length + ': ' + name + '.' : '.') + (n ? ' Bấm lại để đổi kiểu, giữ nút để dừng.' : ' Bấm lại để nghe kiểu khác, giữ nút để dừng. Không nghe thấy thì tăng âm lượng phương tiện.'));
   try {
     if (device) {
-      const opt = {text, lang: lang.t, rate, pitch: 1, volume: 1, category: 'ambient'};
+      const opt = {text, lang: lang.t, rate: Math.max(0.3, rate), pitch, volume: 1, category: 'ambient'};
       if (vi >= 0) opt.voice = vi;
       try { await TTS.speak(opt); }
-      catch (e) { if (src !== 'auto' || playing !== id) throw e; await speakOnline(text, lang, rate); }
-    } else await speakOnline(text, lang, rate);
+      catch (e) { if (src !== 'auto' || playing !== id) throw e; await speakOnline(text, lang, rate, keep); }
+    } else await speakOnline(text, lang, rate, keep);
   } catch (e) {
     if (playing === id) toast('Không đọc được ' + lang.n + ' (' + ((e && e.message) || e) + '). Kiểm tra mạng hoặc tải thêm giọng.', true);
   }
   if (playing === id) { playing = null; markPlay(); }
 }
+window.__speakStyle = () => lastSay.n;
+// hold any speaker button for half a second to stop
+let holdT = null, held = false;
+document.addEventListener('pointerdown', e => {
+  if (!e.target.closest('.play')) return;
+  held = false; clearTimeout(holdT);
+  holdT = setTimeout(() => { if (playing == null) return; held = true; stopSpeak(); toast('Đã dừng đọc'); if (navigator.vibrate) navigator.vibrate(25); }, 500);
+});
+for (const ev of ['pointerup', 'pointercancel']) document.addEventListener(ev, () => clearTimeout(holdT));
+document.addEventListener('click', e => { if (held && e.target.closest('.play')) { held = false; e.stopPropagation(); e.preventDefault(); } }, true);
+document.addEventListener('contextmenu', e => { if (e.target.closest('.play')) e.preventDefault(); });
 function note(t) { $('note').textContent = t; if (t) toast(t); }
 let toastT = null;
 function toast(t, err) { const el = $('toast'); el.textContent = t; el.className = 'toast on' + (err ? ' bad' : ''); clearTimeout(toastT); toastT = setTimeout(() => el.className = 'toast', err ? 6000 : 3000); }
@@ -805,20 +846,34 @@ function fillCard(c) {
   $('cName').value = c.name; $('cCompany').value = c.company; $('cTitle').value = c.title;
   $('cPhone').value = c.phones[0] || ''; $('cEmail').value = c.email; $('cWeb').value = c.web;
 }
-async function readImage(path) {
+let ocrScan = null, ocrTok = 0, picMode = 'tr';
+// shows the photo; resolves when the picture is ready to be drawn on
+function showPhoto(src) {
+  const img = $('ocrImg');
+  $('ocrPicBox').hidden = false; $('ocrPic').hidden = true; $('ocrPicBar').hidden = true; img.hidden = false;
+  return new Promise(res => { img.onload = () => res(true); img.onerror = () => res(false); img.src = src; });
+}
+async function readImage(path, src) {
+  const tok = ++ocrTok;
+  ocrScan = null;
   ocrSay('Đang đọc chữ trong ảnh…');
   $('ocrOut').innerHTML = '';
+  const shown = src ? showPhoto(src) : null;
   try {
     const r = await withTimeout(OCR.recognize({path, script: $('ocrScript').value}), 40000);
     const text = ((r && r.text) || '').trim();
     $('ocrText').value = text;
     if (!text) { $('ocrCard').hidden = true; ocrSay('Không thấy chữ nào. Chụp gần hơn, đủ sáng và giữ máy thẳng.', true); return r; }
-    ocrSay('Đọc được ' + r.lines.length + ' dòng' + (SCRIPTN[r.script] ? ' ' + SCRIPTN[r.script] : '') + '. Sửa lại chỗ sai rồi chép hoặc dịch.');
+    ocrScan = r;
+    ocrSay('Đọc được ' + r.lines.length + ' dòng' + (SCRIPTN[r.script] ? ' ' + SCRIPTN[r.script] : '') + '. Đang dịch, bạn vẫn sửa được chữ rồi bấm Dịch lại.');
     fillCard(PDCard.parse(r.lines));
+    if (shown) await shown;
+    if (tok === ocrTok) ocrTranslate();   // translate right away, on the photo and as text
     return r;
   } catch (e) { ocrSay('Không đọc được chữ: ' + ((e && e.message) || e), true); return null; }
 }
 window.__readImage = readImage;
+window.__scanTest = (scan, src) => { ocrScan = scan; $('ocrText').value = scan.text || ''; return (src ? showPhoto(src) : Promise.resolve()).then(() => ocrTranslate()); };
 async function ocrRun(source) {
   if (!CAM || !OCR) { ocrSay('Quét chữ chỉ dùng được trong app Android.', true); return; }
   if (dict) dictStop();
@@ -829,16 +884,84 @@ async function ocrRun(source) {
     else { const r = await CAM.chooseFromGallery({...size, mediaType: 0, allowMultipleSelection: false, limit: 1}); photo = r && r.results && r.results[0]; }
   } catch (e) { const m = (e && e.message) || String(e); const c = /cancel/i.test(m); ocrSay(c ? 'Đã huỷ, chưa có ảnh nào.' : 'Không mở được camera hoặc thư viện ảnh: ' + m, !c); return; }
   if (!photo || !(photo.uri || photo.webPath)) { ocrSay('Đã huỷ, chưa có ảnh nào.'); return; }
-  if (photo.webPath) { $('ocrImg').src = photo.webPath; $('ocrImg').classList.add('on'); }
-  await readImage(photo.uri || photo.webPath);
+  await readImage(photo.uri || photo.webPath, photo.webPath || (Cap && Cap.convertFileSrc ? Cap.convertFileSrc(photo.uri) : ''));
 }
 $('ocrCam').onclick = () => ocrRun('CAMERA');
 $('ocrPick').onclick = () => ocrRun('PHOTOS');
 $('ocrCopy').onclick = () => { const t = $('ocrText').value.trim(); if (!t) { ocrSay('Chưa có chữ để chép.', true); return; } navigator.clipboard.writeText(t).then(() => toast('Đã chép chữ')).catch(() => toast('Không chép được.', true)); };
 let ocrRes = null;
-$('ocrTr').onclick = async () => {
-  const text = $('ocrText').value.trim(), l = byC($('ocrTrLang').value);
+// the photo with each piece of text replaced by its translation, same place, size and colour
+let picStat = {state: 'none'};
+window.__pic = () => picStat;
+async function drawPic(l, tok) {
+  const img = $('ocrImg');
+  if (!ocrScan || !img.naturalWidth || !window.PDPic) return;
+  const bl = PDPic.blocks(ocrScan), todo = bl.filter(b => b.letters);
+  if (!todo.length) return;
+  picStat = {state: 'busy'}; $('ocrPicBusy').hidden = false;
+  try {
+    const outs = await PDPic.translateAll(todo.map(b => b.text), async t => (await translate(t, 'auto', l.g)).text, (idx, fn) => mapLimit(idx, 2, fn));
+    if (tok !== ocrTok) return;
+    const norm = t => String(t || '').toLowerCase().replace(/[\s.,:;!?'"()-]/g, '');
+    todo.forEach((b, i) => { b.out = outs[i]; b.same = !outs[i] || norm(outs[i]) === norm(b.text); });
+    try { await withTimeout(Promise.all(['500', '600', '700'].map(w => document.fonts.load(w + " 20px 'Be Vietnam Pro'", 'aĂđ'))), 3000); } catch (e) {}
+    const n = PDPic.paint($('ocrPic'), img, ocrScan, bl, l.c);
+    picStat = {state: 'done', pieces: todo.length, written: n, failed: outs.filter(x => !x).length, sample: todo.slice(0, 3).map(b => b.text + ' → ' + (b.out || '?')), stroke: todo.map(b => b.stroke), dbg: todo.map(b => b.dbg)};
+    if (!n) { picStat.state = 'same'; return; }
+    $('ocrPicBar').hidden = false; setPicMode('tr');
+  } catch (e) { picStat = {state: 'error', err: (e && e.message) || String(e)}; }
+  finally { if (tok === ocrTok) $('ocrPicBusy').hidden = true; }
+}
+function setPicMode(m) {
+  picMode = m;
+  $('ocrPic').hidden = m !== 'tr'; $('ocrImg').hidden = m === 'tr';
+  document.querySelectorAll('[data-pv]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.pv === m)));
+  if (!$('picView').hidden) drawBig();
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-pv]'); if (b && !$('ocrPicBar').hidden) setPicMode(b.dataset.pv); });
+// full screen: pinch to zoom, drag to move, double tap to zoom in or out
+let pz = {s: 1, x: 0, y: 0, fit: 1}, ptrs = new Map(), pinch = null, lastTap = 0;
+function drawBig() {
+  const src = picMode === 'tr' ? $('ocrPic') : $('ocrImg'), c = $('picBig');
+  const w = src.width || src.naturalWidth, h = src.height || src.naturalHeight;
+  c.width = w; c.height = h; c.getContext('2d').drawImage(src, 0, 0, w, h);
+}
+function pzApply() { $('picBig').style.transform = `translate(${pz.x}px,${pz.y}px) scale(${pz.s})`; }
+function pzFit() {
+  const c = $('picBig'), W = innerWidth, H = innerHeight;
+  pz.fit = Math.min(W / c.width, H / c.height); pz.s = pz.fit;
+  pz.x = (W - c.width * pz.s) / 2; pz.y = (H - c.height * pz.s) / 2; pzApply();
+}
+function pzZoom(ns, cx, cy) {
+  ns = Math.max(pz.fit, Math.min(pz.fit * 6, ns));
+  pz.x = cx - (cx - pz.x) * ns / pz.s; pz.y = cy - (cy - pz.y) * ns / pz.s; pz.s = ns; pzApply();
+}
+function openPicView() { $('picView').hidden = false; drawBig(); pzFit(); }
+$('ocrZoom').onclick = openPicView;
+$('ocrPic').onclick = openPicView;
+$('picClose').onclick = () => { $('picView').hidden = true; };
+const pv = $('picView');
+pv.addEventListener('pointerdown', e => {
+  if (e.target.closest('.pview-bar')) return;
+  pv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+  if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = {d: Math.hypot(a[0] - b[0], a[1] - b[1]), s: pz.s}; }
+  if (ptrs.size === 1) { const t = Date.now(); if (t - lastTap < 300) pzZoom(pz.s > pz.fit * 1.5 ? pz.fit : pz.fit * 2.5, e.clientX, e.clientY); lastTap = t; }
+});
+pv.addEventListener('pointermove', e => {
+  if (!ptrs.has(e.pointerId)) return;
+  const old = ptrs.get(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+  if (ptrs.size === 2 && pinch) {
+    const [a, b] = [...ptrs.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+    pzZoom(pinch.s * d / pinch.d, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
+  } else if (ptrs.size === 1) { pz.x += e.clientX - old[0]; pz.y += e.clientY - old[1]; pzApply(); }
+});
+for (const ev of ['pointerup', 'pointercancel']) pv.addEventListener(ev, e => { ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null; });
+window.__picView = {open: openPicView, zoom: pzZoom};
+$('ocrTr').onclick = () => ocrTranslate();
+async function ocrTranslate() {
+  const text = $('ocrText').value.trim(), l = byC($('ocrTrLang').value), tok = ocrTok;
   if (!text) { ocrSay('Chưa có chữ để dịch. Chụp hoặc chọn ảnh trước.', true); return; }
+  const pic = drawPic(l, tok);
   $('ocrOut').innerHTML = '<div class="skel"></div>';
   const chunks = []; let curc = '';
   for (const line of text.split('\n')) { if ((curc + '\n' + line).length > 900 && curc) { chunks.push(curc); curc = line; } else curc = curc ? curc + '\n' + line : line; }
@@ -847,10 +970,13 @@ $('ocrTr').onclick = async () => {
     const parts = [];
     for (const c of chunks) parts.push(await translate(c, 'auto', l.g));
     ocrRes = {text: parts.map(x => x.text).join('\n'), roman: parts.map(x => x.roman).filter(Boolean).join(' '), lang: l};
+    if (tok !== ocrTok) return;
     $('ocrOut').innerHTML = `<div class="card"><div class="lg">${esc(l.n)}</div><div class="tx" style="white-space:pre-line">${esc(ocrRes.text)}</div>${ocrRes.roman ? `<div class="ro"><b>Phiên âm:</b> ${esc(ocrRes.roman)}</div>` : ''}<div class="acts"><button class="ic play" data-id="o0" aria-label="Đọc to">${SPK}</button><button class="ic cp" aria-label="Sao chép">${CPY}</button></div></div>`;
     markPlay();
-  } catch (e) { $('ocrOut').innerHTML = ''; ocrSay('Dịch chưa được. Kiểm tra mạng rồi thử lại.', true); }
-};
+    await pic;
+    if (tok === ocrTok) ocrSay(picStat.state === 'done' ? 'Đã viết bản dịch lên ảnh. Chạm vào ảnh để phóng to; bấm "Ảnh gốc" để so với chữ gốc.' : picStat.state === 'same' ? 'Chữ trong ảnh đã là ' + l.n + ', không cần dịch lên ảnh.' : 'Đã dịch. Bạn sửa chữ ở ô trên rồi bấm Dịch lại nếu cần.');
+  } catch (e) { if (tok === ocrTok) { $('ocrOut').innerHTML = ''; ocrSay('Dịch chưa được. Kiểm tra mạng rồi thử lại.', true); } }
+}
 $('ocrOut').onclick = e => {
   const b = e.target.closest('button'); if (!b || !ocrRes) return;
   if (b.classList.contains('play')) speak(ocrRes.text, ocrRes.lang, 'o0');

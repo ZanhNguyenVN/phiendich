@@ -80,5 +80,25 @@ f = ST.find('KR', 'Tết Chuseok (Trung thu)');
 eq('Chuseok is its own story', f && f.key, 'chuseok');
 eq('Mid-Autumn in Singapore has a note', !!ST.find('SG', 'Tết Trung Thu').note, true);
 
-if (fails) { console.log(fails + ' failed'); process.exit(1); }
-console.log('all passed');
+// translated photo: lines grouped into blocks, tilt measured, one request per photo unless lines come back wrong
+const PIC = require('../www/ocrpic.js');
+const scan = {width: 1000, height: 800, lines: [
+  {text: '本店营业时间为早上八点', b: 0, pts: [90, 560, 600, 560, 600, 606, 90, 606]},
+  {text: '至晚上十点', b: 0, pts: [90, 630, 330, 630, 330, 676, 90, 676]},
+  {text: 'Open every', b: 1, pts: [100, 100, 300, 100, 300, 130, 100, 130]},
+  {text: 'day', b: 1, pts: [100, 140, 160, 140, 160, 170, 100, 170]},
+  {text: '今日特价', b: 2, pts: [700, 760, 1017, 715, 1029, 801, 712, 846]}
+]};
+const B = PIC.blocks(scan);
+eq('blocks from the reader', B.map(b => b.text), ['本店营业时间为早上八点至晚上十点', 'Open every day', '今日特价']);
+eq('tilted sticker angle about -8 degrees', Math.round(B[2].a * 180 / Math.PI), -8);
+(async () => {
+  let calls = 0;
+  const ok = await PIC.translateAll(['a', 'b', 'c'], async t => { calls++; return t.toUpperCase(); }, async (idx, fn) => { for (const i of idx) await fn(i); });
+  eq('pieces translated in one request', [ok, calls], [['A', 'B', 'C'], 1]);
+  calls = 0;
+  const merged = await PIC.translateAll(['a', 'b'], async t => { calls++; return t.includes('\n') ? 'AB' : t.toUpperCase(); }, async (idx, fn) => { for (const i of idx) await fn(i); });
+  eq('lines merged by the translator: one by one instead', [merged, calls], [['A', 'B'], 3]);
+  if (fails) { console.log(fails + ' failed'); process.exit(1); }
+  console.log('all passed');
+})();
