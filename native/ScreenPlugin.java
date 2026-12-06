@@ -232,10 +232,14 @@ public class ScreenPlugin extends Plugin {
         if (Build.VERSION.SDK_INT >= 30 && !"rec".equals(mode)) {
             if (a != null) {
                 ScreenService.trace(getContext(), "bấm bật (Trợ năng)");
-                String err = a.startBubble(tl);
-                r.put("ok", err == null); r.put("how", "a11y");
-                if (err != null) r.put("err", err);
-                call.resolve(r);
+                // windows and the web page are made on the main thread (plugin calls run on a background thread)
+                new Handler(Looper.getMainLooper()).post(() -> {
+                    String err = a.startBubble(tl);
+                    JSObject rr = new JSObject();
+                    rr.put("ok", err == null); rr.put("how", "a11y");
+                    if (err != null) rr.put("err", err);
+                    call.resolve(rr);
+                });
                 return;
             }
             // not turned on yet: remember the wish; the bubble comes up by itself as soon as it is turned on
@@ -309,7 +313,7 @@ public class ScreenPlugin extends Plugin {
     public void stop(PluginCall call) {
         prefs().edit().putBoolean("a11yOn", false).apply();
         ScreenA11yService a = ScreenA11yService.instance;
-        if (a != null) a.stopBubble();
+        if (a != null) new Handler(Looper.getMainLooper()).post(a::stopBubble);
         if (ScreenService.running) getContext().startService(new Intent(getContext(), ScreenService.class).setAction(ScreenService.ACTION_STOP));
         call.resolve();
     }
