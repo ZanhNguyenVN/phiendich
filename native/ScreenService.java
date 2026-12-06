@@ -176,9 +176,8 @@ public class ScreenService extends Service {
         display.setSurface(null);   // nothing is mirrored until the bubble is tapped
     }
 
-    /** The screen as it is now, without the bubble (which is hidden first). Runs on the background thread. */
-    private Bitmap grab(long after) {
-        // the screen turned (or the size changed): mirror at the new size
+    /** Starts mirroring the screen again (at its current size, in case it turned). Runs on the background thread. */
+    private void resume() {
         int oldW = W, oldH = H;
         screenSize();
         if (W != oldW || H != oldH) {
@@ -189,13 +188,18 @@ public class ScreenService extends Service {
             old.close();
         }
         display.setSurface(reader.getSurface());
+    }
+
+    /** The newest frame that came after the bubble was hidden (hiding it changes the screen, so one always comes). */
+    private Bitmap grab(long after) {
         long end = System.currentTimeMillis() + 1500;
+        boolean fresh = false;
         try {
             while (System.currentTimeMillis() < end) {
-                synchronized (lock) { if (last != null && lastAt > after + 120) break; }
-                Thread.sleep(40);
+                synchronized (lock) { if (last != null && lastAt > after + 40) { fresh = true; break; } }
+                Thread.sleep(30);
             }
-            Thread.sleep(60);
+            Thread.sleep(80);   // let a frame still in flight arrive
         } catch (InterruptedException ignored) {}
         Bitmap out = null;
         synchronized (lock) {
@@ -211,6 +215,7 @@ public class ScreenService extends Service {
             }
         }
         display.setSurface(null);
+        Log.i(TAG, "frame " + (out == null ? "none" : out.getWidth() + "x" + out.getHeight() + (fresh ? "" : " (older)")));
         return out;
     }
 
@@ -294,9 +299,16 @@ public class ScreenService extends Service {
         if (busy || overlayOn) return;
         Log.i(TAG, "tap: reading the screen");
         busy = true;
-        final long at = System.currentTimeMillis();
-        bubble.setVisibility(View.INVISIBLE);
-        bg.postDelayed(() -> {
+        // mirror first, then hide the bubble: that change sends a fresh frame without the bubble in it
+        bg.post(() -> { resume(); main.post(() -> {
+            final long at = System.currentTimeMillis();
+            bubble.setVisibility(View.INVISIBLE);
+            bg.postDelayed(() -> capture(at), 30);
+        }); });
+    }
+
+    private void capture(long at) {
+        {
             final Bitmap shot = grab(at);
             main.post(() -> {
                 if (shot == null) { done(); Toast.makeText(this, "Chưa chụp được màn hình, thử lại nhé", Toast.LENGTH_SHORT).show(); return; }
@@ -307,7 +319,7 @@ public class ScreenService extends Service {
                     public void fail(String m) { send(shot, "{\"lines\":[],\"text\":\"\",\"error\":" + JSONObject.quote(m) + "}"); }
                 });
             });
-        }, 120);
+        }
     }
 
     private void send(final Bitmap shot, final String scan) {
