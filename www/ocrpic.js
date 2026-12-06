@@ -7,6 +7,15 @@
   const RTL = ['ar'];
   const med = a => { if (!a.length) return null; const m = a.length >> 1; return [0, 1, 2].map(i => a.map(p => p[i]).sort((x, y) => x - y)[m]); };
   const dist = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+  // the most common colour among samples: a line touching the edge of a banner still gets the banner's colour
+  const mode = a => {
+    if (!a.length) return null;
+    const step = Math.max(1, Math.floor(a.length / 120)), pts = a.filter((_, i) => i % step === 0);
+    let best = null, bn = -1;
+    for (const p of pts) { const n = pts.reduce((t, q) => t + (dist(p, q) < 36 ? 1 : 0), 0); if (n > bn) { bn = n; best = p; } }
+    const near = pts.filter(q => dist(best, q) < 36);
+    return [0, 1, 2].map(i => near.reduce((t, q) => t + q[i], 0) / near.length);
+  };
   const lum = p => (0.299 * p[0] + 0.587 * p[1] + 0.114 * p[2]) / 255;
   const rgb = p => `rgb(${p.map(v => Math.round(v)).join(',')})`;
   const mix = (p, q) => [0, 1, 2].map(i => (p[i] + q[i]) / 2);
@@ -86,12 +95,22 @@
     const dt = Math.max(1, w / 48);
     for (let t = -pad; t <= w + pad; t += dt) for (const o of [-pad, h + pad]) { const p = pt(t, o); if (p) (t < w / 2 ? L : R).push(p); }
     for (let o = 0; o <= h; o += Math.max(1, h / 6)) { const a = pt(-pad, o), b = pt(w + pad, o); if (a) L.push(a); if (b) R.push(b); }
-    const bgL = med(L) || med(R) || [255, 255, 255], bgR = med(R) || bgL, bg = mix(bgL, bgR);
+    const all = mode(L.concat(R)) || [255, 255, 255];
+    let bgL = mode(L) || all, bgR = mode(R) || all;
+    if (dist(bgL, all) > 60) bgL = all; if (dist(bgR, all) > 60) bgR = all;   // one side on another colour: use the main one
+    const bg = mix(bgL, bgR);
+    // the background just above and just below the line, along its length (3 pixels averaged), for gradients
+    const K = 24, rowAt = o => Array.from({length: K + 1}, (_, k) => {
+      const t = -pad + (w + 2 * pad) * k / K, ps = [pt(t, o), pt(t - 1, o), pt(t + 1, o)].filter(Boolean);
+      const c = ps.length ? [0, 1, 2].map(i => ps.reduce((x, p) => x + p[i], 0) / ps.length) : null;
+      return c && dist(c, all) < 60 ? c : (t < w / 2 ? bgL : bgR);
+    });
+    const top = rowAt(-pad), bot = rowAt(h + pad);
     for (let t = w * 0.01; t < w; t += Math.max(1, w / 70)) for (let o = h * 0.12; o < h * 0.9; o += Math.max(1, h / 12)) { const p = pt(t, o); if (p) inside.push(p); }
-    const d = inside.map(p => dist(p, bg)), top = d.slice().sort((x, y) => y - x), cut = top[Math.floor(top.length * 0.15)] || 0;
+    const d = inside.map(p => dist(p, bg)), far = d.slice().sort((x, y) => y - x), cut = far[Math.floor(far.length * 0.15)] || 0;
     const ink0 = inside.filter((p, i) => d[i] >= cut && d[i] > 0);
     let ink = ink0.length ? [0, 1, 2].map(i => ink0.reduce((s, p) => s + p[i], 0) / ink0.length) : null;
-    const strong = top[0] || 0, cov = inside.length ? d.filter(x => x > strong * 0.5).length / inside.length : 0;
+    const strong = far[0] || 0, cov = inside.length ? d.filter(x => x > strong * 0.5).length / inside.length : 0;
     if (!ink || dist(ink, bg) < 70) ink = lum(bg) > 0.55 ? [20, 20, 24] : [255, 255, 255];
     // stroke thickness: short runs of ink across a few rows; thick strokes mean bold type
     const runs = [];
@@ -105,7 +124,7 @@
     }
     runs.sort((x, y) => x - y);
     const stroke = runs.length ? runs[Math.floor(runs.length * 0.4)] / h : 0;
-    return {bgL, bgR, ink, cov, stroke, pad, u, v, w, h};
+    return {bgL, bgR, ink, cov, stroke, pad, u, v, w, h, top, bot, K};
   }
   // paints the photo with every translated piece written over its original; returns how many pieces it wrote
   function paint(canvas, img, scan, bl, tl) {
@@ -119,19 +138,43 @@
     const at = (x, y) => { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || x >= cw || y >= ch) return null; const i = (y * cw + x) * 4; return [px[i], px[i + 1], px[i + 2]]; };
     const todo = bl.filter(b => b.out && !b.same);
     for (const b of todo) for (const sl of b.slots) sl.col = colours(at, sl.c.map(([x, y]) => [x * s, y * s]));
-    // cover the original words, fading into the photo at the edges
+    // take out the original letters: only pixels that are the ink colour, or between ink and background (soft edges),
+    // get the background as it is just above and below at that spot; the rest of the photo stays as it was
+    const segD = (p, a, b) => {
+      const ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], ap = [p[0] - a[0], p[1] - a[1], p[2] - a[2]], L2 = ab[0] ** 2 + ab[1] ** 2 + ab[2] ** 2 || 1;
+      const k = Math.max(0, Math.min(1, (ap[0] * ab[0] + ap[1] * ab[1] + ap[2] * ab[2]) / L2));
+      return Math.hypot(ap[0] - ab[0] * k, ap[1] - ab[1] * k, ap[2] - ab[2] * k);
+    };
+    const outImg = ctx.getImageData(0, 0, cw, ch), o = outImg.data;
     for (const b of todo) for (const sl of b.slots) {
-      const {bgL, bgR, pad, u, v, w, h} = sl.col, p0 = [sl.c[0][0] * s, sl.c[0][1] * s];
-      const P = (t, o) => [p0[0] + u[0] * t + v[0] * o, p0[1] + u[1] * t + v[1] * o];
-      const g = ctx.createLinearGradient(...P(0, 0), ...P(w, 0));
-      g.addColorStop(0, rgb(bgL)); g.addColorStop(1, rgb(bgR));
-      ctx.save();
-      ctx.fillStyle = g; ctx.shadowColor = rgb(mix(bgL, bgR)); ctx.shadowBlur = pad;
-      ctx.beginPath();
-      [P(-pad, -pad), P(w + pad, -pad), P(w + pad, h + pad), P(-pad, h + pad)].forEach((q, i) => i ? ctx.lineTo(...q) : ctx.moveTo(...q));
-      ctx.closePath(); ctx.fill(); ctx.fill();
-      ctx.restore();
+      const {ink, pad, u, v, w, h, top, bot, K} = sl.col, p0 = [sl.c[0][0] * s, sl.c[0][1] * s];
+      const P = (t, q) => [p0[0] + u[0] * t + v[0] * q, p0[1] + u[1] * t + v[1] * q];
+      const cs = [P(-pad, -pad), P(w + pad, -pad), P(w + pad, h + pad), P(-pad, h + pad)];
+      const x0 = Math.max(0, Math.floor(Math.min(...cs.map(c => c[0])))), x1 = Math.min(cw - 1, Math.ceil(Math.max(...cs.map(c => c[0]))));
+      const y0 = Math.max(0, Math.floor(Math.min(...cs.map(c => c[1])))), y1 = Math.min(ch - 1, Math.ceil(Math.max(...cs.map(c => c[1]))));
+      // first mark the letter pixels, then also take their direct neighbours (the faint fringe around each stroke)
+      const bw = x1 - x0 + 1, bh = y1 - y0 + 1, mark = new Uint8Array(bw * bh), bgs = new Float32Array(bw * bh * 3);
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+        const dx = x - p0[0], dy = y - p0[1], t = dx * u[0] + dy * u[1], q = dx * v[0] + dy * v[1];
+        if (t < -pad * 0.5 || t > w + pad * 0.5 || q < -pad * 0.35 || q > h + pad * 0.35) continue;   // the reader's box is tight around the letters
+        const kf = Math.max(0, Math.min(K, (t + pad) / (w + 2 * pad) * K)), k0 = Math.floor(kf), k1 = Math.min(K, k0 + 1), fk = kf - k0;
+        const fq = Math.max(0, Math.min(1, (q + pad) / (h + 2 * pad)));
+        const j = (y - y0) * bw + (x - x0);
+        for (let c = 0; c < 3; c++) bgs[j * 3 + c] = (top[k0][c] * (1 - fk) + top[k1][c] * fk) * (1 - fq) + (bot[k0][c] * (1 - fk) + bot[k1][c] * fk) * fq;
+        const i = (y * cw + x) * 4, p = [px[i], px[i + 1], px[i + 2]], bgc = [bgs[j * 3], bgs[j * 3 + 1], bgs[j * 3 + 2]];
+        mark[j] = dist(p, bgc) < 12 ? 1 : segD(p, ink, bgc) > 64 ? 1 : 2;   // 1 inside the box, 2 a letter pixel
+      }
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+        const j = (y - y0) * bw + (x - x0);
+        if (!mark[j]) continue;
+        const near = mark[j] === 2 || (x > x0 && mark[j - 1] === 2) || (x < x1 && mark[j + 1] === 2) || (y > y0 && mark[j - bw] === 2) || (y < y1 && mark[j + bw] === 2);
+        if (!near) continue;
+        const i = (y * cw + x) * 4;
+        if (mark[j] !== 2 && dist([px[i], px[i + 1], px[i + 2]], [bgs[j * 3], bgs[j * 3 + 1], bgs[j * 3 + 2]]) > 70) continue;   // a neighbour of another colour stays
+        o[i] = bgs[j * 3]; o[i + 1] = bgs[j * 3 + 1]; o[i + 2] = bgs[j * 3 + 2];
+      }
     }
+    ctx.putImageData(outImg, 0, 0);
     // write each translation in the space its original took; a longer translation keeps the original size by
     // running into empty space beside or below it, and only shrinks when there is none
     const nospace = NOSPACE.includes(tl), rtl = RTL.includes(tl), tCJK = ['zh', 'ja', 'ko'].includes(tl);
@@ -212,17 +255,6 @@
         const x = rtl ? X + Wd - mw : centred ? X + (Wd - mw) / 2 : X;
         return {t, x, y: y0 + i * lh, sq, mw};
       });
-      // cover the photo under any part of the translation that runs past the original lines
-      const c0 = cols[0];
-      for (const q of placed) if (q.x + q.mw > X + Wd + 1 || q.y + f * 0.6 > Y + Hd + 1 || q.y - f * 0.6 < Y - 1) {
-        // the colour right around this new line, read from the untouched photo, so the patch does not show
-        const x0 = q.x - c0.pad, x1 = q.x + q.mw + c0.pad, y0 = q.y - lh / 2, y1 = q.y + lh / 2, ring = [];
-        for (let t = 0; t <= 1.0001; t += 0.05) ring.push([x0 + (x1 - x0) * t, y0 - c0.pad], [x0 + (x1 - x0) * t, y1 + c0.pad]);
-        const bg = med(ring.map(([fx, fy]) => back(fx, fy)).filter(Boolean)) || mix(c0.bgL, c0.bgR);
-        ctx.save(); ctx.fillStyle = rgb(bg); ctx.shadowColor = rgb(bg); ctx.shadowBlur = c0.pad;
-        ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
-        ctx.restore();
-      }
       ctx.fillStyle = rgb(ink);
       for (const q of placed) { ctx.save(); ctx.translate(q.x, q.y); ctx.scale(q.sq, 1); ctx.fillText(q.t, 0, 0); ctx.restore(); }
       ctx.restore();
