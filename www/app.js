@@ -406,7 +406,7 @@ function buildDayIndex() {
 buildDayIndex();
 { // month picker from now to Dec 2030
   const opts = []; let [y, m] = parts(CAL_MIN + '-01');
-  while (isoD(y, m, 1).slice(0, 7) <= CAL_MAX) { opts.push(`<option value="${isoD(y, m, 1).slice(0, 7)}">Tháng ${m}/${y}</option>`); m++; if (m > 12) { m = 1; y++; } }
+  while (isoD(y, m, 1).slice(0, 7) <= CAL_MAX) { opts.push(`<option value="${isoD(y, m, 1).slice(0, 7)}">${m}/${y}</option>`); m++; if (m > 12) { m = 1; y++; } }
   $('calJump').innerHTML = opts.join('');
 }
 function setMonth(ym) { calMonth = ym < CAL_MIN ? CAL_MIN : ym > CAL_MAX ? CAL_MAX : ym; drawCal(); }
