@@ -329,7 +329,7 @@ public class ScreenService extends Service {
         int[] l = new int[2]; v.getLocationOnScreen(l);
         double d = differs(l[0], l[1]);
         if (d < 0) return;
-        boolean shows = d < 48;
+        boolean shows = d < 25;   // a shown bubble matches almost exactly (0 on the test phone); a hidden one was 60 and more
         int was = seen;
         if (shows) {
             hidRuns = 0;
