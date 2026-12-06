@@ -89,6 +89,27 @@ public class ScreenService extends Service {
 
     @Override public IBinder onBind(Intent i) { return null; }
 
+    /** Notes one step (or a failure) of the bubble, for the line the app shows under the button. */
+    static void trace(Context c, String step) {
+        Log.i(TAG, "step: " + step);
+        SharedPreferences p = c.getSharedPreferences("pd_screen", Context.MODE_PRIVATE);
+        String t = p.getString("trace", "");
+        String line = new java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(new java.util.Date()) + " " + step;
+        String all = t.isEmpty() ? line : t + "\n" + line;
+        String[] ls = all.split("\n");
+        if (ls.length > 8) all = android.text.TextUtils.join("\n", java.util.Arrays.copyOfRange(ls, ls.length - 8, ls.length));
+        p.edit().putString("trace", all).apply();
+    }
+
+    private void fail(String what, Throwable e) {
+        String m = what + ": " + (e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName());
+        Log.e(TAG, m, e);
+        trace(this, "LỖI " + m);
+        prefs().edit().putString("err", m).apply();
+        try { Toast.makeText(this, "Bong bóng dịch: " + m, Toast.LENGTH_LONG).show(); } catch (Exception ignored) {}
+        stopAll(); stopSelf();
+    }
+
     private SharedPreferences prefs() { return getSharedPreferences("pd_screen", Context.MODE_PRIVATE); }
     private int dp(float v) { return Math.round(v * getResources().getDisplayMetrics().density); }
     private static int overlayType() { return Build.VERSION.SDK_INT >= 26 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY : WindowManager.LayoutParams.TYPE_PHONE; }
@@ -100,26 +121,30 @@ public class ScreenService extends Service {
         if (intent != null && intent.hasExtra("tl")) { tl = intent.getStringExtra("tl"); prefs().edit().putString("tl", tl).apply(); }
         else tl = prefs().getString("tl", "vi");
         if (ACTION_LANG.equals(action)) return START_NOT_STICKY;
-        startInForeground();
+        trace(this, "dịch vụ bắt đầu");
+        prefs().edit().putString("err", "").apply();
+        try { startInForeground(); }
+        catch (Throwable e) { fail("không chạy nền được", e); return START_NOT_STICKY; }
         if (projection == null && intent != null && intent.hasExtra("data")) {
             try {
                 MediaProjectionManager mpm = (MediaProjectionManager) getSystemService(Context.MEDIA_PROJECTION_SERVICE);
                 Intent data = intent.getParcelableExtra("data");
                 projection = mpm.getMediaProjection(intent.getIntExtra("code", 0), data);
+                if (projection == null) throw new IllegalStateException("máy không cho chụp màn hình");
                 projection.registerCallback(new MediaProjection.Callback() {
-                    @Override public void onStop() { main.post(() -> { Log.i(TAG, "projection stopped"); stopAll(); stopSelf(); }); }
+                    @Override public void onStop() { main.post(() -> { trace(ScreenService.this, "máy đã dừng chụp màn hình"); stopAll(); stopSelf(); }); }
                 }, main);
                 setupCapture();
-            } catch (Exception e) {
-                Log.e(TAG, "capture setup failed", e);
-                Toast.makeText(this, "Không bật được chụp màn hình: " + e.getMessage(), Toast.LENGTH_LONG).show();
-                stopAll(); stopSelf(); return START_NOT_STICKY;
-            }
+                trace(this, "đã có quyền chụp màn hình " + W + "x" + H);
+            } catch (Throwable e) { fail("không chụp được màn hình", e); return START_NOT_STICKY; }
         }
-        if (projection == null) { stopAll(); stopSelf(); return START_NOT_STICKY; }
-        showBubble();
-        prepareWeb();
+        if (projection == null) { fail("thiếu quyền chụp màn hình", new IllegalStateException("chưa bấm Bắt đầu")); return START_NOT_STICKY; }
+        try { showBubble(); }
+        catch (Throwable e) { fail("máy chặn cửa sổ nổi (bật quyền Cửa sổ nổi / Hiển thị trên ứng dụng khác)", e); return START_NOT_STICKY; }
+        try { prepareWeb(); }
+        catch (Throwable e) { fail("không tạo được màn hình dịch", e); return START_NOT_STICKY; }
         running = true;
+        trace(this, "bong bóng đã hiện");
         return START_NOT_STICKY;
     }
 

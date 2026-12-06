@@ -843,22 +843,38 @@ $('ocrTrLang').onchange = () => { W('ocrTr', $('ocrTrLang').value); if (scrOn &&
 const SCR = native && CX && CX.registerPlugin ? CX.registerPlugin('Screen') : null;
 let scrOn = false;
 const scrSay = t => { $('scrNote').textContent = t; };
-async function scrRefresh() {
-  if (!SCR) { $('scrBtn').disabled = true; scrSay('Chỉ dùng được trong app Android.'); return; }
-  try { const st = await SCR.status(); scrOn = !!st.running; } catch (e) { scrOn = false; }
+let scrSt = {};
+async function scrRefresh(keepNote) {
+  if (!SCR) { $('scrBtn').disabled = true; $('scrPerm').hidden = true; scrSay('Chỉ dùng được trong app Android.'); return; }
+  try { scrSt = await SCR.status(); } catch (e) { scrSt = {}; }
+  scrOn = !!scrSt.running;
   $('scrBtn').textContent = scrOn ? 'Tắt bong bóng dịch' : 'Bật bong bóng dịch';
   $('scrBtn').className = 'btn ' + (scrOn ? 'btns' : 'btnj');
+  // the last steps, so a screenshot of this panel shows where it stopped
+  $('scrTrace').hidden = !scrSt.trace || scrOn;
+  $('scrTrace').textContent = scrSt.trace ? 'Các bước vừa rồi (' + (scrSt.phone || '') + '):\n' + scrSt.trace : '';
+  if (keepNote) return;
   if (scrOn) scrSay('Bong bóng đang bật, dịch sang ' + byC($('ocrTrLang').value).n + '. Mở app khác rồi chạm chú chim cánh cụt. Kéo bong bóng để dời chỗ; tắt ở đây hoặc trên thanh thông báo.');
+  else if (scrSt.err) scrSay('Chưa bật được: ' + scrSt.err + '. Trên iQOO/vivo: bấm "Mở trang quyền" bên dưới, vào Quyền và bật "Cửa sổ nổi" (hoặc "Hiển thị trên ứng dụng khác"), rồi bấm Bật lại.');
+  else if (scrSt.overlay === false) scrSay('Cần quyền "Hiển thị trên ứng dụng khác" (iQOO/vivo gọi là "Cửa sổ nổi"). Bấm Bật bong bóng dịch để mở cài đặt, bật quyền cho Phiên Dịch rồi quay lại bấm lần nữa.');
+  else scrSay('Đã có quyền hiển thị trên ứng dụng khác. Bấm Bật bong bóng dịch; khi máy hỏi ghi màn hình, chọn "Toàn màn hình" rồi bấm Bắt đầu.');
 }
+$('scrPerm').onclick = () => { if (SCR) SCR.openSettings().catch(() => {}); };
 $('scrBtn').onclick = async () => {
   if (!SCR) return;
   if (scrOn) { await SCR.stop().catch(() => {}); setTimeout(scrRefresh, 400); return; }
+  scrSay('Đang bật… nếu máy hỏi ghi màn hình, chọn "Toàn màn hình" rồi bấm Bắt đầu.');
+  const slow = setTimeout(() => scrSay('Máy chưa trả lời. Nếu không thấy hộp hỏi ghi màn hình, bấm "Mở trang quyền" và kiểm tra quyền Cửa sổ nổi, rồi bấm Bật lại.'), 15000);
   try {
     const r = await SCR.start({tl: byC($('ocrTrLang').value).g});
-    if (r && r.needs === 'overlay') scrSay('Bật "Hiển thị trên ứng dụng khác" cho Phiên Dịch trong cài đặt vừa mở, rồi quay lại bấm nút này lần nữa.');
-    else if (r && r.needs === 'capture') scrSay('Cần bấm "Bắt đầu" (cho phép ghi màn hình) thì bong bóng mới thấy được chữ để dịch. Bấm nút để thử lại.');
-    else setTimeout(scrRefresh, 600);
-  } catch (e) { scrSay('Chưa bật được: ' + ((e && e.message) || e)); }
+    clearTimeout(slow);
+    if (r && r.needs === 'overlay') { await scrRefresh(true); scrSay('Bật "Hiển thị trên ứng dụng khác" (hoặc "Cửa sổ nổi") cho Phiên Dịch trong cài đặt vừa mở, rồi quay lại bấm nút này lần nữa.'); return; }
+    if (r && r.needs === 'capture') { await scrRefresh(true); scrSay('Cần bấm "Bắt đầu" (cho phép ghi màn hình) thì bong bóng mới thấy được chữ để dịch. Bấm nút để thử lại.'); return; }
+    // wait for the bubble to come up, then say what happened
+    for (let i = 0; i < 10; i++) { await pause(400); await scrRefresh(true); if (scrOn || scrSt.err) break; }
+    await scrRefresh();
+    if (!scrOn && !scrSt.err) scrSay('Bong bóng chưa hiện. Chụp màn hình phần này gửi mình để xem các bước bên dưới.');
+  } catch (e) { clearTimeout(slow); await scrRefresh(true); scrSay('Chưa bật được: ' + ((e && e.message) || e)); }
 };
 document.addEventListener('visibilitychange', () => { if (!document.hidden) scrRefresh(); });
 scrRefresh();
