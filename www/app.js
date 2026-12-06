@@ -258,31 +258,7 @@ function requestStop(g, wait) {
   clearTimeout(hardStop);
   hardStop = setTimeout(() => { if (listening && g === micGen) endMic(g); }, wait);
 }
-const MICERR = {'Error code 11': 'Mất kết nối dịch vụ giọng nói', 'Error code 12': 'Dịch vụ giọng nói chưa hỗ trợ tiếng này', 'Error code 13': 'Máy chưa có gói giọng nói cho tiếng này', 'Error code 10': 'Dịch vụ giọng nói đang quá tải, thử lại sau', 'Client side error': 'Dịch vụ giọng nói của máy bị lỗi', 'RecognitionService busy': 'Micro đang bận, bấm lại sau 1 giây', 'Network error': 'Lỗi mạng khi nhận giọng nói', 'Network timeout': 'Mạng chậm, bấm micro thử lại', 'Insufficient permissions': 'Chưa cấp quyền micro cho app', 'Audio recording error': 'Micro đang bị app khác dùng', 'error from server': 'Dịch vụ giọng nói lỗi, thử lại'};
-// When listening inside the app fails but the Google app is installed, Google's own listening window still works
-// (Chinese phones send in-app listening to the maker's assistant). After it has worked once, the app goes straight to it.
-let gApp = null, lastMicErr = '';
-let micPopup = !!S('micPopup');
-async function googleWindow(lang) {   // returns the words heard, '' for nothing; throws on a real error
-  const r = await SR.start({language: lang, partialResults: false, popup: true, maxResults: 1});
-  return (r && r.matches && r.matches[0]) || '';
-}
-async function popupListen(g, lang, why) {
-  say(why ? 'Micro trong app chưa nghe được, đang mở màn hình nghe của Google…' : 'Đang mở màn hình nghe của Google…');
-  try {
-    const t = await googleWindow(lang);
-    if (g !== micGen) return;
-    if (t) { heard += (heard ? ' ' : '') + t; $('src').value = base + heard; if (!micPopup) { micPopup = true; W('micPopup', true); } }
-    endMic(g);
-  } catch (e) {
-    if (g !== micGen) return;
-    const m = (e && e.message) || String(e);
-    lastMicErr = 'Google: ' + m;
-    if (/No match|No speech|cancel|Error code 0\b/i.test(m)) { endMic(g); return; }
-    if (micPopup) { micPopup = false; W('micPopup', false); }
-    resetMic('Màn hình nghe của Google báo lỗi: ' + (MICERR[m] || m), true);
-  }
-}
+const MICERR = {'RecognitionService busy': 'Micro đang bận, bấm lại sau 1 giây', 'Network error': 'Lỗi mạng khi nhận giọng nói', 'Network timeout': 'Mạng chậm, bấm micro thử lại', 'Insufficient permissions': 'Chưa cấp quyền micro cho app', 'Audio recording error': 'Micro đang bị app khác dùng', 'error from server': 'Dịch vụ giọng nói lỗi, thử lại'};
 if (SR) {
   SR.addListener('listeningState', d => {
     if (!listening || !d) return;
@@ -315,10 +291,8 @@ $('mic').onclick = async () => {
   };
   upd(); tick = setInterval(upd, 500);
   const lang = mode === 'me' ? VI.t : byC($('themLang').value).t;
-  if (micPopup && gApp) { await popupListen(g, lang, false); return; }
-  let busyTries = 0, fastFails = 0;
+  let busyTries = 0;
   while (g === micGen) {
-    const t0 = Date.now();
     try {
       const r = await SR.start({language: lang, partialResults: false, popup: false, maxResults: 1});
       if (g !== micGen) return;
@@ -329,11 +303,7 @@ $('mic').onclick = async () => {
       if (g !== micGen) return;
       const m = (e && e.message) || String(e);
       const silent = m === 'No match' || m === 'No speech input';
-      lastMicErr = m;
       if (m === 'RecognitionService busy' && busyTries++ < 3 && !stopReq) { await pause(600); continue; }
-      // the service gives up at once, again and again: it is not really listening
-      if (silent && !heard && Date.now() - t0 < 1500) fastFails++;
-      if (gApp && !stopReq && !heard && (!silent || fastFails >= 2)) { clearMicTimers(); stopReq = true; await popupListen(g, lang, true); return; }
       if (timed && silent && !stopReq && Date.now() < deadline) { await pause(150); continue; }   // a pause inside the chosen time: keep listening
       if (!silent && !stopReq) { resetMic(MICERR[m] || ('Lỗi micro: ' + m), true); return; }
       break;
@@ -573,12 +543,6 @@ function dictStop() { const d = dict; if (!d) return; d.stopReq = true; stopMicN
 async function dictate(btn, field, sayFn, limit) {
   if (dict) { const same = dict.btn === btn; dictStop(); if (same) return; await pause(500); }
   if (listening) { resetMic(''); await pause(400); }
-  if (micPopup && gApp && SR) {   // this phone listens through Google's window
-    sayFn('Đang mở màn hình nghe của Google…');
-    try { const t = await googleWindow(VI.t); if (t) { const v = (field.value.replace(/\s+$/, '') ? field.value.replace(/\s+$/, '') + '\n' : '') + t; field.value = v.slice(0, limit); field.dispatchEvent(new Event('input')); sayFn('Đã ghi xong. Sửa lại nếu cần rồi bấm lưu.'); } else sayFn('Không nghe rõ, bấm micro nói lại.'); }
-    catch (e) { sayFn('Màn hình nghe của Google báo lỗi: ' + ((e && e.message) || e), true); }
-    return;
-  }
   if (!SR) { sayFn('Micro chỉ dùng được trong app Android.', true); return; }
   try {
     const a = await withTimeout(SR.available(), 4000);
@@ -618,15 +582,6 @@ async function dictate(btn, field, sayFn, limit) {
       const silent = m === 'No match' || m === 'No speech input';
       if (m === 'RecognitionService busy' && busyTries++ < 3 && !d.stopReq) { await pause(600); continue; }
       if (silent && !got && !d.stopReq && Date.now() < t0 + 20000) { await pause(150); continue; }   // still waiting for the first words
-      lastMicErr = m;
-      if (!silent && !d.stopReq && gApp && !got) {   // in-app listening fails: use Google's own listening window once
-        sayFn('Micro trong app chưa nghe được, đang mở màn hình nghe của Google…');
-        try {
-          const t = await googleWindow(VI.t);
-          if (t) { got = t; const v = (start ? start + '\n' : '') + got; field.value = v.slice(0, limit); field.dispatchEvent(new Event('input')); }
-          d.finish(); return;
-        } catch (e2) { d.finish('Màn hình nghe của Google báo lỗi: ' + ((e2 && e2.message) || e2), true); return; }
-      }
       if (!silent && !d.stopReq) { d.finish(MICERR[m] || ('Lỗi micro: ' + m), true); return; }
       break;   // quiet after speaking: done
     }
@@ -811,8 +766,6 @@ async function diag() {
   const d = {v: window.PD_VERSION || 'dev', native, sr: !!SR, tts: !!TTS};
   try { d.srAvail = SR ? (await SR.available()).available : null; } catch (e) { d.srAvail = 'ERR ' + ((e && e.message) || e); }
   try { d.google = OCR ? (await withTimeout(OCR.googleSpeech(), 4000)).google : null; } catch (e) { d.google = null; }
-  gApp = d.google;
-  d.micErr = lastMicErr; d.micPopup = micPopup;
   try { d.voices = TTS ? ((await TTS.getSupportedVoices()).voices || []).length : null; } catch (e) { d.voices = 'ERR ' + ((e && e.message) || e); }
   try { d.enTTS = TTS ? (await TTS.isLanguageSupported({lang: 'en-US'})).supported : null; } catch (e) { d.enTTS = 'ERR ' + ((e && e.message) || e); }
   try { if (TTS) { await withTimeout(TTS.speak({text: 'ok', lang: 'en-US', rate: 1, pitch: 1, volume: 0}), 8000); d.ttsSpeak = 'ok'; } } catch (e) { d.ttsSpeak = 'ERR ' + ((e && e.message) || e); }
@@ -824,14 +777,10 @@ function showDiag(d) {
   const ok = x => x === true || (typeof x === 'number' && x > 0) || (typeof x === 'string' && !x.startsWith('ERR'));
   $('diag').textContent = 'Phiên bản ' + d.v + ' · Micro: ' + (d.sr && d.srAvail === true ? (d.google === false ? 'máy chưa có Google, có thể nghe sai tiếng Việt' : d.google ? 'nghe bằng Google' : 'sẵn sàng') : 'lỗi (' + d.srAvail + ')') + ' · Giọng đọc: ' + (d.tts && ok(d.voices) ? d.voices + ' giọng' : 'lỗi (' + d.voices + ')') + ' · Dịch: ' + (ok(d.tr) ? 'được' : 'lỗi (' + d.tr + ')');
 }
-function showDiagMic(d) {
-  if (d.micPopup) $('diag').textContent += ' · Micro đang nghe qua màn hình của Google';
-  if (d.micErr) $('diag').textContent += ' · Lỗi micro gần nhất: ' + d.micErr;
-}
-$('diagBtn').onclick = () => { $('diag').textContent = 'Đang kiểm tra…'; diag().then(d => { showDiag(d); showDiagMic(d); }); };
+$('diagBtn').onclick = () => { $('diag').textContent = 'Đang kiểm tra…'; diag().then(showDiag); };
 
 drawChips(); drawHist(); drawDict(); loadVoices();
-diag().then(d => { showDiag(d); showDiagMic(d); });
+diag().then(showDiag);
 if (!native) say('Đang chạy trên trình duyệt: micro chỉ có trong app Android');
 else if (!SR || !TTS) say('Thiếu thành phần ' + (!SR ? 'micro ' : '') + (!TTS ? 'giọng đọc' : '') + ', hãy báo lại', true);
 }

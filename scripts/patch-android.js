@@ -18,10 +18,6 @@ const queries = `    <queries>
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
-        <intent>
-            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
-        </intent>
-        <package android:name="com.google.android.googlequicksearchbox" />
     </queries>`;
 if (!xml.includes('android.speech.RecognitionService')) {
   xml = xml.replace('</manifest>', `${queries}\n</manifest>`);

@@ -1,4 +1,4 @@
-// Patches the speech-recognition plugin's Android code before the build. When Google's speech service is installed,
+// Patches the speech-recognition plugin's Android code before the build: when Google's speech service is installed,
 // listen with it instead of the phone's default. Phones with Google already default to it, so nothing changes there;
 // Chinese phones (e.g. iQOO with BlueLM) default to the maker's service, which does not understand Vietnamese.
 const fs = require('fs');
@@ -29,10 +29,5 @@ const helper = `
 const need = (from, to) => { if (!s.includes(from)) throw new Error('patch point not found: ' + from.slice(0, 60)); s = s.split(from).join(to); };
 need('    private boolean isSpeechRecognitionAvailable() {', helper);
 need('SpeechRecognizer.createSpeechRecognizer(bridge.getActivity())', 'createPreferredRecognizer()');
-// unknown errors keep their number, so the app can say what went wrong
-need(`message = "Didn't understand, please try again.";`, 'message = "Error code " + errorCode;');
-// Google's own listening window (used when listening inside the app fails): ask Google to handle it, not the maker's assistant
-need('            startActivityForResult(call, intent, "listeningResult");',
-     '            try { if (bridge.getActivity().getPackageManager().getPackageInfo("com.google.android.googlequicksearchbox", 0) != null) intent.setPackage("com.google.android.googlequicksearchbox"); } catch (Exception ignored) {}\n            startActivityForResult(call, intent, "listeningResult");');
 fs.writeFileSync(f, s);
 console.log('Patched', f);
