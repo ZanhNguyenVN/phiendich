@@ -34,7 +34,6 @@ jobs:
       - name: Create Android project
         run: |
           echo "window.PD_VERSION = '$VER';" > www/version.js
-          node scripts/patch-plugins.js
           node scripts/copy-libs.js
           node scripts/gen-holidays.js
           npx cap add android
