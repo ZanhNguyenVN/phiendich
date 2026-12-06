@@ -172,11 +172,11 @@ public class ScreenService extends Service {
         thread = new HandlerThread("pd-screen"); thread.start(); bg = new Handler(thread.getLooper());
         screenSize();
         reader = newReader();
+        // the mirror runs the whole time the bubble is on: a still screen sends no new frames, so the last one is the screen now
         display = projection.createVirtualDisplay("pd-screen", W, H, dpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, reader.getSurface(), null, bg);
-        display.setSurface(null);   // nothing is mirrored until the bubble is tapped
     }
 
-    /** Starts mirroring the screen again (at its current size, in case it turned). Runs on the background thread. */
+    /** Keeps the mirror at the screen's current size, in case it turned. Runs on the background thread. */
     private void resume() {
         int oldW = W, oldH = H;
         screenSize();
@@ -184,22 +184,22 @@ public class ScreenService extends Service {
             ImageReader old = reader;
             reader = newReader();
             display.resize(W, H, dpi);
+            display.setSurface(reader.getSurface());
             synchronized (lock) { if (last != null) { last.close(); last = null; } }
             old.close();
         }
-        display.setSurface(reader.getSurface());
     }
 
-    /** The newest frame that came after the bubble was hidden (hiding it changes the screen, so one always comes). */
+    /** The newest frame after the bubble was taken off the screen (removing it changes the screen, so frames come). */
     private Bitmap grab(long after) {
-        long end = System.currentTimeMillis() + 1500;
+        long end = System.currentTimeMillis() + 1200;
         boolean fresh = false;
         try {
             while (System.currentTimeMillis() < end) {
-                synchronized (lock) { if (last != null && lastAt > after + 40) { fresh = true; break; } }
-                Thread.sleep(30);
+                synchronized (lock) { if (last != null && lastAt > after + 20) { fresh = true; break; } }
+                Thread.sleep(25);
             }
-            Thread.sleep(80);   // let a frame still in flight arrive
+            Thread.sleep(150);   // the first frame may still be mid-change: take the newest one a moment later
         } catch (InterruptedException ignored) {}
         Bitmap out = null;
         synchronized (lock) {
@@ -214,7 +214,6 @@ public class ScreenService extends Service {
                 if (out != full) full.recycle();
             }
         }
-        display.setSurface(null);
         Log.i(TAG, "frame " + (out == null ? "none" : out.getWidth() + "x" + out.getHeight() + (fresh ? "" : " (older)")));
         return out;
     }
@@ -299,9 +298,10 @@ public class ScreenService extends Service {
         if (busy || overlayOn) return;
         Log.i(TAG, "tap: reading the screen");
         busy = true;
-        // hide the bubble, let the screen settle, then start mirroring: the first frame is the screen without the bubble
-        bubble.setVisibility(View.INVISIBLE);
-        bg.postDelayed(() -> { final long at = System.currentTimeMillis(); resume(); capture(at - 60); }, 180);
+        // take the bubble off the screen; the frames after that show the screen without it
+        try { wm.removeView(bubble); } catch (Exception ignored) {}
+        final long at = System.currentTimeMillis();
+        bg.post(() -> { resume(); capture(at); });
     }
 
     private void capture(long at) {
@@ -355,7 +355,10 @@ public class ScreenService extends Service {
         done();
     }
 
-    private void done() { busy = false; if (bubble != null) bubble.setVisibility(View.VISIBLE); }
+    private void done() {
+        busy = false;
+        if (bubble != null && bubble.getParent() == null) { try { wm.addView(bubble, bp); logBubble(); } catch (Exception ignored) {} }
+    }
 
     /** Calls from www/screen.html. */
     class Bridge {
@@ -405,7 +408,7 @@ public class ScreenService extends Service {
         running = false;
         try { if (overlayOn) wm.removeView(web); } catch (Exception ignored) {}
         overlayOn = false;
-        try { if (bubble != null) wm.removeView(bubble); } catch (Exception ignored) {}
+        try { if (bubble != null && bubble.getParent() != null) wm.removeView(bubble); } catch (Exception ignored) {}
         bubble = null;
         if (web != null) { try { web.destroy(); } catch (Exception ignored) {} web = null; }
         if (display != null) { display.release(); display = null; }
