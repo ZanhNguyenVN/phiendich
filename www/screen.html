@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Dịch màn hình</title>
 <link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="fonts-tinos.css">
 <style>
 /* Shown over every app when the screen bubble is tapped: the screen as it was, with each piece of text replaced by
    its translation. Transparent until the picture is ready, so the real screen shows through while the text is read. */
@@ -17,7 +18,8 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;font:500 1
 .pill.err i{background:#ff7c84;animation:none}
 @keyframes p{from{opacity:.3;transform:scale(.7)}to{opacity:1;transform:scale(1)}}
 @media (prefers-reduced-motion:reduce){.pill i{animation:none}}
-.bar{position:fixed;left:12px;right:12px;bottom:calc(18px + env(safe-area-inset-bottom));display:flex;gap:8px;justify-content:center}
+.bar{position:fixed;left:12px;bottom:calc(18px + env(safe-area-inset-bottom));display:flex;gap:8px}
+.bar button{min-height:40px!important;font-size:14px!important;opacity:.92}
 .bar button,.langs button{border:0;border-radius:999px;min-height:46px;padding:0 16px;white-space:nowrap;font:600 15px/1 'Be Vietnam Pro',system-ui,sans-serif;background:rgba(14,20,39,.9);color:#eef1fa;box-shadow:0 6px 20px rgba(0,0,0,.25)}
 .bar button[aria-pressed=true]{background:#eef1fa;color:#141b30}
 .bar .close{background:#38cba5;color:#062a20}
@@ -33,9 +35,7 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;font:500 1
 <div class="pill" id="pill" hidden><i></i><span id="pillTx"></span></div>
 <div class="langs" id="langs" hidden></div>
 <div class="bar" id="bar" hidden>
-  <button id="orig" aria-pressed="false">Bản gốc</button>
   <button id="lang"><span class="wide">Sang </span><span id="langN">Tiếng Việt</span></button>
-  <button class="close" id="close">Đóng</button>
 </div>
 <script src="data.js"></script>
 <script src="ocrpic.js"></script>
@@ -60,9 +60,9 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;font:500 1
   const tr = (text, g) => new Promise((res, rej) => { const id = String(++seq); pend[id] = {res, rej}; N ? N.tr(id, text, g) : rej(new Error('no bridge')); });
   async function each(idx, fn) { let i = 0; await Promise.all([0, 1].map(async () => { while (i < idx.length) await fn(idx[i++]); })); }
 
-  function showOrig(on) {
-    $('pic').hidden = on; $('orig').setAttribute('aria-pressed', String(on));
-  }
+  function showOrig(on) { $('pic').hidden = on; }
+  // translations in a Times New Roman style (Tinos: same shapes and widths), at the size of the text they cover
+  const FONT = "'Tinos','Times New Roman','Noto Serif',serif";
   async function paint() {
     const t = ++tok, l = langOf(cur.tl);
     $('langN').textContent = l.n;
@@ -73,8 +73,9 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;font:500 1
     if (t !== tok) return;
     const norm = x => String(x || '').toLowerCase().replace(/[\s.,:;!?'"()-]/g, '');
     todo.forEach((b, i) => { b.out = outs[i]; b.same = !outs[i] || norm(outs[i]) === norm(b.text); });
-    try { await Promise.race([Promise.all(['500', '600', '700'].map(w => document.fonts.load(w + " 20px 'Be Vietnam Pro'", 'aĂđ'))), new Promise(r => setTimeout(r, 2500))]); } catch (e) {}
-    const n = PDPic.paint($('pic'), img, cur.scan, bl, l.c);
+    try { await Promise.race([Promise.all(['400', '700'].map(w => document.fonts.load(w + " 20px 'Tinos'", 'aĂđ'))), new Promise(r => setTimeout(r, 2500))]); } catch (e) {}
+    const n = PDPic.paint($('pic'), img, cur.scan, bl, l.c, {font: FONT, weight: st => st > 0.11 ? 700 : 400});
+    cur.bl = bl;
     punch($('pic'));
     const failed = outs.filter(x => !x).length;
     console.log('PDS result ' + JSON.stringify({pieces: todo.length, written: n, failed, tl: l.g, sample: todo.slice(0, 4).map(b => b.text + ' → ' + (b.out || '?'))}));
@@ -88,7 +89,7 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;font:500 1
     reading() { $('bar').hidden = false; say('Đang đọc chữ trên màn hình…'); },
     show(src, scan, tl, offX, offY, dpr, hole) {
       console.log('PDS show ' + ((scan.lines || []).length) + ' lines');
-      cur = {scan, tl, hole};
+      cur = {scan, tl, hole, offX, offY, dpr};
       img.onload = () => {
         // the picture has the screen's real pixels; place it so each one lands where it was on the screen
         const w = img.naturalWidth / dpr, h = img.naturalHeight / dpr, org = $('org');
@@ -102,11 +103,29 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;font:500 1
       img.src = src;
     }
   };
-  $('close').onclick = () => { if (N) N.close(); else PDScreen.reset(); };
-  $('orig').onclick = () => showOrig($('orig').getAttribute('aria-pressed') !== 'true');
-  // press and hold the picture to see the original, let go to see the translation again
-  $('stage').addEventListener('pointerdown', () => { if (cur) $('pic').hidden = true; });
-  for (const ev of ['pointerup', 'pointercancel']) $('stage').addEventListener(ev, () => { if (cur) showOrig($('orig').getAttribute('aria-pressed') === 'true'); });
+  const close = () => { if (N) N.close(); else PDScreen.reset(); };
+  // a tap on a spot with no text puts the translation away; holding anywhere shows the original until you let go
+  let down = null, holdT = null, held = false;
+  document.addEventListener('pointerdown', e => {
+    if (e.target.closest('.bar,.langs')) return;
+    down = {x: e.clientX, y: e.clientY}; held = false; clearTimeout(holdT);
+    holdT = setTimeout(() => { if (cur && cur.bl) { held = true; showOrig(true); } }, 350);
+  });
+  document.addEventListener('pointerup', e => {
+    clearTimeout(holdT);
+    if (!down || e.target.closest('.bar,.langs')) { down = null; return; }
+    const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y) > 12; down = null;
+    if (held) { held = false; showOrig(false); return; }
+    if (moved) return;
+    if (!$('langs').hidden) { $('langs').hidden = true; return; }
+    if (cur && cur.bl && cur.dpr) {
+      // the tap in the picture's pixels, then in the painted canvas's
+      const k = $('pic').width / img.naturalWidth, x = (e.clientX * cur.dpr + cur.offX) * k, y = (e.clientY * cur.dpr + cur.offY) * k;
+      if (PDPic.onText(cur.bl, x, y)) return;
+    }
+    close();
+  });
+  document.addEventListener('pointercancel', () => { clearTimeout(holdT); if (held) { held = false; showOrig(false); } down = null; });
   $('lang').onclick = () => {
     const box = $('langs');
     if (!box.hidden) { box.hidden = true; return; }
@@ -116,7 +135,7 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;font:500 1
   $('langs').onclick = e => {
     const b = e.target.closest('[data-g]'); if (!b || !cur) return;
     cur.tl = b.dataset.g; if (N) N.setLang(cur.tl);
-    $('langs').hidden = true; showOrig(true); paint();
+    $('langs').hidden = true; cur.bl = null; showOrig(true); paint();
   };
 })();
 </script>

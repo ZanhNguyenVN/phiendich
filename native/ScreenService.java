@@ -86,6 +86,7 @@ public class ScreenService extends Service {
     private boolean overlayOn = false, busy = false;
     private String tl = "vi";
     private int[] hole = {0, 0, 0};
+    private int run = 0;
 
     @Override public IBinder onBind(Intent i) { return null; }
 
@@ -321,43 +322,51 @@ public class ScreenService extends Service {
     private void js(String code) { if (web != null) web.evaluateJavascript(code, null); }
 
     private void translateScreen() {
-        if (busy || overlayOn) return;
+        // the bubble is also the way back: a tap while the translated screen is up puts it away
+        if (overlayOn) { hideOverlay(); return; }
+        if (busy) return;
         Log.i(TAG, "tap: reading the screen");
         busy = true;
+        final int myRun = ++run;
         // where the bubble was: if a frame still shows it, that spot is left see-through on the translated screen
         int[] l = new int[2]; bubble.getLocationOnScreen(l);
         hole = new int[]{l[0], l[1], bubble.getWidth()};
         // take the bubble off the screen; the frames after that show the screen without it
         try { wm.removeView(bubble); } catch (Exception ignored) {}
         final long at = System.currentTimeMillis();
-        bg.post(() -> { resume(); capture(at); });
+        bg.post(() -> { resume(); capture(at, myRun); });
     }
 
-    private void capture(long at) {
+    private void capture(long at, final int myRun) {
         {
             final Bitmap shot = grab(at);
             main.post(() -> {
+                if (myRun != run) return;
                 if (shot == null) { done(); Toast.makeText(this, "Chưa chụp được màn hình, thử lại nhé", Toast.LENGTH_SHORT).show(); return; }
                 showOverlay();
+                // the bubble comes back on top of the translated screen: tap it to put the translation away
+                if (bubble.getParent() == null) { try { wm.addView(bubble, bp); } catch (Exception ignored) {} }
                 js("PDScreen.reading()");
                 final long t0 = System.currentTimeMillis();
                 OcrPlugin.readImage(InputImage.fromBitmap(shot, 0), "auto", new OcrPlugin.Done() {
                     public void ok(JSObject r) {
                         Log.i(TAG, "read " + r.optJSONArray("lines").length() + " lines (" + r.optString("script") + ") in " + (System.currentTimeMillis() - t0) + " ms");
-                        send(shot, r.toString());
+                        send(shot, r.toString(), myRun);
                     }
-                    public void fail(String m) { Log.w(TAG, "read failed: " + m); send(shot, "{\"lines\":[],\"text\":\"\",\"error\":" + JSONObject.quote(m) + "}"); }
+                    public void fail(String m) { Log.w(TAG, "read failed: " + m); send(shot, "{\"lines\":[],\"text\":\"\",\"error\":" + JSONObject.quote(m) + "}", myRun); }
                 });
             });
         }
     }
 
-    private void send(final Bitmap shot, final String scan) {
+    private void send(final Bitmap shot, final String scan, final int myRun) {
+        if (myRun != run || !overlayOn) { shot.recycle(); return; }   // put away before the text was read
         bg.post(() -> {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             shot.compress(Bitmap.CompressFormat.JPEG, 86, out);
             final String img = "data:image/jpeg;base64," + Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
             main.post(() -> {
+                if (myRun != run || !overlayOn) { shot.recycle(); return; }
                 int[] loc = new int[2];
                 web.getLocationOnScreen(loc);
                 float d = getResources().getDisplayMetrics().density;
@@ -379,6 +388,8 @@ public class ScreenService extends Service {
     private void hideOverlay() {
         if (!overlayOn) return;
         overlayOn = false;
+        run++;
+        Log.i(TAG, "overlay closed");
         js("PDScreen.reset()");
         try { wm.removeView(web); } catch (Exception ignored) {}
         done();

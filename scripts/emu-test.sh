@@ -52,6 +52,9 @@ if [ -n "$XY" ]; then
   for i in $(seq 1 45); do sleep 1; adb logcat -d | grep -q "PDS result" && break; done
   sleep 2
   adb exec-out screencap -p > shots/12-man-hinh-da-dich.png
+  # a tap on an empty spot (no text there) puts the translation away
+  adb shell input tap 160 330; sleep 2
+  adb exec-out screencap -p > shots/13-thu-ve.png
 fi
 echo "===== SCREEN BUBBLE ====="
 adb logcat -d | grep -E "PD-SCREEN|PD-SCR" | grep -v "bubble" | tail -15

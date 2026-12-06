@@ -127,7 +127,9 @@
     return {bgL, bgR, ink, cov, stroke, pad, u, v, w, h, top, bot, K};
   }
   // paints the photo with every translated piece written over its original; returns how many pieces it wrote
-  function paint(canvas, img, scan, bl, tl) {
+  // opts.font: the typeface for the translations (default the app's); opts.weight(stroke): its weight from the original's stroke
+  function paint(canvas, img, scan, bl, tl, opts) {
+    opts = opts || {};
     const W0 = img.naturalWidth, H0 = img.naturalHeight, k = Math.min(1, 2400 / Math.max(W0, H0));
     const cw = Math.round(W0 * k), ch = Math.round(H0 * k);
     canvas.width = cw; canvas.height = ch;
@@ -178,7 +180,7 @@
     // write each translation in the space its original took; a longer translation keeps the original size by
     // running into empty space beside or below it, and only shrinks when there is none
     const nospace = NOSPACE.includes(tl), rtl = RTL.includes(tl), tCJK = ['zh', 'ja', 'ko'].includes(tl);
-    const fam = "'Be Vietnam Pro','Noto Sans','Noto Sans CJK SC',sans-serif";
+    const fam = opts.font || "'Be Vietnam Pro','Noto Sans','Noto Sans CJK SC',sans-serif";
     const allLines = bl.flatMap(b => b.slots.map(q => q.c.map(([x, y]) => [x * s, y * s])));
     for (const b of todo) {
       const cos = Math.cos(b.a), sin = Math.sin(b.a), rot = ([x, y]) => [x * cos + y * sin, -x * sin + y * cos];
@@ -217,7 +219,7 @@
       };
       const Wmax = Math.max(Wd, Math.min(right(Y, Y + Hd) - X, Wd + Math.max(Wd * 2, hMed * 12)));
       const cols = b.slots.map(q => q.col), ink = cols[0].ink, stroke = cols.reduce((t, c) => t + c.stroke, 0) / cols.length;
-      const weight = stroke > 0.11 ? 700 : stroke > 0.1 ? 600 : 500;
+      const weight = opts.weight ? opts.weight(stroke) : stroke > 0.11 ? 700 : stroke > 0.1 ? 600 : 500;
       b.stroke = +stroke.toFixed(3);
       // centred original lines stay centred
       const sd = a => { const m = a.reduce((t, x) => t + x, 0) / a.length; return Math.sqrt(a.reduce((t, x) => t + (x - m) ** 2, 0) / a.length); };
@@ -258,9 +260,22 @@
       ctx.fillStyle = rgb(ink);
       for (const q of placed) { ctx.save(); ctx.translate(q.x, q.y); ctx.scale(q.sq, 1); ctx.fillText(q.t, 0, 0); ctx.restore(); }
       ctx.restore();
+      // where this piece is on the canvas (original lines and the new text), for tapping: corners of each box
+      const fwd = ([fx, fy]) => [fx * cos - fy * sin, fx * sin + fy * cos], m = hMed * 0.35;
+      b.hit = sl.map(q => [[q.x - m, q.y - m], [q.x + q.w + m, q.y - m], [q.x + q.w + m, q.y + q.h + m], [q.x - m, q.y + q.h + m]].map(fwd))
+        .concat(placed.map(q => [[q.x - m, q.y - lh / 2], [q.x + q.mw + m, q.y - lh / 2], [q.x + q.mw + m, q.y + lh / 2], [q.x - m, q.y + lh / 2]].map(fwd)));
     }
     return todo.length;
   }
-  const api = {blocks, translateAll, wrap, paint};
+  function inBox(q, x, y) {
+    let inside = false;
+    for (let i = 0, j = q.length - 1; i < q.length; j = i++) {
+      if ((q[i][1] > y) !== (q[j][1] > y) && x < (q[j][0] - q[i][0]) * (y - q[i][1]) / (q[j][1] - q[i][1]) + q[i][0]) inside = !inside;
+    }
+    return inside;
+  }
+  // is the canvas point (x, y) on a translated piece of text?
+  const onText = (bl, x, y) => bl.some(b => b.hit && b.hit.some(q => inBox(q, x, y)));
+  const api = {blocks, translateAll, wrap, paint, onText};
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.PDPic = api;
 })(typeof window !== 'undefined' ? window : this);
