@@ -299,12 +299,9 @@ public class ScreenService extends Service {
         if (busy || overlayOn) return;
         Log.i(TAG, "tap: reading the screen");
         busy = true;
-        // mirror first, then hide the bubble: that change sends a fresh frame without the bubble in it
-        bg.post(() -> { resume(); main.post(() -> {
-            final long at = System.currentTimeMillis();
-            bubble.setVisibility(View.INVISIBLE);
-            bg.postDelayed(() -> capture(at), 30);
-        }); });
+        // hide the bubble, let the screen settle, then start mirroring: the first frame is the screen without the bubble
+        bubble.setVisibility(View.INVISIBLE);
+        bg.postDelayed(() -> { final long at = System.currentTimeMillis(); resume(); capture(at - 60); }, 180);
     }
 
     private void capture(long at) {

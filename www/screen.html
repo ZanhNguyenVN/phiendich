@@ -12,8 +12,8 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;font:500 1
 #stage{position:fixed;left:0;top:0;transform-origin:0 0;touch-action:none}
 #stage img,#stage canvas{position:absolute;left:0;top:0;display:block}
 [hidden]{display:none!important}
-.pill{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top));transform:translateX(-50%);display:flex;align-items:center;gap:9px;background:rgba(14,20,39,.9);color:#eef1fa;border-radius:999px;padding:9px 16px;font-size:14px;font-weight:600;white-space:nowrap;box-shadow:0 6px 20px rgba(0,0,0,.25)}
-.pill i{width:9px;height:9px;border-radius:50%;background:#38cba5;animation:p 1s ease-in-out infinite alternate}
+.pill{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top));transform:translateX(-50%);display:flex;align-items:center;gap:9px;background:rgba(14,20,39,.9);color:#eef1fa;border-radius:18px;padding:9px 16px;font-size:14px;font-weight:600;max-width:calc(100% - 28px);box-sizing:border-box;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.pill i{flex:none;width:9px;height:9px;border-radius:50%;background:#38cba5;animation:p 1s ease-in-out infinite alternate}
 .pill.err i{background:#ff7c84;animation:none}
 @keyframes p{from{opacity:.3;transform:scale(.7)}to{opacity:1;transform:scale(1)}}
 @media (prefers-reduced-motion:reduce){.pill i{animation:none}}
