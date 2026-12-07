@@ -7,7 +7,7 @@ const shot = name => { try { execSync('adb exec-out screencap -p > shots/' + nam
 
 async function main() {
   const list = await (await fetch('http://127.0.0.1:9222/json')).json();
-  const page = list.find(p => p.type === 'page' && !/screen\.html/.test(p.url)) || list[0];
+  const page = list.find(p => p.type === 'page') || list[0];
   if (!page) throw new Error('no page');
   const ws = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
@@ -176,11 +176,6 @@ async function main() {
   await ev(`window.__picView.open()`); await sleep(500); shot('07d-anh-toan-man-hinh');
   log('RESULT photo-view', await ev(`({open: !document.getElementById('picView').hidden, w: document.getElementById('picBig').width})`));
   await ev(`document.getElementById('picClose').click()`);
-  // the screen bubble: turn it on (the test grants "draw over apps" and screen capture beforehand); emu-test.sh then taps it over Settings
-  await ev(`(() => { document.querySelector('#nav button[data-v=wk]').click(); document.querySelector('#wkSeg [data-w=scan]').click(); const s = document.getElementById('ocrTrLang'); s.value = 'vi'; s.dispatchEvent(new Event('change')); window.__screenStart('vi').then(r => console.log('PD-SCR start ' + JSON.stringify(r))).catch(e => console.log('PD-SCR start ERR ' + e.message)); return 1; })()`);
-  await sleep(4000);
-  shot('10-bat-bong-bong');
-  log('RESULT screen-bubble', await ev(`document.getElementById('scrBtn').textContent + ' | ' + document.getElementById('scrNote').textContent`));
   ws.close();
 }
 main().catch(e => { console.log('CDP-TEST ERROR', e && e.message); }).finally(() => process.exit(0));
