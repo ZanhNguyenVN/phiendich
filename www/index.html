@@ -315,11 +315,11 @@ nav button[aria-current=true] span{background:color-mix(in srgb,var(--tab) 18%,t
 .wxscroll{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:8px -14px 0;padding:0 14px}
 .wxscroll::-webkit-scrollbar{display:none}
 .wxscroll .chip{flex:none}
-.wxstat{display:flex;align-items:center;flex-wrap:wrap;gap:2px 6px;font-size:13px;color:var(--mute);margin-top:8px;min-height:44px}
+.wxstat{display:flex;align-items:center;flex-wrap:wrap;gap:0 6px;font-size:12.5px;color:var(--mute);margin-top:4px;min-height:40px}
 .wxstat .link{min-height:36px}
 .wxspin{width:14px;height:14px;border-radius:50%;border:2px solid var(--line);border-top-color:var(--jade);animation:wxs 0.8s linear infinite;margin-right:4px}
 @keyframes wxs{to{transform:rotate(360deg)}}
-.wxgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:9px;margin-top:8px}
+.wxgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px;margin-top:8px}
 .wxt{position:relative;border:1px solid var(--line);background:var(--card);border-radius:16px;padding:7px 7px 9px;text-align:left;display:flex;flex-direction:column;gap:3px;min-height:44px}
 .wxt .im{display:block;aspect-ratio:1;border-radius:11px;background:var(--card2);overflow:hidden;box-shadow:inset 0 -3px 0 var(--tc);margin-bottom:3px}
 .wxt .im img{width:100%;height:100%;object-fit:contain;display:block}
@@ -462,7 +462,7 @@ nav button[aria-current=true] span{background:color-mix(in srgb,var(--tab) 18%,t
   <div class="vh"><h1>Vạn Tượng Kỳ</h1></div>
   <div class="seg" id="gmSeg"><button data-g="cards" aria-pressed="true">Thẻ bài Mùa 2</button><button data-g="dict" aria-pressed="false">Từ điển chat</button></div>
   <div id="gmCards">
-    <div class="chips" id="wxCats"></div>
+    <div class="chips wxscroll" id="wxCats" style="margin-top:0"></div>
     <div class="chips sub wxscroll" id="wxF1" hidden></div>
     <div class="chips sub wxscroll" id="wxF2" hidden></div>
     <input type="search" id="wxQ" placeholder="Tìm tên hoặc nội dung (Việt, Trung)" style="margin-top:12px">
