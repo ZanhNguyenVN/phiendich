@@ -129,30 +129,34 @@ async function main() {
   await ev(`document.querySelector('#fest .fclose').click()`); await sleep(300);
   await ev(`window.__show('cal')`); await sleep(400); shot('04-lich');
   await ev(`window.__show('gm')`); await sleep(400);
-  // 6b) Vạn Tượng Kỳ cards: official data over the network, translations, pictures, awakened form
+  // 6b) Vạn Tượng Kỳ cards: official data over the network, translations, pictures, awakened form, picker, crafting tree
   let wx = null;
   for (let i = 0; i < 40; i++) { wx = await ev(`window.WXQ && window.WXQ.data ? [window.WXQ.data.H.length, window.WXQ.data.T.length, window.WXQ.data.Q.length, window.WXQ.data.E.length, window.WXQ.data.L.length].join('/') : document.getElementById('wxStat').textContent`); if (/^\d+\//.test(wx || '')) break; await sleep(1000); }
   log('RESULT wxq-data', wx);
   await sleep(3000); shot('06-game');
-  log('RESULT wxq-thumbs', await ev(`(() => { const im = [...document.querySelectorAll('#wxList .wxt img')].slice(0, 12); return im.filter(i => i.complete && i.naturalWidth > 0).length + '/' + im.length + ' loaded'; })()`));
   log('RESULT wxq-untranslated-names', await ev(`(() => { const D = window.WXQ.data; if (!D) return 'no data'; const all = [...D.H, ...D.T, ...D.Q, ...D.E]; const miss = all.filter(c => !window.WXQ_VI[window.WXQ.hash(window.WXQ.clean(c.n))]); return miss.length + ' of ' + all.length + (miss.length ? ': ' + miss.slice(0, 8).map(c => c.n).join(',') : ''); })()`));
   log('RESULT wxq-untranslated-texts', await ev(`(() => { const D = window.WXQ.data; if (!D) return 'no data'; const V = window.WXQ_VI, h = s => window.WXQ.hash(window.WXQ.clean(s)); let n = 0, m = 0; for (const c of [...D.H, ...D.T, ...D.Q, ...D.E]) for (const t of [c.d, c.aw && c.aw.d, c.sk && c.sk.d, ...((c.sk && c.sk.lv) || []).map(x => x[1])]) { if (!t || !window.WXQ.clean(t)) continue; n++; if (!V[h(t)]) m++; } return m + ' of ' + n; })()`));
-  await ev(`(() => { const c = window.WXQ.data.H.find(x => x.n === '盘古') || window.WXQ.data.H[0]; window.WXQ_open(c.i); })()`); await sleep(4000); shot('06b-the-tuong');
-  log('RESULT wxq-hero', await ev(`({title: document.getElementById('wxTitle').textContent, card: (document.querySelector('#wxCard .cardimg') || {}).naturalWidth || 0, passive: (document.querySelector('#wxCard .wxtx') || {}).textContent, awakened: (document.querySelector('#wxCard .wxaw .wxtx') || {}).textContent})`));
-  await ev(`document.querySelector('#wxCard [data-aw="1"]').click()`); await sleep(3500); shot('06c-thuc-tinh');
-  log('RESULT wxq-awakened-card', await ev(`({gold: document.querySelector('#wxCard .wxhead').classList.contains('aw'), card: (document.querySelector('#wxCard .cardimg') || {}).naturalWidth || 0})`));
-  await ev(`document.getElementById('wxCard').scrollTop = document.querySelector('#wxCard .wxaw').offsetTop - 80`); await sleep(500); shot('06d-noi-tai');
-  await ev(`document.querySelector('#wxSheet .fclose').click()`); await sleep(300);
-  await ev(`document.querySelector('#wxCats [data-cat="Q"]').click()`); await sleep(2500); shot('06e-trang-bi');
-  await ev(`document.querySelector('#wxList .wxt').click()`); await sleep(2500); shot('06f-mot-trang-bi');
-  await ev(`document.querySelector('#wxSheet .fclose').click()`); await sleep(300);
-  await ev(`document.querySelector('#wxCats [data-cat="L"]').click()`); await sleep(2000);
-  await ev(`document.querySelector('#wxList .wxlord').click()`); await sleep(2500); shot('06g-ky-thu');
-  await ev(`document.querySelector('#wxSheet .fclose').click()`); await sleep(300);
-  await ev(`document.querySelector('#wxCats [data-cat="S"]').click()`); await sleep(2500); shot('06h-thay-doi');
-  log('RESULT wxq-changes', await ev(`[...document.querySelectorAll('#wxList h2')].map(h => h.textContent.replace(/\s+/g, ' ')).join(' | ')`));
+  await ev(`(() => { const c = window.WXQ.data.H.find(x => x.n === '盘古') || window.WXQ.data.H[0]; window.WXQ.select('H', c.i); document.querySelector('main').scrollTop = 0; })()`); await sleep(4000); shot('06b-the-tuong');
+  log('RESULT wxq-hero', await ev(`({title: document.getElementById('wxTitle').textContent, card: (document.querySelector('#wxView .cardimg') || {}).naturalWidth || 0, passive: (document.querySelector('#wxView .wxtx') || {}).textContent, awakened: (document.querySelector('#wxView .wxbox.gold .wxtx') || {}).textContent, dark: document.querySelector('main').classList.contains('wxmode')})`));
+  await ev(`document.querySelector('#wxView [data-aw="1"]').click()`); await sleep(3500); shot('06c-thuc-tinh');
+  log('RESULT wxq-awakened-card', await ev(`({gold: document.querySelector('#wxView .wxd-card').classList.contains('aw'), card: (document.querySelector('#wxView .cardimg') || {}).naturalWidth || 0})`));
+  await ev(`document.querySelector('main').scrollTop = document.querySelector('#wxView .wxbox.gold').offsetTop - 140`); await sleep(500); shot('06d-noi-tai');
+  await ev(`document.querySelector('main').scrollTop = document.querySelector('#wxView .wxsk-h').offsetTop - 140`); await sleep(500); shot('06e-ky-nang');
+  await ev(`document.getElementById('wxPickBtn').click()`); await sleep(3500); shot('06f-chon-tuong');
+  log('RESULT wxq-picker', await ev(`(() => { const im = [...document.querySelectorAll('#wxPkGrid .wxpt img')]; return im.length + ' tiles, ' + im.slice(0, 16).filter(i => i.complete && i.naturalWidth > 0).length + '/16 pictures'; })()`));
+  await ev(`document.querySelector('#wxPick [data-close]').click()`); await sleep(300);
+  await ev(`document.querySelector('#wxCats [data-cat="Q"]').click()`); await sleep(2500); shot('06g-trang-bi');
+  await ev(`document.getElementById('wxPickBtn').click()`); await sleep(300);
+  await ev(`document.querySelector('#wxPick [data-mode="tree"]').click()`); await sleep(300);
+  await ev(`document.querySelector('#wxPick [data-tree]').click()`); await sleep(2500); shot('06h-cay-ren');
+  log('RESULT wxq-tree', await ev(`[...document.querySelectorAll('#wxPick .wxtr')].map(t => t.querySelector('b').textContent + ':' + t.querySelector('small').textContent).join(' | ')`));
+  await ev(`document.querySelector('#wxPick [data-close]').click()`); await sleep(300);
+  await ev(`document.querySelector('#wxCats [data-cat="L"]').click()`); await sleep(2500); shot('06i-ky-thu');
+  await ev(`document.querySelector('#wxCats [data-cat="S"]').click()`); await sleep(2500); shot('06j-thay-doi');
+  log('RESULT wxq-changes', await ev(`[...document.querySelectorAll('#wxView .wxbox h3')].map(h => h.textContent.replace(/\\s+/g, ' ')).join(' | ')`));
   await ev(`document.querySelector('#wxCats [data-cat="H"]').click()`); await sleep(300);
-  await ev(`document.querySelector('#gmSeg [data-g="dict"]').click()`); await sleep(400); shot('06i-tu-dien');
+  await ev(`document.querySelector('#gmSeg [data-g="dict"]').click()`); await sleep(400); shot('06k-tu-dien');
+  log('RESULT wxq-dict-light', await ev(`!document.querySelector('main').classList.contains('wxmode')`));
   await ev(`document.querySelector('#gmSeg [data-g="cards"]').click()`); await sleep(300);
   await ev(`window.__show('hi')`); await sleep(400); shot('02-lich-su');
 

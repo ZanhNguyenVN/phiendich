@@ -22,7 +22,14 @@ const viName = zh => viOf(zh) || clean(zh);
 const fill = s => s.replace(/\{[^{}:]*:([^{}]*)\}/g, '$1');
 const KW = ['Nội tại', 'Chủ động', 'Ra Sân', 'Hy Sinh', 'Khải Hoàn', 'Thoáng Qua', 'Chỉnh Bị', 'Khai Đoàn', 'Tốc Biến', 'Đoạt Lấy', 'Thần Tính', 'Rời Sân', 'Bại Trận', 'Hồi Sinh', 'Hồi Sinh Hoàn Hảo', 'Duy nhất', 'Mặc chồng được', 'Kiếm nhẹ', 'Kiếm nặng', 'Bạc Nhật Chưởng Hỏa', 'Kình Thiên Ti Vũ', 'Thanh Bình', 'Phá Trận', 'Lôi Đình Chi Vương'];
 const KWRE = new RegExp('^(' + KW.sort((a, b) => b.length - a.length).map(k => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')(?=[:.,]|$)', 'gm');
-const fmt = s => esc(fill(s)).replace(KWRE, '<b>$1</b>').replace(/\n/g, '<br>');
+const NUMRE = /(\d+(?:,\d+)?(?:\s*[–-]\s*\d+(?:,\d+)?)?%?(?:\s*[+×]\s*\d+(?:,\d+)?%?)*)(\s+(?:công vật lý|công phép|máu tối đa|máu|giây|cấp tạm thời|cấp|năng lượng|mana|khiên|giáp vật lý|giáp phép|tốc đánh|xuyên giáp \S+))?/g;
+const UNIT = u => !u ? '' : /vật lý/.test(u) && /công/.test(u) ? 'pa' : /công phép/.test(u) ? 'ma' : /máu/.test(u) ? 'hp' : /giây/.test(u) ? 'tm' : /cấp/.test(u) ? 'lv' : /năng lượng|mana/.test(u) ? 'en' : /khiên|giáp/.test(u) ? 'df' : /tốc/.test(u) ? 'as' : '';
+function rich(raw) {
+  let out = '', last = 0;
+  raw.replace(NUMRE, (m, n, u, off) => { out += esc(raw.slice(last, off)) + `<b class="n ${UNIT(u)}">${esc(m)}</b>`; last = off + m.length; return m; });
+  return out + esc(raw.slice(last));
+}
+const fmt = s => rich(fill(s)).replace(KWRE, '<b class="kwl">$1</b>').replace(/\n/g, '<br>');
 let mtQ = [], mtBusy = 0;
 function needMT(zh) {
   const c = clean(zh), h = hash(c);
@@ -109,213 +116,280 @@ function boot() {
   if (!D || Date.now() - stamp > 6 * 3600e3) load();
 }
 
-/* ---------- list ---------- */
-const CATS = [['H', 'Tướng'], ['T', 'Thiên phú'], ['Q', 'Trang bị'], ['E', 'Bài hiệu ứng'], ['L', 'Kỳ thủ'], ['S', 'Thay đổi Mùa 2']];
-let st = Object.assign({cat: 'H', f1: '', f2: '', q: ''}, LS('wxSt') || {});
-const save = () => LS('wxSt', {cat: st.cat, f1: st.f1, f2: st.f2});
+
+/* ---------- state ---------- */
+const SV = 'M0 0h24v24H0z';
+const ICON = {
+  H: '<path d="M4 20l7-7M14.5 3.5L20.5 3.5 20.5 9.5 9 21 3 15z" fill="none"/><path d="M20 4L10 14M15 19l-3-3"/>',
+  Q: '<path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6z"/><path d="M12 7v10M8.5 11h7"/>',
+  T: '<path d="M12 3l2.4 5.6L20 9.3l-4.4 3.9 1.3 5.8L12 16l-4.9 3 1.3-5.8L4 9.3l5.6-.7z"/>',
+  E: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
+  L: '<path d="M9 21h6M8 18h8l-1-5h-6zM10 13V9a2 2 0 1 1 4 0v4M12 3v2"/>',
+  S: '<path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"/>'
+};
+const svg = (d, cls = '') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const CATS = [['H', 'Tướng', 'tướng'], ['Q', 'Trang bị', 'trang bị'], ['T', 'Thiên phú', 'thiên phú'], ['E', 'Hiệu ứng', 'bài hiệu ứng'], ['L', 'Kỳ thủ', 'kỳ thủ'], ['S', 'Mùa 2 đổi gì', '']];
+const CATN = Object.fromEntries(CATS.map(c => [c[0], c]));
+let st = Object.assign({cat: 'H', cur: {}, f: {}}, LS('wxSt2') || {});
+const save = () => LS('wxSt2', {cat: st.cat, cur: st.cur, f: st.f});
+const FL = cat => st.f[cat] || (st.f[cat] = {a: '', q: '', s: ''});
 const chgOf = id => S2.chg[id];
 const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
-function filters() {
-  const list = D ? (st.cat === 'L' || st.cat === 'S' ? [] : D[st.cat]) : [];
-  const uniq = k => [...new Set(list.map(c => c[k]).filter(Boolean))];
-  const tiers = [...new Set(list.map(c => c.q))].filter(Boolean).sort((a, b) => a - b);
-  let f1 = [], f2 = [];
-  if (st.cat === 'H' || st.cat === 'E') f1 = [['', 'Mọi phe'], ...FACS.filter(f => list.some(c => c.f === f)).map(f => [f, viName(f), fcol(f)]), ...uniq('f').filter(f => !FACS.includes(f)).map(f => [f, viName(f), fcol(f)])];
-  if (st.cat === 'T') f1 = [['', 'Mọi gói'], ...uniq('gp').map(g => [g, viName(g)])];
-  if (st.cat === 'Q') f1 = [['', 'Mọi loại'], ...uniq('st').map(g => [g, viName(g)])];
-  if (st.cat === 'Q') f2 = [['', 'Mọi nhóm'], ...uniq('et').map(g => ['e:' + g, viName(g)])];
-  else if (list.length) f2 = [['', 'Mọi bậc'], ...tiers.map(t => ['q:' + t, 'Bậc ' + t, TCOL[t]])];
-  if (list.length) f2.push(['new', 'Mới ở Mùa 2'], ['chg', 'Đã đổi']);
-  const chip = (k, n, col, cur, attr) => `<button class="chip" data-${attr}="${esc(k)}"${col ? ` data-c style="--lc:${col}"` : ''} aria-pressed="${k === cur}">${esc(n)}</button>`;
-  $('wxF1').innerHTML = f1.map(([k, n, c]) => chip(k, n, c, st.f1, 'f1')).join('');
-  $('wxF2').innerHTML = f2.map(([k, n, c]) => chip(k, n, c, st.f2, 'f2')).join('');
-  $('wxF1').hidden = !f1.length; $('wxF2').hidden = !f2.length;
-}
-const tile = (c, t, extra = '') => {
-  const ch = chgOf(c.i), cls = t === 'H' ? 'hero' : '';
-  const b = ch ? (ch.k === 'new' ? '<span class="wxbadge">Mới</span>' : ch.k === 'form' ? '<span class="wxbadge">Dạng mới</span>' : '<span class="wxbadge chg">Đổi</span>') : '';
-  return `<button class="wxt ${cls}" data-id="${c.i}" style="--tc:${TCOL[c.q] || '#64748b'}"><span class="im">${IMG(c.th, '')}</span>${b}<b>${esc(viName(c.n))}</b><small lang="zh">${esc(c.n)}${c.q ? ' · bậc ' + c.q : ''}</small>${extra}</button>`;
-};
-function rows() {
-  let list = D[st.cat].slice();
-  if (st.f1) list = list.filter(c => st.cat === 'T' ? c.gp === st.f1 : st.cat === 'Q' ? c.st === st.f1 : c.f === st.f1);
-  if (st.f2.startsWith('q:')) list = list.filter(c => c.q === +st.f2.slice(2));
-  if (st.f2.startsWith('e:')) list = list.filter(c => c.et === st.f2.slice(2));
-  if (st.f2 === 'new') list = list.filter(c => chgOf(c.i) && chgOf(c.i).k !== 'chg');
-  if (st.f2 === 'chg') list = list.filter(c => chgOf(c.i) && chgOf(c.i).k === 'chg');
-  const q = norm(st.q.trim());
-  if (q) list = list.filter(c => norm([c.n, viName(c.n), clean(c.d), viOf(c.d), c.f, viOf(c.f)].join(' ')).includes(q));
-  if (st.cat === 'H') list.sort((a, b) => a.q - b.q || FACS.indexOf(a.f) - FACS.indexOf(b.f));
-  else if (st.cat !== 'T') list.sort((a, b) => a.q - b.q);
-  return list;
-}
-function drawLords() {
-  const q = norm(st.q.trim());
-  const ls = D.L.filter(l => !q || norm(l.n + ' ' + viName(l.n) + ' ' + l.sec.map(s => s.c.map(c => c.n + ' ' + viName(c.n)).join(' ')).join(' ')).includes(q));
-  return ls.map(l => `<button class="wxlord" data-lord="${l.i}"><span class="po">${IMG(l.ic || l.po, '')}</span><span class="tx"><b>${esc(viName(l.n))}</b> <small lang="zh">${esc(l.n)}</small><span>${l.sec.map(s => esc(viName(s.n)) + ': ' + s.c.map(c => esc(viName(c.n))).join(', ')).join(' · ')}</span></span></button>`).join('') || '<div class="empty">Không có kỳ thủ nào khớp.</div>';
-}
-function drawChanges() {
-  const groups = {H: [[], [], []], T: [[], []], Q: [[], []], E: [[], []], LC: [[], []]};
-  for (const [id, v] of Object.entries(S2.chg)) {
-    const x = IDX[id]; if (!x) continue;
-    const g = groups[x.t]; if (!g) continue;
-    (v.k === 'new' ? g[0] : v.k === 'form' ? g[2] || g[0] : g[1]).push([x.c, x.t, v]);
+const QORDER = ['基础装备', '普通装备', '阵营装备', '天赋装备', '英雄或棋手装备'];
+const listOf = cat => !D ? [] : cat === 'L' ? D.L : D[cat] || [];
+function filtered(cat, q = '') {
+  const f = st.f[cat] || {};
+  let l = listOf(cat).slice();
+  if (cat !== 'L') {
+    if (f.a) l = l.filter(c => (cat === 'T' ? c.gp : cat === 'Q' ? c.st : c.f) === f.a);
+    if (f.q) l = l.filter(c => String(c.q) === f.q);
+    if (f.s === 'new') l = l.filter(c => chgOf(c.i) && chgOf(c.i).k !== 'chg');
+    if (f.s === 'chg') l = l.filter(c => chgOf(c.i) && chgOf(c.i).k === 'chg');
+    if (cat === 'H') l.sort((a, b) => a.q - b.q || FACS.indexOf(a.f) - FACS.indexOf(b.f));
+    else if (cat === 'Q') l.sort((a, b) => QORDER.indexOf(a.st) - QORDER.indexOf(b.st) || a.q - b.q);
+    else if (cat === 'E') l.sort((a, b) => a.q - b.q);
   }
-  const sec = (title, arr, note = '') => arr.length ? `<h2>${esc(title)} <small class="wxn">${arr.length}</small></h2>${note ? `<p class="note">${note}</p>` : ''}<div class="wxgrid">${arr.map(([c, t, v]) => tile(c, t, v.k === 'form' ? `<small class="wxfrom">thay ${esc(viName(v.from))}</small>` : '')).join('')}</div>` : '';
-  const gone = (title, arr) => arr && arr.length ? `<h2>${esc(title)} <small class="wxn">${arr.length}</small></h2><div class="wxgone">${arr.map(g => `<div><b>${esc(VI[g.n] || '?')}</b>${g.d && VI[g.d] ? `<span>${fmt(VI[g.d])}</span>` : ''}</div>`).join('')}</div>` : '';
-  const G = S2.gone || {};
-  return `<p class="note">So sánh dữ liệu chính thức Mùa 2 với bản Mùa 1. Chạm vào thẻ để xem nội dung mới và nội dung cũ.</p>`
-    + sec('Tướng mới', groups.H[0]) + sec('Dạng mới của tướng cũ', groups.H[2], 'Lá cũ của các tướng này được thay bằng lá mới, thường kèm nội tại khác.') + sec('Tướng đổi nội tại hoặc kỹ năng', groups.H[1])
-    + sec('Thiên phú mới', groups.T[0]) + sec('Thiên phú đổi', groups.T[1]) + sec('Trang bị mới', groups.Q[0]) + sec('Trang bị đổi', groups.Q[1])
-    + sec('Bài hiệu ứng mới', groups.E[0]) + sec('Bài hiệu ứng đổi', groups.E[1]) + sec('Bài kỳ thủ mới', groups.LC[0]) + sec('Bài kỳ thủ đổi', groups.LC[1])
-    + gone('Tướng không còn ở Mùa 2', G.H) + gone('Thiên phú và bài kỳ thủ không còn', G.T) + gone('Bài hiệu ứng không còn', G.F) + gone('Trang bị không còn', G.E);
+  if (q) { const nq = norm(q); l = l.filter(c => norm(cat === 'L' ? [c.n, viName(c.n), ...c.sec.flatMap(s => s.c.map(x => x.n + ' ' + viName(x.n)))].join(' ') : [c.n, viName(c.n), clean(c.d), viOf(c.d), viOf(c.f)].join(' ')).includes(nq)); }
+  return l;
 }
+function current(cat = st.cat) {
+  const all = listOf(cat), id = st.cur[cat];
+  return all.find(c => String(c.i) === String(id)) || filtered(cat)[0] || all[0] || null;
+}
+function step(d) {
+  const l = filtered(st.cat), c = current(); if (!l.length || !c) return;
+  let i = l.findIndex(x => x.i === c.i);
+  i = i < 0 ? 0 : (i + d + l.length) % l.length;
+  select(st.cat, l[i].i);
+}
+function select(cat, id) { st.cat = cat; st.cur[cat] = id; awOn = false; kwOpen = ''; save(); draw(); const v = $('wxView'); if (v && v.scrollIntoView) $('gmCards').scrollIntoView({block: 'start'}); }
+
+/* ---------- top: tabs, picker bar, status ---------- */
 function drawStat() {
   const el = $('wxStat'); if (!el) return;
   const when = stamp ? new Date(stamp) : null;
-  el.innerHTML = (loading ? '<span class="wxspin"></span>Đang tải dữ liệu chính thức…' : loadErr && !D ? 'Chưa tải được dữ liệu (' + esc(loadErr) + ').' : when ? `Dữ liệu chính thức, cập nhật ${when.toLocaleDateString('vi-VN')} ${when.toTimeString().slice(0, 5)}${loadErr ? ' (lần tải lại vừa rồi lỗi)' : ''}` : '')
-    + (loading ? '' : ` <button class="link" id="wxReload">${D ? 'Tải lại' : 'Thử lại'}</button>`);
+  el.innerHTML = (loading ? '<span class="wxspin"></span>Đang tải dữ liệu chính thức…' : loadErr && !D ? 'Chưa tải được dữ liệu (' + esc(loadErr) + ').' : when ? `Dữ liệu chính thức · ${when.toLocaleDateString('vi-VN')} ${when.toTimeString().slice(0, 5)}${loadErr ? ' · lần tải lại vừa rồi lỗi' : ''}` : '')
+    + (loading ? '' : ` <button class="wxlink" id="wxReload">${D ? 'Tải lại' : 'Thử lại'}</button>`);
+}
+function drawTop() {
+  $('wxCats').innerHTML = CATS.map(([k, n]) => `<button class="wxtab" data-cat="${k}" aria-pressed="${k === st.cat}">${svg(ICON[k])}${n}</button>`).join('');
+  const bar = $('wxBar'), show = !!D && st.cat !== 'S';
+  bar.hidden = !show; if (!show) return;
+  const c = current(), [, , unit] = CATN[st.cat], l = filtered(st.cat);
+  const f = FL(st.cat), nf = [f.a, f.q, f.s].filter(Boolean).length;
+  const pos = c ? l.findIndex(x => x.i === c.i) + 1 : 0;
+  $('wxPickBtn').innerHTML = `${svg('<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>', 'sic')}<span class="lb"><small>Đổi ${unit} · ${pos ? pos + '/' : ''}${l.length}${nf ? ' đang lọc' : ''}</small><b>${c ? esc(viName(c.n)) : '—'}</b></span>${svg('<path d="M7 10l5 5 5-5"/>', 'dn')}`;
 }
 function draw() {
   if (!$('wxCats')) return;
-  $('wxCats').innerHTML = CATS.map(([k, n]) => `<button class="chip" data-cat="${k}" aria-pressed="${k === st.cat}">${n}${D && D[k] ? ` <small>${D[k].length}</small>` : ''}</button>`).join('');
-  drawStat();
-  if (!D) { $('wxF1').hidden = $('wxF2').hidden = true; $('wxList').innerHTML = loading ? '' : '<div class="empty">Cần mạng để tải dữ liệu thẻ bài lần đầu. Sau đó app giữ lại để xem khi không có mạng.</div>'; return; }
-  filters();
-  $('wxQ').hidden = st.cat === 'S';
-  if (st.cat === 'L') { $('wxList').innerHTML = drawLords(); return; }
-  if (st.cat === 'S') { $('wxList').innerHTML = drawChanges(); return; }
-  const list = rows();
-  $('wxList').innerHTML = `<div class="note">${list.length} thẻ</div><div class="wxgrid">${list.map(c => tile(c, st.cat)).join('')}</div>` + (list.length ? '' : '<div class="empty">Không có thẻ nào khớp.</div>');
+  drawTop(); drawStat(); syncMode();
+  const v = $('wxView');
+  if (!D) { v.innerHTML = loading ? '<div class="wxempty"><span class="wxspin"></span> Đang tải thẻ bài…</div>' : '<div class="wxempty">Cần mạng để tải dữ liệu thẻ bài lần đầu. Sau đó app giữ lại để xem khi không có mạng.</div>'; return; }
+  if (st.cat === 'S') { v.innerHTML = changesView(); return; }
+  const c = current();
+  v.innerHTML = !c ? '<div class="wxempty">Không có thẻ nào.</div>' : st.cat === 'L' ? lordView(c) : st.cat === 'H' ? heroView(c) : cardView(c, st.cat, IDX[c.i]);
+  if ($('gmCards').classList.contains('zh')) v.querySelectorAll('.wxzh').forEach(e => e.style.display = 'block');
 }
 
-/* ---------- detail sheet ---------- */
-let trail = [], awOn = false;
-const pill = (t, col) => `<span class="wxpill"${col ? ` style="--pc:${col}"` : ''}>${t}</span>`;
-const minis = (arr, title) => { const xs = (arr || []).filter(Boolean); return xs.length ? `<div class="wxsec"><h4>${title}</h4><div class="wxminis">${xs.map(c => { const x = IDX[c.i]; const cc = x ? x.c : c; return `<button class="wxmini" data-id="${cc.i}"${x ? '' : ' disabled'} style="--tc:${TCOL[cc.q] || '#64748b'}">${IMG(cc.th, '')}<span>${esc(viName(cc.n))}</span></button>`; }).join('')}</div></div>` : ''; };
-function kwBlock(texts, skip = []) {
-  const all = texts.map(clean).join('\n'), seen = new Set(skip);
-  const found = Object.keys(KWD).filter(k => !seen.has(k) && all.includes(k));
-  return found.length ? `<div class="wxsec"><h4>Từ khóa</h4>${found.map(k => `<div class="wxkw"><b>${esc(viName(k))}</b>${tx(KWD[k])}</div>`).join('')}</div>` : '';
+/* ---------- detail ---------- */
+let awOn = false, kwOpen = '';
+const TIERN = {1: 'Bậc 1', 2: 'Bậc 2', 3: 'Bậc 3', 4: 'Bậc 4', 5: 'Bậc 5', 6: 'Bậc 6'};
+const s2tag = id => { const v = chgOf(id); return !v ? '' : v.k === 'new' ? '<span class="wxs2 new">Mới ở Mùa 2</span>' : v.k === 'form' ? `<span class="wxs2 new">Dạng mới · thay ${esc(viName(v.from))}</span>` : '<span class="wxs2 chg">Đổi ở Mùa 2</span>'; };
+function headBlock(c, meta) {
+  return `<div class="wxd-hd"><h2 id="wxTitle">${esc(viName(c.n))}</h2><div class="wxd-zh" lang="zh">${esc(c.n)}</div><div class="wxd-meta">${meta.filter(Boolean).join('<i>·</i>')}</div>${s2tag(c.i)}</div>`;
+}
+const facMeta = f => f ? `<span class="fdot" style="--pc:${fcol(f)}">${esc(viName(f))}</span>` : '';
+const box = (title, body, cls = '') => body ? `<section class="wxbox ${cls}">${title ? `<h3>${title}</h3>` : ''}${body}</section>` : '';
+const STAR = svg('<path d="M12 3l2.4 5.6L20 9.3l-4.4 3.9 1.3 5.8L12 16l-4.9 3 1.3-5.8L4 9.3l5.6-.7z" fill="currentColor"/>', 'wxstar');
+function kwChips(texts, own = []) {
+  const all = texts.filter(Boolean).map(clean).join('\n');
+  const names = [...new Set([...own.map(k => k[0]), ...Object.keys(KWD).filter(k => all.includes(k))])].filter(k => KWD[k] || own.some(o => o[0] === k));
+  if (!names.length) return '';
+  const def = k => (own.find(o => o[0] === k) || [])[1] || KWD[k];
+  return box('Cơ chế liên quan', `<div class="wxchips">${names.map(k => `<button class="wxkc" data-kw="${esc(k)}" aria-pressed="${k === kwOpen}">${esc(viName(k))}</button>`).join('')}</div>${kwOpen && names.includes(kwOpen) ? `<div class="wxkwd"><b>${esc(viName(kwOpen))}</b>${tx(def(kwOpen))}</div>` : ''}`);
 }
 function chgBox(c) {
-  const v = chgOf(c.i); if (!v) return '';
-  if (v.k === 'new') return `<div class="wxchg new"><b>Thẻ mới ở Mùa 2</b></div>`;
-  if (v.k === 'form') return `<div class="wxchg new"><b>Dạng mới ở Mùa 2</b><div>Lá này thay cho lá ${esc(viName(v.from))} của Mùa 1.</div></div>`;
+  const v = chgOf(c.i); if (!v || v.k !== 'chg') return '';
   const rowsH = Object.entries(v.f || {}).map(([k, x]) => {
     let h = `<div class="wxcr"><b>${CHG_F[k] || k}</b>`;
-    if (x.pairs) h += `<div>Số liệu: ${x.pairs.map(p => `<span class="wxnum">${esc(p[0])} → ${esc(p[1])}</span>`).join(' ')}</div>`;
-    if (x.stack) h += `<div>Cách mặc: ${esc(STACK[x.stack[0]] || x.stack[0])} → ${esc(STACK[x.stack[1]] || x.stack[1])}</div>`;
+    if (x.pairs) h += `<div class="wxpairs">${x.pairs.map(p => `<span><s>${esc(p[0])}</s> → <b>${esc(p[1])}</b></span>`).join('')}</div>`;
+    if (x.stack) h += `<div>Cách mặc: ${esc(STACK[x.stack[0]] || x.stack[0])} → <b>${esc(STACK[x.stack[1]] || x.stack[1])}</b></div>`;
     if (x.old) h += `<div class="wxold"><span>Mùa 1:</span> ${VI[x.old] ? fmt(VI[x.old]) : '(không có bản dịch)'}</div>`;
     return h + '</div>';
   }).join('');
-  return `<div class="wxchg"><b>Đã đổi ở Mùa 2</b><div class="note" style="margin-top:2px">Phần ở trên là bản Mùa 2. So với Mùa 1:</div>${rowsH}</div>`;
+  return box('So với Mùa 1', rowsH, 'chg');
 }
-const STAT = [['hp', 'Máu'], ['pa', 'Công vật lý'], ['ma', 'Công phép'], ['pd', 'Giáp vật lý'], ['md', 'Giáp phép'], ['as', 'Tốc đánh', v => (v / 10000).toFixed(2).replace(/\.?0+$/, '')], ['ad', 'Tầm đánh', v => v + ' ô'], ['e0', 'Mana ban đầu'], ['e1', 'Mana tối đa']];
-function heroBody(c) {
-  let h = `<div class="wxsec"><h4>Nội tại</h4>${tx(c.d)}</div>`;
-  if (clean(c.aw.d)) h += `<div class="wxaw"><h4><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.6 6.3L21 9l-5 4.4 1.5 6.6L12 16.6 6.5 20 8 13.4 3 9l6.4-.7z" fill="currentColor"/></svg>Thức tỉnh</h4>${tx(c.aw.d)}</div>`;
+const ptile = (c, cat, sel) => {
+  const ch = chgOf(c.i);
+  const b = ch ? `<span class="wxpb ${ch.k === 'chg' ? 'chg' : ''}">${ch.k === 'chg' ? 'Đổi' : 'Mới'}</span>` : '';
+  return `<button class="wxpt${cat === 'H' ? ' hero' : ''}${sel ? ' sel' : ''}" data-pick="${cat}:${c.i}" style="--tc:${TCOL[c.q] || '#475569'}"><span class="im">${IMG(c.th || c.ic || c.po, '')}</span>${b}${sel ? '<span class="wxck">' + svg('<path d="M5 12l5 5 9-10"/>') + '</span>' : ''}<span class="nm">${esc(viName(c.n))}</span></button>`;
+};
+const catOfIdx = x => x ? (x.t === 'LC' ? 'L' : x.t) : '';
+function minis(arr, title) {
+  const xs = (arr || []).filter(Boolean).map(c => { const x = IDX[c.i]; return x ? [x.c, x] : [c, null]; });
+  if (!xs.length) return '';
+  return box(title, `<div class="wxminis">${xs.map(([c, x]) => {
+    const target = x ? (x.t === 'LC' ? 'L:' + x.lord.i : x.t + ':' + c.i) : '';
+    return `<button class="wxmini" ${target ? `data-pick="${target}"` : 'disabled'} style="--tc:${TCOL[c.q] || '#475569'}">${IMG(c.th, '')}<span>${esc(viName(c.n))}</span></button>`;
+  }).join('')}</div>`);
+}
+const STAT = [['hp', 'Máu', '#86efac'], ['pa', 'Công vật lý', '#fdba74'], ['ma', 'Công phép', '#c4b5fd'], ['pd', 'Giáp', '#7dd3fc'], ['md', 'Kháng phép', '#f9a8d4'], ['as', 'Tốc đánh', '#fde047', v => (v / 10000).toFixed(2).replace(/\.?0+$/, '')], ['ad', 'Tầm đánh', '#5eead4', v => v + ' ô'], ['e1', 'Mana', '#67e8f9']];
+function info(rows) { rows = rows.filter(r => r && r[1]); return rows.length ? box('', `<dl class="wxinfo">${rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>`, 'flat') : ''; }
+const zhLink = () => `<button class="wxlink wxzhbtn" data-zh>${$('gmCards').classList.contains('zh') ? 'Ẩn chữ Trung gốc' : 'Hiện chữ Trung gốc'}</button>`;
+function heroView(c) {
+  const p = c.pr || {}, hasAw = !!clean(c.aw.d);
+  let h = `<div class="wxd" style="--fc:${fcol(c.f)}">` + headBlock(c, [facMeta(c.f), TIERN[c.q], p.ad ? 'Tầm đánh ' + p.ad + ' ô' : '', c.c != null ? c.c + ' năng lượng' : '']);
+  h += `<div class="wxd-card${awOn ? ' aw' : ''}" data-swipe>${IMG(awOn && c.aw.im ? c.aw.im : c.im, viName(c.n), 'cardimg')}</div>`;
+  if (hasAw) h += `<div class="wxtog"><button data-aw="0" aria-pressed="${!awOn}">Bình thường</button><button data-aw="1" aria-pressed="${awOn}">${STAR}Thức tỉnh</button></div>`;
+  h += box('Hiệu ứng mặt thẻ', tx(c.d), awOn ? 'dim' : '');
+  if (hasAw) h += box(STAR + 'Khi thức tỉnh', tx(c.aw.d), 'gold' + (awOn ? ' on' : ''));
+  const stats = STAT.filter(([k]) => p[k] != null).map(([k, n, col, f]) => `<div class="wxst" style="--sc:${col}"><span>${n}</span><b>${k === 'e1' && p.e0 != null ? p.e0 + '/' + p.e1 : f ? f(p[k]) : p[k]}</b></div>`).join('');
+  if (stats) h += box('Chỉ số gốc', `<div class="wxstats">${stats}</div>`);
   if (c.sk.n) {
-    h += `<div class="wxsec"><h4>Kỹ năng</h4><div class="wxsk">${IMG(c.sk.ic, '', 'ic')}<div><b>${esc(viName(c.sk.n))}</b> <small lang="zh">${esc(c.sk.n)}</small></div></div>${tx(c.sk.d)}`;
-    h += c.sk.lv.map(([lv, d]) => `<div class="wxlv"><span class="lvn">Cấp ${lv}</span><div>${tx(d)}</div></div>`).join('') + '</div>';
+    let sk = `<div class="wxsk-h">${IMG(c.sk.ic, '', 'wic')}<div><small>Kỹ năng</small><b>${esc(viName(c.sk.n))}</b><i lang="zh">${esc(c.sk.n)}</i></div></div>${tx(c.sk.d)}`;
+    sk += c.sk.lv.map(([lv, d]) => `<div class="wxlv"><div class="lvn"><b>${lv}</b><span>Cấp</span></div><div>${tx(d)}</div></div>`).join('');
+    h += `<section class="wxbox">${sk}</section>`;
   }
+  h += kwChips([c.d, c.aw.d, c.sk.d, ...c.sk.lv.map(x => x[1])], c.kw);
   h += chgBox(c);
-  if (c.kw.length) h += `<div class="wxsec"><h4>Từ khóa</h4>${c.kw.map(([n, d]) => `<div class="wxkw"><b>${esc(viName(n))}</b>${tx(d)}</div>`).join('')}</div>`;
-  const p = c.pr || {};
-  const stats = STAT.filter(([k]) => p[k] != null && p[k] !== 0 || k === 'pa' || k === 'ma').map(([k, n, f]) => `<div><span>${n}</span><b>${p[k] == null ? '–' : f ? f(p[k]) : p[k]}</b></div>`).join('');
-  if (stats) h += `<div class="wxsec"><h4>Chỉ số cơ bản</h4><div class="wxstats">${stats}</div></div>`;
   h += minis(c.pv.map(i => IDX[i] && IDX[i].c), 'Lá bài liên quan');
-  return h;
+  h += info([['Cách nhận', esc(viName(c.g))]]);
+  return h + zhLink() + '</div>';
 }
-function cardBody(c, t, x) {
-  let h = `<div class="wxsec"><h4>Hiệu ứng</h4>${tx(c.d)}</div>` + chgBox(c);
-  h += kwBlock([c.d]);
-  if (t === 'Q') { h += minis(c.src, 'Rèn từ'); h += minis(c.to, 'Rèn thành'); }
+function cardView(c, t, x) {
+  const meta = t === 'Q' ? [esc(viName(c.st)), esc(viName(c.et)), TIERN[c.q]] : t === 'T' ? [esc(viName(c.gp)), TIERN[c.q]] : [facMeta(c.f), TIERN[c.q], c.c ? c.c + ' năng lượng' : ''];
+  let h = `<div class="wxd" style="--fc:${t === 'E' ? fcol(c.f) : t === 'Q' ? '#6366f1' : '#b45309'}">` + headBlock(c, meta);
+  h += `<div class="wxd-card small" data-swipe>${IMG(c.im, viName(c.n), 'cardimg')}</div>`;
+  h += box(t === 'Q' ? 'Hiệu quả trang bị' : 'Hiệu ứng', tx(c.d));
+  h += kwChips([c.d]);
+  h += chgBox(c);
+  if (t === 'Q') { h += minis(c.src, 'Rèn từ'); h += minis(c.to, 'Có thể rèn thành'); }
   if (t === 'E' || t === 'T') h += minis(c.src, 'Lá tạo ra thẻ này');
-  if (t === 'LC') h += minis((c.pvc || []).map(p => IDX[p.i] ? IDX[p.i].c : p), 'Lá bài liên quan');
-  else if (t !== 'Q') h += minis(c.pv.map(i => IDX[i] && IDX[i].c), 'Lá bài liên quan');
-  const info = [];
-  if (t === 'E' || t === 'T') { if (c.gp) info.push(['Gói', viName(c.gp)]); if (c.gd) info.push(['Mở khóa', viName(c.gd)]); }
-  if (t === 'T') { if (c.sg) info.push(['Xuất hiện', viName(c.sg)]); if (c.op) info.push(['Loại', viName(c.op)]); }
-  if (t === 'Q') { if (c.st) info.push(['Loại', viName(c.st)]); if (c.et) info.push(['Nhóm', viName(c.et)]); }
-  if (t === 'LC' && x) info.push(['Kỳ thủ', viName(x.lord.n) + ', ' + viName(x.sec)]);
-  if (info.length) h += `<div class="wxsec"><h4>Thông tin</h4><dl class="wxinfo">${info.map(([a, b]) => `<dt>${a}</dt><dd>${esc(b)}</dd>`).join('')}</dl></div>`;
-  return h;
-}
-function head(c, t) {
-  const img = t === 'H' && awOn && c.aw.im ? c.aw.im : c.im;
-  const tags = [];
-  if (c.f && t !== 'T' && t !== 'LC') tags.push(pill(esc(viName(c.f)), fcol(c.f)));
-  if (c.q) tags.push(pill('Bậc ' + c.q, TCOL[c.q]));
-  if (c.c != null && (t === 'H' || t === 'E' || t === 'Q')) tags.push(pill(c.c + ' năng lượng'));
-  return `<div class="wxhead${t === 'H' && awOn ? ' aw' : ''}" style="--fc:${fcol(c.f)}">`
-    + `<div class="wxcardimg">${IMG(img, viName(c.n), 'cardimg')}</div>`
-    + (t === 'H' && c.aw.im ? `<div class="seg wxawseg"><button data-aw="0" aria-pressed="${!awOn}">Bản thường</button><button data-aw="1" aria-pressed="${awOn}">Thức tỉnh</button></div>` : '')
-    + `<h2 id="wxTitle">${esc(viName(c.n))}</h2><div class="wxzhn" lang="zh">${esc(c.n)}</div><div class="wxpills">${tags.join('')}</div></div>`;
+  if (t !== 'Q') h += minis(c.pv.map(i => IDX[i] && IDX[i].c), 'Lá bài liên quan');
+  const rows = [];
+  if (t === 'E' || t === 'T') rows.push(['Gói', esc(viName(c.gp))], ['Mở khóa', esc(viName(c.gd))]);
+  if (t === 'T') rows.push(['Xuất hiện', esc(viName(c.sg))], ['Loại', esc(viName(c.op))]);
+  if (t === 'Q' && c.c != null) rows.push(['Giá cửa hàng', c.c + ' năng lượng']);
+  rows.push(['Cách nhận', esc(viName(c.g))]);
+  h += info(rows);
+  return h + zhLink() + '</div>';
 }
 function lordView(l) {
-  let h = `<div class="wxhead lord"><div class="wxcardimg">${IMG(l.po || l.ic, viName(l.n), 'cardimg')}</div><h2 id="wxTitle">${esc(viName(l.n))}</h2><div class="wxzhn" lang="zh">${esc(l.n)}</div><div class="wxpills">${pill('Kỳ thủ')}</div></div><div class="wxbody">${zhBtn()}`;
+  let h = `<div class="wxd" style="--fc:#64748b">` + `<div class="wxd-hd"><h2 id="wxTitle">${esc(viName(l.n))}</h2><div class="wxd-zh" lang="zh">${esc(l.n)}</div><div class="wxd-meta">Kỳ thủ</div></div>`;
+  h += `<div class="wxd-card lord" data-swipe>${IMG(l.po || l.ic, viName(l.n), 'cardimg')}</div>`;
   for (const s of l.sec) {
-    h += `<div class="wxsec"><h4>${esc(viName(s.n))}</h4>`;
+    let b = '';
     for (const c of s.c) {
-      h += `<div class="wxlc"><button class="wxlch" data-id="${c.i}">${IMG(c.th, '', 'ic')}<span><b>${esc(viName(c.n))}</b>${chgOf(c.i) ? (chgOf(c.i).k === 'new' ? ' <span class="wxbadge in">Mới</span>' : ' <span class="wxbadge chg in">Đổi</span>') : ''}</span></button>${tx(c.d)}`;
-      if (c.pvc && c.pvc.length) h += `<div class="wxpvc">${c.pvc.map(p => `<div><button class="wxlch sm" data-id="${p.i}">${IMG(p.th, '', 'ic')}<b>${esc(viName(p.n))}</b></button>${tx(p.d)}</div>`).join('')}</div>`;
-      h += '</div>';
+      b += `<div class="wxlc"><div class="wxlc-h">${IMG(c.th, '', 'wic')}<b>${esc(viName(c.n))}</b>${s2tag(c.i)}</div>${tx(c.d)}`;
+      if (c.pvc && c.pvc.length) b += `<div class="wxpvc">${c.pvc.map(p => `<div><div class="wxlc-h sm">${IMG(p.th, '', 'wic')}<b>${esc(viName(p.n))}</b></div>${tx(p.d)}</div>`).join('')}</div>`;
+      b += '</div>';
     }
-    h += '</div>';
+    h += box(esc(viName(s.n)), b);
   }
-  return h + kwBlock(l.sec.flatMap(s => s.c.flatMap(c => [c.d, ...(c.pvc || []).map(p => p.d)]))) + '</div>';
+  h += kwChips(l.sec.flatMap(s => s.c.flatMap(c => [c.d, ...(c.pvc || []).map(p => p.d)])));
+  return h + zhLink() + '</div>';
 }
-const zhBtn = () => `<button class="link wxzhbtn" data-zh>${$('wxSheet').classList.contains('zh') ? 'Ẩn chữ Trung gốc' : 'Hiện chữ Trung gốc'}</button>`;
-function render() {
-  const top = trail[trail.length - 1]; if (!top) return;
-  let h = `<button class="fclose" data-close aria-label="Đóng"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
-  if (trail.length > 1) h += `<button class="fclose wxback" data-back aria-label="Quay lại"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>`;
-  if (top.lord) h += lordView(top.lord);
-  else {
-    const x = IDX[top.id]; if (!x) return;
-    const c = x.c;
-    h += head(c, x.t) + `<div class="wxbody">${zhBtn()}` + (x.t === 'H' ? heroBody(c) : cardBody(c, x.t, x));
-    if (c.g) h += `<p class="note">${esc(viName(c.g))}</p>`;
-    h += '</div>';
+function changesView() {
+  const G = S2.gone || {}, groups = {};
+  const add = (k, c, x) => (groups[k] = groups[k] || []).push([c, x]);
+  for (const [id, v] of Object.entries(S2.chg)) {
+    const x = IDX[id]; if (!x) continue;
+    const t = x.t, kind = v.k === 'new' ? 'new' : v.k === 'form' ? 'form' : 'chg';
+    add(t + kind, x.c, x);
   }
-  const card = $('wxCard'); card.innerHTML = h; card.scrollTop = 0;
+  const n = k => (groups[k] || []).length;
+  const sum = [['Hnew', 'Tướng mới'], ['Hform', 'Dạng mới'], ['Hchg', 'Tướng đổi'], ['Tnew', 'Thiên phú mới'], ['Qnew', 'Trang bị mới'], ['Enew', 'Hiệu ứng mới']];
+  let h = `<div class="wxd"><div class="wxd-hd"><h2 id="wxTitle">Mùa 2 đổi gì</h2><div class="wxd-meta">So dữ liệu chính thức Mùa 2 với bản Mùa 1. Chạm vào thẻ để xem chi tiết và nội dung cũ.</div></div>`;
+  h += `<div class="wxsum">${sum.map(([k, t]) => `<button class="wxsm" data-jump="wxs-${k}"${n(k) ? '' : ' disabled'}><b>${n(k)}</b><span>${t}</span></button>`).join('')}</div>`;
+  const sec = (k, title, note = '') => n(k) ? `<section class="wxbox" id="wxs-${k}"><h3>${title} <em>${n(k)}</em></h3>${note ? `<p class="wxnote">${note}</p>` : ''}<div class="wxpk-grid">${groups[k].map(([c, x]) => {
+    const cat = catOfIdx(x), id = x.t === 'LC' ? x.lord.i : c.i;
+    return ptile(c, cat, false).replace(`data-pick="${cat}:${c.i}"`, `data-pick="${cat}:${id}"`) + (k === 'Hform' ? '' : '');
+  }).join('')}</div></section>` : '';
+  const forms = (groups.Hform || []).map(([c]) => `<div class="wxfr"><b>${esc(viName(c.n))}</b> thay <span>${esc(viName(chgOf(c.i).from))}</span></div>`).join('');
+  const gone = (title, arr) => arr && arr.length ? `<section class="wxbox"><h3>${title} <em>${arr.length}</em></h3><div class="wxgone">${arr.map(g => `<div><b>${esc(VI[g.n] || '?')}</b>${g.d && VI[g.d] ? `<span>${fmt(VI[g.d])}</span>` : ''}</div>`).join('')}</div></section>` : '';
+  h += sec('Hnew', 'Tướng mới') + sec('Hform', 'Dạng mới của tướng cũ', 'Lá cũ được thay bằng lá mới, thường kèm nội tại khác.') + (forms ? `<div class="wxforms">${forms}</div>` : '')
+    + sec('Hchg', 'Tướng đổi nội tại hoặc kỹ năng') + sec('Tnew', 'Thiên phú mới') + sec('Tchg', 'Thiên phú đổi') + sec('Qnew', 'Trang bị mới') + sec('Qchg', 'Trang bị đổi')
+    + sec('Enew', 'Bài hiệu ứng mới') + sec('Echg', 'Bài hiệu ứng đổi') + sec('LCnew', 'Bài kỳ thủ mới') + sec('LCchg', 'Bài kỳ thủ đổi')
+    + gone('Tướng không còn ở Mùa 2', G.H) + gone('Thiên phú và bài kỳ thủ không còn', G.T) + gone('Bài hiệu ứng không còn', G.F) + gone('Trang bị không còn', G.E);
+  return h + '</div>';
 }
-function open(o) { if (!trail.length) awOn = false; trail.push(o); $('wxSheet').hidden = false; render(); }
-function close() { trail = []; $('wxSheet').hidden = true; }
-window.WXQ_open = id => { boot(); open({id: +id || id}); };
+
+/* ---------- picker ---------- */
+let pk = {cat: 'H', q: '', mode: 'grid', open: ''};
+function openPick() { pk = {cat: st.cat, q: '', mode: 'grid', open: ''}; $('wxPick').hidden = false; drawPick(); setTimeout(() => { const s = $('wxPick').querySelector('.sel'); if (s) s.scrollIntoView({block: 'center'}); }, 30); }
+function closePick() { $('wxPick').hidden = true; }
+function drawPick() {
+  const cat = pk.cat, [, name, unit] = CATN[cat], f = FL(cat), all = listOf(cat), cur = current(cat);
+  $('wxPkTitle').innerHTML = `Chọn ${unit} <span class="cnt">${all.length}</span>`;
+  const sel = (k, opts) => `<select data-f="${k}" aria-label="${opts[0][1]}">${opts.map(([v, t]) => `<option value="${esc(v)}"${String(f[k]) === String(v) ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
+  const uniq = key => [...new Set(all.map(c => c[key]).filter(Boolean))];
+  let fs = '';
+  if (cat !== 'L') {
+    if (cat === 'H' || cat === 'E') fs += sel('a', [['', 'Mọi phe'], ...[...FACS, ...uniq('f').filter(x => !FACS.includes(x))].filter(x => all.some(c => c.f === x)).map(x => [x, viName(x)])]);
+    if (cat === 'T') fs += sel('a', [['', 'Mọi gói'], ...uniq('gp').map(x => [x, viName(x)])]);
+    if (cat === 'Q') fs += sel('a', [['', 'Mọi loại'], ...QORDER.filter(x => all.some(c => c.st === x)).map(x => [x, viName(x)])]);
+    fs += sel('q', [['', 'Mọi bậc'], ...[...new Set(all.map(c => c.q))].filter(Boolean).sort((a, b) => a - b).map(q => [String(q), 'Bậc ' + q])]);
+    fs += sel('s', [['', 'Cả mới và cũ'], ['new', 'Mới ở Mùa 2'], ['chg', 'Đã đổi ở Mùa 2']]);
+  }
+  $('wxPkModes').innerHTML = cat === 'Q' ? `<button data-mode="grid" aria-pressed="${pk.mode === 'grid'}">Lưới trang bị</button><button data-mode="tree" aria-pressed="${pk.mode === 'tree'}">Cây rèn</button>` : '';
+  $('wxPkModes').hidden = cat !== 'Q';
+  $('wxPkF').innerHTML = fs; $('wxPkF').hidden = !fs || pk.mode === 'tree';
+  $('wxPkQ').placeholder = `Tìm ${unit} (tiếng Việt hoặc tiếng Trung)`;
+  $('wxPkQ').hidden = cat === 'Q' && pk.mode === 'tree';
+  if (cat === 'Q' && pk.mode === 'tree') {
+    const base = all.filter(c => c.st === '基础装备');
+    $('wxPkGrid').className = 'wxtree';
+    $('wxPkGrid').innerHTML = `<p class="wxnote">${base.length} trang bị cơ bản. Mặc 1 món cơ bản cho tướng rồi rèn thành một trong các món bên dưới.</p>` + base.map(b => {
+      const on = pk.open === String(b.i), to = b.to || [];
+      return `<div class="wxtr${on ? ' on' : ''}"><button class="wxtr-h" data-tree="${b.i}" aria-expanded="${on}">${IMG(b.th, '', 'wic')}<span><b>${esc(viName(b.n))}</b><small>${to.length} món rèn được</small></span>${svg('<path d="M7 10l5 5 5-5"/>', 'dn')}</button>${on ? `<div class="wxpk-grid">${to.map(c => ptile(IDX[c.i] ? IDX[c.i].c : c, 'Q', cur && cur.i === c.i)).join('')}</div>` : ''}</div>`;
+    }).join('');
+    return;
+  }
+  $('wxPkGrid').className = 'wxpk-grid';
+  const l = filtered(cat, pk.q);
+  $('wxPkGrid').innerHTML = l.map(c => ptile(c, cat, cur && cur.i === c.i)).join('') || '<div class="wxempty">Không có thẻ nào khớp.</div>';
+}
 
 /* ---------- wiring ---------- */
+function syncMode() {
+  const m = document.querySelector('main'), on = $('v-gm') && $('v-gm').classList.contains('on') && !$('gmCards').hidden;
+  if (m) m.classList.toggle('wxmode', !!on);
+}
 function wire() {
-  $('gmSeg').onclick = e => { const b = e.target.closest('[data-g]'); if (!b) return; const g = b.dataset.g; LS('gmView', g); setView(g); };
-  $('wxCats').onclick = e => { const b = e.target.closest('[data-cat]'); if (!b) return; st.cat = b.dataset.cat; st.f1 = st.f2 = ''; save(); draw(); $('wxList').scrollIntoView({block: 'nearest'}); };
-  $('wxF1').onclick = e => { const b = e.target.closest('[data-f1]'); if (!b) return; st.f1 = b.dataset.f1; save(); draw(); };
-  $('wxF2').onclick = e => { const b = e.target.closest('[data-f2]'); if (!b) return; st.f2 = st.f2 === b.dataset.f2 ? '' : b.dataset.f2; save(); draw(); };
-  $('wxQ').oninput = () => { st.q = $('wxQ').value; draw(); };
-  $('wxList').onclick = e => {
-    const l = e.target.closest('[data-lord]'); if (l) { const lord = D.L.find(x => String(x.i) === l.dataset.lord); if (lord) open({lord}); return; }
-    const b = e.target.closest('[data-id]'); if (b && IDX[b.dataset.id]) open({id: b.dataset.id});
-  };
+  $('gmSeg').onclick = e => { const b = e.target.closest('[data-g]'); if (!b) return; LS('gmView', b.dataset.g); setView(b.dataset.g); };
+  $('wxCats').onclick = e => { const b = e.target.closest('[data-cat]'); if (!b) return; st.cat = b.dataset.cat; kwOpen = ''; awOn = false; save(); draw(); b.scrollIntoView({inline: 'nearest', block: 'nearest'}); };
+  $('wxPickBtn').onclick = openPick;
+  $('wxPrev').onclick = () => step(-1);
+  $('wxNext').onclick = () => step(1);
   $('wxStat').onclick = e => { if (e.target.closest('#wxReload')) load(true); };
-  $('wxSheet').onclick = e => {
-    if (e.target.closest('[data-close]')) return close();
-    if (e.target.closest('[data-back]')) { trail.pop(); render(); return; }
-    if (e.target.closest('[data-zh]')) { $('wxSheet').classList.toggle('zh'); render(); return; }
-    const a = e.target.closest('[data-aw]'); if (a) { awOn = a.dataset.aw === '1'; render(); return; }
-    const b = e.target.closest('[data-id]'); if (b && !b.disabled && IDX[b.dataset.id]) open({id: b.dataset.id});
+  $('wxView').onclick = e => {
+    const a = e.target.closest('[data-aw]'); if (a) { awOn = a.dataset.aw === '1'; draw(); return; }
+    const k = e.target.closest('[data-kw]'); if (k) { kwOpen = kwOpen === k.dataset.kw ? '' : k.dataset.kw; const y = k.getBoundingClientRect().top; draw(); const k2 = $('wxView').querySelector(`[data-kw="${CSS.escape(k.dataset.kw)}"]`); if (k2) document.querySelector('main').scrollTop += k2.getBoundingClientRect().top - y; return; }
+    const j = e.target.closest('[data-jump]'); if (j) { const t = $(j.dataset.jump); if (t) t.scrollIntoView({block: 'start', behavior: 'smooth'}); return; }
+    if (e.target.closest('[data-zh]')) { $('gmCards').classList.toggle('zh'); draw(); return; }
+    const p = e.target.closest('[data-pick]'); if (p && !p.disabled) { const [cat, id] = p.dataset.pick.split(':'); select(cat, isNaN(+id) ? id : +id); }
   };
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('wxSheet').hidden) close(); });
+  let sx = 0, sy = 0;
+  $('wxView').addEventListener('touchstart', e => { const t = e.touches[0]; sx = t.clientX; sy = t.clientY; }, {passive: true});
+  $('wxView').addEventListener('touchend', e => { if (!e.target.closest('[data-swipe]')) return; const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy; if (Math.abs(dx) > 60 && Math.abs(dx) > 2 * Math.abs(dy)) step(dx < 0 ? 1 : -1); }, {passive: true});
+  $('wxPick').onclick = e => {
+    if (e.target.closest('[data-close]')) return closePick();
+    const m = e.target.closest('[data-mode]'); if (m) { pk.mode = m.dataset.mode; drawPick(); return; }
+    const tr = e.target.closest('[data-tree]'); if (tr) { pk.open = pk.open === tr.dataset.tree ? '' : tr.dataset.tree; drawPick(); return; }
+    const p = e.target.closest('[data-pick]'); if (p) { const [cat, id] = p.dataset.pick.split(':'); closePick(); select(cat, +id); }
+  };
+  $('wxPkF').onchange = e => { const s = e.target.closest('[data-f]'); if (!s) return; FL(pk.cat)[s.dataset.f] = s.value; save(); drawPick(); drawTop(); };
+  $('wxPkQ').oninput = () => { pk.q = $('wxPkQ').value; drawPick(); };
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('wxPick').hidden) closePick(); });
 }
 function setView(g) {
   document.querySelectorAll('#gmSeg [data-g]').forEach(b => b.setAttribute('aria-pressed', b.dataset.g === g));
   $('gmCards').hidden = g !== 'cards'; $('gmDict').hidden = g === 'cards';
+  syncMode();
   if (g === 'cards' && $('v-gm').classList.contains('on')) boot();
 }
-function init() {
-  if (!$('gmSeg')) return;
-  wire();
-  setView(LS('gmView') || 'cards');
-}
-window.WXQ = {load, boot, onShow: () => { if (!$('gmCards').hidden) boot(); }, open: window.WXQ_open, get data() { return D; }, slim, clean, hash};
+function init() { if (!$('gmSeg')) return; wire(); setView(LS('gmView') || 'cards'); }
+window.WXQ_open = id => { boot(); const x = IDX[id]; if (x) select(catOfIdx(x), x.t === 'LC' ? x.lord.i : x.c.i); };
+window.WXQ = {load, boot, onShow: () => { syncMode(); if (!$('gmCards').hidden && $('v-gm').classList.contains('on')) boot(); }, open: window.WXQ_open, pick: openPick, select, get data() { return D; }, get state() { return st; }, slim, clean, hash};
 init();
 })();

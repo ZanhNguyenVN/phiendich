@@ -669,7 +669,7 @@ function show(v) {
   if (v === 'cal') drawCal();
   if (v === 'hol') drawHol();
   if (v === 'wk') showWork(wkTab); else stopClockTick();
-  if (v === 'gm' && window.WXQ) window.WXQ.onShow();
+  if (window.WXQ) window.WXQ.onShow();   // card screens: dark game look only while they are showing
   document.querySelector('main').scrollTop = 0;
 }
 window.__show = show;
