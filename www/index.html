@@ -310,6 +310,97 @@ nav button[aria-current=true] span{background:color-mix(in srgb,var(--tab) 18%,t
   .wcrow .t{font-size:26px}
   .bigbtn{font-size:14px}
 }
+
+/* Vạn Tượng Kỳ card encyclopedia */
+.wxscroll{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:8px -14px 0;padding:0 14px}
+.wxscroll::-webkit-scrollbar{display:none}
+.wxscroll .chip{flex:none}
+.wxstat{display:flex;align-items:center;flex-wrap:wrap;gap:2px 6px;font-size:13px;color:var(--mute);margin-top:8px;min-height:44px}
+.wxstat .link{min-height:36px}
+.wxspin{width:14px;height:14px;border-radius:50%;border:2px solid var(--line);border-top-color:var(--jade);animation:wxs 0.8s linear infinite;margin-right:4px}
+@keyframes wxs{to{transform:rotate(360deg)}}
+.wxgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:9px;margin-top:8px}
+.wxt{position:relative;border:1px solid var(--line);background:var(--card);border-radius:16px;padding:7px 7px 9px;text-align:left;display:flex;flex-direction:column;gap:3px;min-height:44px}
+.wxt .im{display:block;aspect-ratio:1;border-radius:11px;background:var(--card2);overflow:hidden;box-shadow:inset 0 -3px 0 var(--tc);margin-bottom:3px}
+.wxt .im img{width:100%;height:100%;object-fit:contain;display:block}
+.wxt.hero .im img{object-fit:cover}
+.wxt b{font-size:13.5px;line-height:1.25;font-weight:650;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.wxt small{font-size:11.5px;color:var(--mute);line-height:1.3}
+.wxt .wxfrom{color:var(--gold);font-weight:600}
+.wxbadge{position:absolute;top:3px;left:3px;font:700 10.5px/1 var(--fui);padding:4px 6px;border-radius:8px;background:var(--jade);color:var(--onjade)}
+.wxbadge.chg{background:var(--gold);color:#fff}
+@media (prefers-color-scheme:dark){.wxbadge.chg{color:#2a1f05}}
+.wxbadge.in{position:static;display:inline-block;vertical-align:1px}
+.wxn{font:600 14px var(--fui);color:var(--mute)}
+.wxlord{display:flex;gap:12px;align-items:center;width:100%;text-align:left;border:1px solid var(--line);background:var(--card);border-radius:18px;padding:10px 12px;margin-top:10px}
+.wxlord .po{width:58px;height:58px;border-radius:14px;overflow:hidden;background:var(--card2);flex:none}
+.wxlord .po img{width:100%;height:100%;object-fit:cover}
+.wxlord .tx span{display:block;font-size:13px;color:var(--mute);line-height:1.45;margin-top:2px}
+.wxlord small,.wxzhn{color:var(--mute)}
+.wxgone{display:grid;gap:8px}
+.wxgone>div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:9px 12px;font-size:14px;line-height:1.5}
+.wxgone b{display:block}
+.wxgone span{color:var(--mute);font-size:13px}
+.wxsheet .sheet-card{max-height:92vh}
+.wxhead{position:relative;padding:22px 18px 16px;border-radius:26px 26px 0 0;background:radial-gradient(120% 90% at 50% 0%,color-mix(in srgb,var(--fc,#64748b) 55%,#131b32) 0%,#131b32 72%);color:#fff;text-align:center}
+.wxhead.aw{background:radial-gradient(120% 90% at 50% 0%,#a77a12 0%,#3b2a07 58%,#131b32 100%)}
+.wxhead.lord{--fc:#475569}
+.wxcardimg{min-height:120px;display:grid;place-items:center}
+.wxcardimg .cardimg{max-height:300px;max-width:74%;object-fit:contain;filter:drop-shadow(0 12px 18px rgba(0,0,0,.5))}
+.wxhead h2{margin:12px 0 0;font:800 25px/1.15 var(--fdisp);letter-spacing:-.02em;color:#fff}
+.wxhead .wxzhn{color:#c9d0e6;font-size:14px;margin-top:2px}
+.wxpills{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-top:10px}
+.wxpill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:4px 11px;font-size:13px;font-weight:600;background:rgba(255,255,255,.14);color:#fff}
+.wxpill[style]::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--pc)}
+.wxawseg{margin:12px auto 0;max-width:300px;background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.18)}
+.wxawseg button{color:#c9d0e6}
+.wxawseg button[aria-pressed=true]{background:#fff;color:#141b30}
+.wxawseg button[data-aw="1"][aria-pressed=true]{background:#f3c64e;color:#2a1f05}
+.wxback{left:12px;right:auto}
+.wxbody{padding:6px 18px 6px}
+.wxzhbtn{display:block;margin-left:auto;font-size:14px}
+.wxsec{margin-top:14px}
+.wxsec h4,.wxaw h4{margin:0 0 6px;font:700 14px/1.3 var(--fui);color:var(--mute)}
+.wxtx{font-size:15.5px;line-height:1.6}
+.wxzh{display:none;font-size:14px;line-height:1.6;color:var(--mute);margin-top:4px;padding-left:10px;border-left:2px solid var(--line)}
+.wxsheet.zh .wxzh{display:block}
+.wxmtag{display:inline-block;font-size:11px;font-weight:700;color:var(--mute);border:1px solid var(--line);border-radius:6px;padding:0 5px;vertical-align:1px}
+.wxwait{color:var(--mute);font-style:italic}
+.wxaw{margin-top:14px;border-radius:16px;padding:12px 14px 13px;background:var(--goldSoft);border:1.5px solid var(--gold)}
+.wxaw h4{display:flex;align-items:center;gap:6px;color:var(--gold);font-size:15px}
+.wxaw h4 svg{width:18px;height:18px}
+.wxsk{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.wxsk .ic{width:44px;height:44px;border-radius:12px;object-fit:cover;background:var(--card2)}
+.wxsk small{color:var(--mute)}
+.wxlv{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:start;margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}
+.wxlv .lvn{font:700 12px/1 var(--fui);border-radius:8px;padding:6px 8px;background:var(--jadeSoft);color:var(--jade);white-space:nowrap;margin-top:2px}
+.wxlv .wxtx{font-size:15px}
+.wxkw{margin-top:6px;font-size:15px}
+.wxkw>b{display:block;font-size:14px}
+.wxstats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.wxstats>div{background:var(--card2);border-radius:12px;padding:7px 10px}
+.wxstats span{display:block;font-size:12px;color:var(--mute)}
+.wxstats b{font-size:16px}
+.wxminis{display:flex;flex-wrap:wrap;gap:8px}
+.wxmini{display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:4px 10px 4px 4px;min-height:44px;box-shadow:inset 3px 0 0 var(--tc);font-size:14px;font-weight:600}
+.wxmini img{width:34px;height:34px;border-radius:9px;object-fit:contain;background:var(--card2)}
+.wxmini:disabled{opacity:.6}
+.wxinfo{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0;font-size:14.5px}
+.wxinfo dt{color:var(--mute)}.wxinfo dd{margin:0}
+.wxchg{margin-top:12px;border-radius:14px;padding:10px 13px 11px;background:var(--card2);border-left:4px solid var(--gold);font-size:14.5px;line-height:1.55}
+.wxchg.new{border-left-color:var(--jade)}
+.wxchg>b{font-size:14.5px}
+.wxcr{margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}
+.wxcr>b{display:block;font-size:13.5px;color:var(--gold)}
+.wxnum{display:inline-block;font-weight:700;background:var(--goldSoft);border-radius:7px;padding:0 6px;margin:2px 4px 2px 0}
+.wxold{color:var(--mute);margin-top:2px}
+.wxold>span{font-weight:700}
+.wxlc{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}
+.wxlc:first-of-type{border-top:0;padding-top:0}
+.wxlch{display:flex;align-items:center;gap:10px;border:0;background:none;padding:0;text-align:left;min-height:44px;margin-bottom:4px}
+.wxlch .ic{width:40px;height:40px;border-radius:10px;object-fit:contain;background:var(--card2)}
+.wxlch.sm .ic{width:32px;height:32px}
+.wxpvc{margin:8px 0 0 14px;padding-left:12px;border-left:2px solid var(--line);display:grid;gap:8px}
 </style>
 </head>
 <body>
@@ -366,14 +457,26 @@ nav button[aria-current=true] span{background:color-mix(in srgb,var(--tab) 18%,t
   <div id="phList"></div>
 </section>
 
-<!-- GAME DICT -->
+<!-- GAME: S2 card encyclopedia + chat dictionary -->
 <section class="view" id="v-gm">
   <div class="vh"><h1>Vạn Tượng Kỳ</h1></div>
-  <div class="chips" id="dTabs"></div>
-  <div class="chips sub" id="dFacs" style="margin-top:8px"></div>
-  <input type="search" id="dQ" placeholder="Tìm tướng, phe, thuật ngữ (Việt, Trung, pinyin, Anh)" style="margin-top:12px">
-  <div id="dList"></div>
-  <div class="dsrc">Số liệu tướng và kỳ thủ theo các trang tra cứu của người chơi (wxqwiki.com, sovipai.com), có thể đổi theo bản cập nhật. Tên tiếng Việt theo âm Hán Việt; tên tiếng Anh là pinyin hoặc tên gốc phương Tây.</div>
+  <div class="seg" id="gmSeg"><button data-g="cards" aria-pressed="true">Thẻ bài Mùa 2</button><button data-g="dict" aria-pressed="false">Từ điển chat</button></div>
+  <div id="gmCards">
+    <div class="chips" id="wxCats"></div>
+    <div class="chips sub wxscroll" id="wxF1" hidden></div>
+    <div class="chips sub wxscroll" id="wxF2" hidden></div>
+    <input type="search" id="wxQ" placeholder="Tìm tên hoặc nội dung (Việt, Trung)" style="margin-top:12px">
+    <div class="wxstat" id="wxStat"></div>
+    <div id="wxList"></div>
+    <div class="dsrc">Thẻ bài, nội tại, chỉ số và hình ảnh lấy trực tiếp từ trang thẻ bài chính thức của game (wxq.qq.com) và được giữ lại trên máy để xem khi không có mạng. Bản tiếng Việt do app dịch; chữ nào chưa có bản dịch sẵn sẽ được dịch máy và ghi chú "dịch máy". Phần so sánh với Mùa 1 dựa trên bản lưu hokace.wiki ngày 19/11/2026.</div>
+  </div>
+  <div id="gmDict" hidden>
+    <div class="chips" id="dTabs"></div>
+    <div class="chips sub" id="dFacs" style="margin-top:8px"></div>
+    <input type="search" id="dQ" placeholder="Tìm tướng, phe, thuật ngữ (Việt, Trung, pinyin, Anh)" style="margin-top:12px">
+    <div id="dList"></div>
+    <div class="dsrc">Số liệu tướng và kỳ thủ theo các trang tra cứu của người chơi (wxqwiki.com, sovipai.com), có thể đổi theo bản cập nhật. Tên tiếng Việt theo âm Hán Việt; tên tiếng Anh là pinyin hoặc tên gốc phương Tây.</div>
+  </div>
 </section>
 
 <!-- CALENDAR -->
@@ -505,6 +608,10 @@ nav button[aria-current=true] span{background:color-mix(in srgb,var(--tab) 18%,t
     </div>
   </div>
 </div>
+<div class="sheet wxsheet" id="wxSheet" hidden>
+  <div class="sheet-bd" data-close></div>
+  <div class="sheet-card" id="wxCard" role="dialog" aria-modal="true" aria-labelledby="wxTitle"></div>
+</div>
 <div class="pview" id="picView" hidden role="dialog" aria-modal="true" aria-label="Ảnh toàn màn hình">
   <canvas id="picBig"></canvas>
   <div class="pview-bar"><div class="seg"><button data-pv="tr" aria-pressed="true">Bản dịch</button><button data-pv="org" aria-pressed="false">Ảnh gốc</button></div><button class="fclose" id="picClose" aria-label="Đóng"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
@@ -539,5 +646,8 @@ nav button[aria-current=true] span{background:color-mix(in srgb,var(--tab) 18%,t
 <script src="ocrpic.js"></script>
 <script src="wclock.js"></script>
 <script src="app.js"></script>
+<script src="wxq/vi.js"></script>
+<script src="wxq/s2changes.js"></script>
+<script src="wxq/cards.js"></script>
 </body>
 </html>

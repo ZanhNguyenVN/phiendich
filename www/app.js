@@ -61,6 +61,7 @@ async function translate(text, sl, tl) {
   console.log('PD-TR-ERR ' + tl + ' ' + errs.join(' | '));
   throw new Error(errs[errs.length - 1]);
 }
+window.PDTranslate = t => translate(t, 'zh-CN', 'vi').then(r => r.text);   // used by the card encyclopedia (wxq/cards.js)
 // run translations two at a time so Google does not block a burst of requests
 async function mapLimit(items, n, fn) {
   const out = new Array(items.length); let i = 0;
@@ -668,6 +669,7 @@ function show(v) {
   if (v === 'cal') drawCal();
   if (v === 'hol') drawHol();
   if (v === 'wk') showWork(wkTab); else stopClockTick();
+  if (v === 'gm' && window.WXQ) window.WXQ.onShow();
   document.querySelector('main').scrollTop = 0;
 }
 window.__show = show;

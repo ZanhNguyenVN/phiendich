@@ -92,6 +92,32 @@ const scan = {width: 1000, height: 800, lines: [
 const B = PIC.blocks(scan);
 eq('blocks from the reader', B.map(b => b.text), ['本店营业时间为早上八点至晚上十点', 'Open every day', '今日特价']);
 eq('tilted sticker angle about -8 degrees', Math.round(B[2].a * 180 / Math.PI), -8);
+
+// Vạn Tượng Kỳ card encyclopedia: translations keyed by hash, S2 changes point at real translations, data slimming
+{
+  if (typeof global.window === 'undefined') global.window = global;
+  global.document = global.document || {getElementById: () => null, addEventListener() {}, querySelectorAll: () => []};
+  global.localStorage = global.localStorage || {getItem: () => null, setItem() {}};
+  require('../www/wxq/vi.js'); require('../www/wxq/s2changes.js'); require('../www/wxq/cards.js');
+  const VI = window.WXQ_VI, S2 = window.WXQ_S2, X = window.WXQ;
+  eq('vi.js has the full list', Object.keys(VI).length >= 2437, true);
+  eq('hash of a cleaned hero name', X.hash(X.clean('上官婉儿')), 'mq7wfb');
+  eq('tags are cleaned before hashing', X.hash(X.clean('<a href=4><b>整备</b></a>：随机对3名不同【河洛】英雄使用1张古币。')), '1izq4g8');
+  eq('Vietnamese of a hero name', VI[X.hash('盘古')], 'Bàn Cổ');
+  const missing = [];
+  for (const [id, v] of Object.entries(S2.chg)) {
+    for (const [k, f] of Object.entries(v.f || {})) if (f.old && !VI[f.old]) missing.push(id + '.' + k);
+    if (v.k === 'form' && !VI[X.hash(v.from)]) missing.push(id + ' from ' + v.from);
+  }
+  for (const [k, arr] of Object.entries(S2.gone)) for (const g of arr) { if (!VI[g.n]) missing.push('gone ' + k + ' ' + g.n); if (g.d && !VI[g.d]) missing.push('gone ' + k + ' text ' + g.d); }
+  eq('every S1 text and removed card has Vietnamese', missing, []);
+  eq('no empty translations', Object.entries(VI).filter(([k, v]) => !v || /[一-鿿]{2,}/.test(v.replace(/\{[^}]*\}/g, ''))).map(([k]) => k), []);
+  const D = X.slim({heroCards: [{id: 1, name: '测试', quality: 3, relationName: '河洛', desc: 'A', cardImage: 'img.png', previewCardIDs: [2], shopBuyCost: {Count: 3},
+    heroCard: {awakeingCard: {desc: 'B', cardImage: 'aw.png'}, skillList: [{name: 'S', desc: 'C', enhanceSkill: {params: [{level: 10, desc: 'x'}, {level: 40, desc: 'y'}, {level: 100, desc: 'z'}]}}], properties: {HP: 300}, keywordDescription: [{name: 'K', desc: 'D'}]}}],
+    lords: [{lordId: 8, name: 'L', talent: [{name: 'T', cards: [{id: 9, name: 'c', desc: 'd', previewCards: [{id: 10, name: 'p', desc: 'q'}]}]}]}]});
+  const h = D.H[0];
+  eq('slim hero keeps passive, awakened passive, skill levels', [!!h.d, !!h.aw.d, h.sk.lv.map(l => l[0])], [true, true, [10, 40, 100]]);
+}
 (async () => {
   let calls = 0;
   const ok = await PIC.translateAll(['a', 'b', 'c'], async t => { calls++; return t.toUpperCase(); }, async (idx, fn) => { for (const i of idx) await fn(i); });
