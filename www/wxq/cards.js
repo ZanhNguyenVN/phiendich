@@ -102,7 +102,7 @@ function talentFac(c, HF, names) {
   const f = new Set();
   for (const n of names) { const hit = n.length === 1 ? t.includes('张' + n) : t.includes(n); if (hit) { f.add(HF[n]); t = t.split(n).join('□'); } }
   for (const [fac, toks] of FTOK) if (toks.some(k => t.includes(k))) f.add(fac);
-  return {fx: FACS.filter(x => f.has(x)), cp: /共战|同时在场/.test(clean(c.d))};
+  return {fx: FACS.filter(x => f.has(x)), cp: /共战|同时在场|二人在场/.test(clean(c.d))};
 }
 function index() {
   IDX = {}; KWD = {};
