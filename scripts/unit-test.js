@@ -134,10 +134,21 @@ eq('tilted sticker angle about -8 degrees', Math.round(B[2].a * 180 / Math.PI), 
   const luNames = new Set();
   LU.L.forEach(o => { o.t.split(' · ').forEach(n => luNames.add(n)); o.h.forEach(x => luNames.add(x[0])); o.k.forEach(x => luNames.add(x[0])); o.tal.concat(o.eff).forEach(x => luNames.add(x[0])); o.eq.forEach(x => x[0].forEach(n => luNames.add(n))); o.lv.forEach(x => { luNames.add(x[0]); x[2].forEach(y => luNames.add(y[0])); }); o.form.h.forEach(x => luNames.add(x[0])); });
   Object.keys(LU.HS).forEach(n => luNames.add(n));
+  LU.E.forEach(o => { o.t.split(' · ').forEach(n => luNames.add(n)); o.h.forEach(x => luNames.add(x[0])); luNames.add(o.by); });
+  Object.values(LU.DT).forEach(d => { d.tal.concat(d.eff).forEach(x => luNames.add(x[0])); d.eq.forEach(x => x[0].forEach(n => luNames.add(n))); d.lv.forEach(x => { luNames.add(x[0]); x[2].forEach(y => luNames.add(y[0])); }); d.f.h.forEach(x => luNames.add(x.slice(0, x.lastIndexOf(':')))); });
   Object.values(LU.KN).forEach(k => (k[1].match(/\[\[([^\]]+)\]\]|\{\{([^}]+)\}\}/g) || []).forEach(m => luNames.add(m.slice(2, -2))));
   eq('every name in lineups, notes and hero numbers has Vietnamese', [...luNames].filter(n => !vi(n)), []);
   const byAvg = X.luList(), lo = Math.min(...LU.L.map(o => o.avg));
   eq('lineup ranking puts the best average placement first', [byAvg.length, byAvg[0].avg, byAvg.every((o, i) => !i || byAvg[i - 1].avg <= o.avg)], [33, lo, true]);
+  const E = LU.E, withDet = E.filter(o => LU.DT[o.key]);
+  eq('per-lord lineups: 236 entries from 22 lords, 4+ heroes each, 66 with their own round table of 14 rounds', [E.length, new Set(E.map(o => o.by)).size, E.every(o => o.h.length >= 4 && o.g >= 50), withDet.length >= 66, withDet.every(o => o.form.r.length === 14 && o.form.h.every(r => r[1].length === 14 && r[1].every(v => v >= 0 && v <= 100)))], [236, 22, true, true, true]);
+  eq('per-lord lineups that match a popular one point to it and borrow its round table', E.filter(o => o.base != null).every(o => LU.L[o.base].key === o.key && (o.form === LU.L[o.base].form || LU.DT[o.key])), true);
+  eq('every per-lord lineup lists the lords who play the same heroes, itself included', E.every(o => o.k.some(k => k[6] === o.id)), true);
+  X.state.f.D = {k: '香香'}; const kl = X.luList();
+  eq('filtering by a lord lists only that lord', [kl.length, kl.every(o => o.by === '香香')], [LU.KL['香香'].length, true]);
+  X.state.f.D = {s: 'all', n: '300'}; const al = X.luList();
+  eq('all lineups: the 33 plus per-lord ones from 300 games, no duplicate of a popular one', [al.length > 33, al.filter(o => o.by).every(o => o.g >= 300 && o.base == null)], [true, true]);
+  X.state.f.D = {};
   eq('lineup search finds a hero by its Vietnamese name', X.luList('cong ton ly').every(o => o.h.some(h => h[0] === '公孙离')) && X.luList('cong ton ly').length >= 2, true);
 }
 (async () => {

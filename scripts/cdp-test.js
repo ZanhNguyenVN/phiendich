@@ -152,6 +152,12 @@ async function main() {
   await ev(`(() => { const l = window.WXQ.data.L.find(x => x.n === '香香') || window.WXQ.data.L[0]; window.WXQ.select('L', l.i); document.querySelector('main').scrollTop = 0; })()`); await sleep(3000);
   await luTo('#wxView .lunote'); await sleep(1200); shot('06v-ky-thu-cach-dung');
   log('RESULT wxq-lu-lord', await ev(`({title: document.getElementById('wxTitle').textContent, note: ((document.querySelector('#wxView .lunote p') || {}).textContent || '').slice(0, 80), used: document.querySelectorAll('#wxView .lukl .lurow').length})`));
+  log('RESULT wxq-lu-lord-list', await ev(`({rows: document.querySelectorAll('#wxView .lukl .lurow').length, want: (window.WXQ.lu.KL['香香'] || []).length})`));
+  await ev(`(() => { const o = window.WXQ.lu.E.find(x => x.by === '阿离' && window.WXQ.lu.DT[x.key]); window.WXQ.select('D', o.id); document.querySelector('main').scrollTop = 0; })()`); await sleep(3500); shot('06w-doi-theo-ky-thu');
+  log('RESULT wxq-lu-perlord', await ev(`({entries: window.WXQ.lu.E.length, title: document.getElementById('wxTitle').textContent, steps: document.querySelectorAll('#wxView .lusteps li').length, rounds: document.querySelectorAll('#wxView .luform .fr').length, by: ((document.querySelector('#wxView .lubyn') || {}).textContent || '').slice(0, 60)})`));
+  await ev(`(() => { const f = window.WXQ.state.f.D || (window.WXQ.state.f.D = {}); f.s = 'all'; f.k = ''; window.WXQ.select('D', 'all'); })()`); await sleep(2500); await luTo('#wxView .lurk'); await sleep(1500); shot('06x-tat-ca-doi-hinh');
+  log('RESULT wxq-lu-all', await ev(`document.querySelectorAll('#wxView .lurk:not(.lords) li').length + ' rows in all lineups'`));
+  await ev(`(() => { const f = window.WXQ.state.f.D; f.s = ''; f.k = ''; })()`);
   await ev(`(() => { window.WXQ.select('T', window.WXQ.data.T.find(c => c.cp).i); document.querySelector('main').scrollTop = 0; })()`); await sleep(2500); shot('06l-thien-phu');
   await ev(`document.getElementById('wxPickBtn').click()`); await sleep(3500); shot('06m-chon-thien-phu');
   await ev(`document.querySelector('#wxPick [data-close]').click()`); await sleep(300);
