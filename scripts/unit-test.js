@@ -98,7 +98,7 @@ eq('tilted sticker angle about -8 degrees', Math.round(B[2].a * 180 / Math.PI), 
   if (typeof global.window === 'undefined') global.window = global;
   global.document = global.document || {getElementById: () => null, addEventListener() {}, querySelectorAll: () => []};
   global.localStorage = global.localStorage || {getItem: () => null, setItem() {}};
-  require('../www/wxq/vi.js'); require('../www/wxq/s2changes.js'); require('../www/wxq/cards.js');
+  require('../www/wxq/vi.js'); require('../www/wxq/s2changes.js'); require('../www/wxq/lineups.js'); require('../www/wxq/cards.js');
   const VI = window.WXQ_VI, S2 = window.WXQ_S2, X = window.WXQ;
   eq('vi.js has the full list', Object.keys(VI).length >= 2437, true);
   eq('hash of a cleaned hero name', X.hash(X.clean('上官婉儿')), 'mq7wfb');
@@ -114,7 +114,7 @@ eq('tilted sticker angle about -8 degrees', Math.round(B[2].a * 180 / Math.PI), 
   eq('no empty translations', Object.entries(VI).filter(([k, v]) => !v || /[一-鿿]{2,}/.test(v.replace(/\{[^}]*\}/g, ''))).map(([k]) => k), []);
   const D = X.slim({heroCards: [{id: 1, name: '测试', quality: 3, relationName: '河洛', desc: 'A', cardImage: 'img.png', previewCardIDs: [2], shopBuyCost: {Count: 3},
     heroCard: {awakeingCard: {desc: 'B', cardImage: 'aw.png'}, skillList: [{name: 'S', desc: 'C', enhanceSkill: {params: [{level: 10, desc: 'x'}, {level: 40, desc: 'y'}, {level: 100, desc: 'z'}]}}], properties: {HP: 300}, keywordDescription: [{name: 'K', desc: 'D'}]}}],
-    lords: [{lordId: 8, name: 'L', talent: [{name: 'T', cards: [{id: 9, name: 'c', desc: 'd', previewCards: [{id: 10, name: 'p', desc: 'q'}]}]}]}]});
+    lords: [{lordId: 8, name: 'L', avatar: 'head.png', icon: 'poster.png', talent: [{name: 'T', cards: [{id: 9, name: 'c', desc: 'd', previewCards: [{id: 10, name: 'p', desc: 'q'}]}]}]}]});
   const h = D.H[0];
   // talents: class from the official class name, faction from what the talent names
   const HF = {'铠': '河洛', '露娜': '日落海', '孙尚香': '三分之地'}, names = Object.keys(HF).sort((a, b) => b.length - a.length);
@@ -125,6 +125,20 @@ eq('tilted sticker angle about -8 degrees', Math.round(B[2].a * 180 / Math.PI), 
   eq('two heroes fighting together', X.talentFac({n: 'C', d: '获得1张铠和1张露娜。共战时，铠普攻会为露娜回复法力值'}, HF, names), {fx: ['河洛', '日落海'], cp: true});
   eq('general talent', X.talentFac({n: 'D', d: '获得10能量。'}, HF, names), {fx: [], cp: false});
   eq('slim hero keeps passive, awakened passive, skill levels', [!!h.d, !!h.aw.d, h.sk.lv.map(l => l[0])], [true, true, [10, 40, 100]]);
+  eq('slim lord keeps the head portrait and the poster', [D.L[0].av, D.L[0].ic], ['head.png', 'poster.png']);
+  // Đội hình: the DataWXQ snapshot is complete, every name has Vietnamese, rankings sort the right way
+  const LU = X.lu, vi = n => !!(VI[X.hash(X.clean(n))] || LU.VN[n] || (/^(.+)同名卡$/.test(n) && VI[X.hash(n.replace(/同名卡$/, ''))]));
+  eq('33 lineups, 22 lords with a DataWXQ tier and a note', [LU.L.length, Object.keys(LU.K).length, Object.values(LU.K).every(k => /^[SABCD]$/.test(k[4])), Object.keys(LU.K).every(n => LU.KN[n] && LU.KN[n][1].length > 80)], [33, 22, true, true]);
+  const bad = LU.L.filter(o => !o.h.length || !o.k.length || o.avg < 1 || o.avg > 8 || o.pick <= 0 || o.top3 < o.top1 || !o.form.h.every(r => r[1].length === o.form.r.length) || o.form.l.length !== o.form.r.length || !(o.h.some(h => h[0] === o.carry) || o.lv.some(l => l[0] === o.carry)));
+  eq('every lineup has heroes, lords, sane numbers, a round-by-round table and a carry', bad.map(o => o.t), []);
+  const luNames = new Set();
+  LU.L.forEach(o => { o.t.split(' · ').forEach(n => luNames.add(n)); o.h.forEach(x => luNames.add(x[0])); o.k.forEach(x => luNames.add(x[0])); o.tal.concat(o.eff).forEach(x => luNames.add(x[0])); o.eq.forEach(x => x[0].forEach(n => luNames.add(n))); o.lv.forEach(x => { luNames.add(x[0]); x[2].forEach(y => luNames.add(y[0])); }); o.form.h.forEach(x => luNames.add(x[0])); });
+  Object.keys(LU.HS).forEach(n => luNames.add(n));
+  Object.values(LU.KN).forEach(k => (k[1].match(/\[\[([^\]]+)\]\]|\{\{([^}]+)\}\}/g) || []).forEach(m => luNames.add(m.slice(2, -2))));
+  eq('every name in lineups, notes and hero numbers has Vietnamese', [...luNames].filter(n => !vi(n)), []);
+  const byAvg = X.luList(), lo = Math.min(...LU.L.map(o => o.avg));
+  eq('lineup ranking puts the best average placement first', [byAvg.length, byAvg[0].avg, byAvg.every((o, i) => !i || byAvg[i - 1].avg <= o.avg)], [33, lo, true]);
+  eq('lineup search finds a hero by its Vietnamese name', X.luList('cong ton ly').every(o => o.h.some(h => h[0] === '公孙离')) && X.luList('cong ton ly').length >= 2, true);
 }
 (async () => {
   let calls = 0;

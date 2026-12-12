@@ -136,6 +136,22 @@ async function main() {
   await sleep(3000); shot('06-game');
   log('RESULT wxq-untranslated-names', await ev(`(() => { const D = window.WXQ.data; if (!D) return 'no data'; const all = [...D.H, ...D.T, ...D.Q, ...D.E]; const miss = all.filter(c => !window.WXQ_VI[window.WXQ.hash(window.WXQ.clean(c.n))]); return miss.length + ' of ' + all.length + (miss.length ? ': ' + miss.slice(0, 8).map(c => c.n).join(',') : ''); })()`));
   log('RESULT wxq-talent-groups', await ev(`(() => { const T = window.WXQ.data.T, m = {}; T.forEach(c => { const k = c.cp ? 'cap' : c.fx.length ? c.fx.join('+') : 'chung'; m[k] = (m[k] || 0) + 1; }); const cl = {}; T.forEach(c => { cl[c.cl] = (cl[c.cl] || 0) + 1; }); return JSON.stringify({phe: m, bac: cl}); })()`));
+  // 6c) Đội hình (DataWXQ snapshot): names match the official cards, portraits load, charts, one lineup, one lord, one hero
+  log('RESULT wxq-lu-match', await ev(`(() => { const LU = window.WXQ.lu, D = window.WXQ.data; if (!D) return 'no data'; const H = new Set(D.H.map(h => h.n)), Ls = new Set(D.L.map(l => l.n)), hs = new Set(), cs = new Set(); LU.L.forEach(o => { o.h.forEach(h => hs.add(h[0])); o.form.h.forEach(h => hs.add(h[0])); o.tal.concat(o.eff).forEach(x => cs.add(x[0])); o.eq.forEach(e => e[0].forEach(n => cs.add(n))); }); const all = new Set([...D.T, ...D.E, ...D.Q].map(c => c.n)); const mh = [...hs].filter(n => !H.has(n)), ml = Object.keys(LU.K).filter(n => !Ls.has(n)), mc = [...cs].filter(n => !all.has(n)); return 'heroes ' + (hs.size - mh.length) + '/' + hs.size + (mh.length ? ' miss ' + mh.join(',') : '') + '; lords ' + (22 - ml.length) + '/22' + (ml.length ? ' miss ' + ml.join(',') : '') + '; cards ' + (cs.size - mc.length) + '/' + cs.size + (mc.length ? ' miss ' + mc.slice(0, 12).join(',') : ''); })()`));
+  await ev(`(() => { window.WXQ.select('D', 'all'); document.querySelector('main').scrollTop = 0; })()`); await sleep(5000); shot('06n-doi-hinh');
+  log('RESULT wxq-lu-overview', await ev(`(() => { const im = [...document.querySelectorAll('#wxView .lurk img')]; return document.querySelectorAll('#wxView .lurk li').length + ' rows, ' + im.filter(i => i.complete && i.naturalWidth > 0).length + '/' + im.length + ' portraits, ' + document.querySelectorAll('#luScat image').length + ' scatter points'; })()`));
+  const luTo = sel => ev(`(() => { const m = document.querySelector('main'), e = document.querySelector('${sel}'); if (e) m.scrollTop += e.getBoundingClientRect().top - 170; })()`);
+  await luTo('#wxView .lurk'); await sleep(1500); shot('06o-xep-hang');
+  await luTo('#luScat'); await sleep(1500); shot('06p-bieu-do');
+  await luTo('#wxView .lurk.lords'); await sleep(1500); shot('06q-ky-thu-xep-hang');
+  await ev(`(() => { const o = window.WXQ.luList()[0]; window.WXQ.select('D', o.id); document.querySelector('main').scrollTop = 0; })()`); await sleep(4000); shot('06r-mot-doi-hinh');
+  log('RESULT wxq-lu-lineup', await ev(`({title: document.getElementById('wxTitle').textContent, heroes: document.querySelectorAll('#wxView .luhero').length, steps: document.querySelectorAll('#wxView .lusteps li').length, rounds: document.querySelectorAll('#wxView .luform .fr').length, portraits: [...document.querySelectorAll('#wxView .luhero img')].filter(i => i.complete && i.naturalWidth > 0).length})`));
+  await luTo('#wxView .lusteps'); await sleep(800); shot('06s-cach-van-hanh');
+  await luTo('#wxView .luform'); await sleep(800); shot('06t-qua-trinh');
+  await luTo('#wxView .lulv'); await sleep(800); shot('06u-nguon-cap');
+  await ev(`(() => { const l = window.WXQ.data.L.find(x => x.n === '香香') || window.WXQ.data.L[0]; window.WXQ.select('L', l.i); document.querySelector('main').scrollTop = 0; })()`); await sleep(3000);
+  await luTo('#wxView .lunote'); await sleep(1200); shot('06v-ky-thu-cach-dung');
+  log('RESULT wxq-lu-lord', await ev(`({title: document.getElementById('wxTitle').textContent, note: ((document.querySelector('#wxView .lunote p') || {}).textContent || '').slice(0, 80), used: document.querySelectorAll('#wxView .lukl .lurow').length})`));
   await ev(`(() => { window.WXQ.select('T', window.WXQ.data.T.find(c => c.cp).i); document.querySelector('main').scrollTop = 0; })()`); await sleep(2500); shot('06l-thien-phu');
   await ev(`document.getElementById('wxPickBtn').click()`); await sleep(3500); shot('06m-chon-thien-phu');
   await ev(`document.querySelector('#wxPick [data-close]').click()`); await sleep(300);

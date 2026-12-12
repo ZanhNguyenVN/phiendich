@@ -433,6 +433,126 @@ main.wxmode .dsrc{color:var(--k-mute);background:none;border-color:var(--k-line)
 .wxgone>div{background:var(--k-card2);border-radius:12px;padding:9px 12px;font-size:14px;line-height:1.5}
 .wxgone b{display:block;color:#fff}
 .wxgone span{color:var(--k-mute);font-size:13px}
+/* Đội hình: rankings and charts (DataWXQ snapshot). Bars use one gold (#c4902f, checked against the card surface), identity comes from portraits and names */
+.wxhp{width:30px;height:30px;border-radius:50%;object-fit:cover;background:#0e1527;box-shadow:0 0 0 2px var(--k-card);flex:none;display:block}
+.wxhp.big{width:44px;height:44px}
+.wxhp.none{display:inline-block}
+.luhis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.luhi{display:flex;flex-direction:column;align-items:flex-start;gap:7px;text-align:left;font:inherit;color:inherit;background:var(--k-card);border:1px solid var(--k-line);border-radius:16px;padding:10px 10px 11px;min-width:0}
+.luhi span{display:flex;flex-direction:column;min-width:0;width:100%}
+.luhi small{font-size:11.5px;color:var(--k-mute);line-height:1.25}
+.luhi b{font-size:13.5px;color:#fff;margin-top:2px;line-height:1.25;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.luhi em{font:800 20px/1.1 var(--fdisp);font-style:normal;color:var(--k-gold2);margin-top:4px}
+.luctl{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+.luseg{display:grid;grid-template-columns:repeat(4,auto);flex:1 1 260px;background:var(--k-card2);border-radius:12px;padding:3px;gap:3px}
+.luseg button{min-height:40px;border:0;border-radius:9px;background:none;color:var(--k-mute);font:700 13px var(--fui);padding:0 6px}
+.luseg button[aria-pressed=true]{background:var(--k-gs);color:var(--k-gold2);box-shadow:inset 0 0 0 1px var(--k-gold)}
+.luctl select{flex:1 1 120px;min-height:46px;border-radius:12px;border:1px solid var(--k-line);background:var(--k-card2);color:var(--k-ink);padding:0 10px;font:600 14px var(--fui)}
+.lurk{list-style:none;margin:0;padding:0}
+.lurk li+li{border-top:1px solid var(--k-line)}
+.lurow{display:grid;grid-template-columns:22px auto minmax(0,1fr);align-items:center;gap:10px;width:100%;border:0;background:none;color:inherit;font:inherit;text-align:left;padding:10px 0;min-height:56px}
+.lukl .lurow{grid-template-columns:auto minmax(0,1fr)}
+.lukl .lurow+.lurow{border-top:1px solid var(--k-line)}
+.lurow:disabled{opacity:.6}
+.lurow .rk{font:700 13px var(--fui);color:var(--k-mute);text-align:center}
+.lurow .por{display:flex;align-items:center}
+.lurow .por .sm{display:flex;margin-left:-6px;align-self:flex-end}
+.lurow .por .sm .wxhp{width:22px;height:22px;margin-left:-6px}
+.lurow .mid{display:flex;flex-direction:column;min-width:0}
+.lurow .mid b{font-size:15px;color:#fff;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lurow .mid small{font-size:12.5px;color:var(--k-mute);line-height:1.35;margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lurow .mid small .fdot{font-weight:600;color:var(--k-mute);gap:4px}
+.lurow .bar,.lubr .bar{display:grid;grid-template-columns:minmax(0,1fr) 52px;align-items:center;gap:8px;margin-top:6px}
+.lurow .bar i,.lubr .bar i{display:block;height:8px;min-width:2px;border-radius:0 4px 4px 0;background:#c4902f}
+.lurow .bar em{font:700 13.5px var(--fui);font-style:normal;color:var(--k-ink);font-variant-numeric:tabular-nums;text-align:right}
+.lutier{display:inline-block;min-width:21px;text-align:center;border-radius:6px;padding:1px 5px;font:800 12px/1.35 var(--fui);vertical-align:1px;margin-left:4px}
+.lutier.tS{background:#f5d27a;color:#2a1c02}.lutier.tA{background:#d9a441;color:#2a1c02}.lutier.tB{background:#8f6b2c;color:#fff}.lutier.tC{background:#4b4232;color:#f1e3c2}.lutier.tD{background:#2b3247;color:var(--k-mute)}
+.lukpi .lutier{font-size:18px;padding:2px 9px;margin:2px 0 0}
+.lusc{display:block;width:100%;height:auto;margin-top:2px}
+.lusc .gl{stroke:rgba(150,165,205,.14);stroke-width:1}
+.lusc .tk{fill:var(--k-mute);font:500 10px var(--fui)}
+.lusc .ax{fill:var(--k-mute);font:600 10.5px var(--fui)}
+.lusc .pt{cursor:pointer;outline:none}
+.lusc .hit{fill:transparent}
+.lusc .ring{fill:none;stroke:rgba(232,236,246,.45);stroke-width:1.2}
+.lusc .pt.on .ring{stroke:var(--k-gold2);stroke-width:2.4}
+.lusc .pt:focus-visible .ring{stroke:#fff;stroke-width:2.6}
+.lucap{display:flex;align-items:center;gap:10px;margin-top:8px;padding:10px 12px;border-radius:14px;background:var(--k-card2)}
+.lucap>div{flex:1;min-width:0;display:flex;flex-direction:column}
+.lucap b{color:#fff;font-size:14.5px;line-height:1.3}
+.lucap small{color:var(--k-mute);font-size:12.5px;line-height:1.4}
+.lucode{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--k-line)}
+.lucode:first-of-type{border-top:0}
+.lucode>div{flex:1;min-width:0;display:flex;flex-direction:column}
+.lucode b{font:800 17px var(--fui);color:var(--k-gold2);letter-spacing:.02em;word-break:break-all}
+.lucode small{font-size:12.5px;color:var(--k-mute);line-height:1.4}
+.luteam{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}
+.luhero{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 4px 8px;border-radius:15px;border:1px solid var(--k-line);background:var(--k-card);color:var(--k-ink);font:inherit;min-width:0}
+.luhero .wxhp{width:50px;height:50px}
+.luhero b{font-size:12px;line-height:1.25;text-align:center;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.5em;margin-top:3px}
+.luhero small{font-size:11.5px;color:var(--k-gold2);font-weight:700}
+.luhero.carry{border-color:var(--k-gold);background:var(--k-gs)}
+.luhero .tag{position:absolute;top:-7px;left:50%;transform:translateX(-50%);white-space:nowrap;font:800 10.5px/1 var(--fui);color:#2a1c02;background:var(--k-gold2);border-radius:999px;padding:3px 7px}
+.lukpi{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}
+.wxbox .lukpi{margin-top:0}
+.lukpi>div{background:var(--k-card2);border-radius:13px;padding:9px 6px 8px;text-align:center;min-width:0}
+.wxd>.lukpi>div{background:var(--k-card);border:1px solid var(--k-line)}
+.lukpi span{display:block;font-size:11.5px;color:var(--k-mute)}
+.lukpi b{display:block;font:800 19px/1.25 var(--fdisp);color:#fff;margin-top:2px}
+.lukpi small{display:block;font-size:11px;color:var(--k-mute);margin-top:1px}
+.lusteps{list-style:none;margin:0;padding:0;display:grid;gap:11px;font-size:15px;line-height:1.55;color:var(--k-ink)}
+.lusteps li{padding-left:12px;border-left:2px solid rgba(227,178,74,.45)}
+.lusteps .ph{display:block;font:700 12.5px/1.4 var(--fui);color:var(--k-gold2)}
+.lusteps b{color:#fff}
+.luform{display:grid;gap:3px;margin:0 -4px}
+.luform .fr{display:grid;grid-template-columns:86px repeat(var(--n),minmax(0,1fr));gap:2px;align-items:center}
+.luform .nm{display:flex;align-items:center;gap:5px;min-width:0;border:0;background:none;color:var(--k-ink);font:600 11.5px/1.2 var(--fui);padding:0;text-align:left}
+.luform .nm span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.luform .nm .wxhp{width:24px;height:24px;box-shadow:none}
+.luform .nm.sm{color:var(--k-mute);font-weight:500;font-size:11px}
+.luform .c{height:24px;border-radius:3px;background:rgba(227,178,74,var(--a,0))}
+.luform .hd .c,.luform .c.lv{height:auto;background:none;text-align:center;font:600 10.5px var(--fui);color:var(--k-mute);font-variant-numeric:tabular-nums}
+.luform .c.lv{color:var(--k-ink)}
+.luform .hd .c.au{color:var(--k-gold2);font-weight:800}
+.luform .hd .nm{color:var(--k-mute);font-weight:500;font-size:11px}
+.lulg{margin:10px 0 0;display:flex;gap:8px;align-items:flex-start}
+.lulg .sw{flex:none;width:28px;height:12px;border-radius:3px;margin-top:3px;background:linear-gradient(90deg,rgba(227,178,74,.18),rgba(227,178,74,1))}
+.lulv+.lulv{margin-top:12px;padding-top:12px;border-top:1px solid var(--k-line)}
+.lulv-h{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.lulv-h b{color:#fff;font-size:15px}
+.lulv-h small{color:var(--k-mute);font-size:12.5px}
+.lubr{display:grid;grid-template-columns:minmax(0,9fr) minmax(0,8fr) 40px;align-items:center;gap:8px;width:100%;border:0;background:none;color:var(--k-ink);font:inherit;padding:4px 0;text-align:left;min-height:34px}
+.lubr .nm{font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lubr .bar{display:block;margin:0}
+.lubr em{font:700 13px var(--fui);font-style:normal;color:var(--k-ink);text-align:right;font-variant-numeric:tabular-nums}
+.lucl{display:grid;gap:2px}
+.lucr{display:grid;grid-template-columns:40px minmax(0,1fr) auto;align-items:center;gap:10px;width:100%;border:0;background:none;color:var(--k-ink);font:inherit;text-align:left;padding:6px 0;min-height:52px}
+.lucr+.lucr{border-top:1px solid var(--k-line)}
+.lucr .wic{width:40px;height:40px;border-radius:11px;object-fit:contain;background:var(--k-card2)}
+.lucr b{display:block;font-size:14.5px;color:#fff;line-height:1.3}
+.lucr small{display:block;font-size:12.5px;color:var(--k-mute)}
+.lucr em{font:700 13px var(--fui);font-style:normal;border-radius:8px;padding:3px 7px;font-variant-numeric:tabular-nums}
+.lucr em.up{color:#86efac;background:rgba(134,239,172,.1)}
+.lucr em.dn{color:#fca5a5;background:rgba(252,165,165,.1)}
+.lucr:disabled,.lubr:disabled,.luform .nm:disabled{opacity:1}
+.lueq{display:flex;align-items:center;gap:10px;padding:8px 0}
+.lueq+.lueq{border-top:1px solid var(--k-line)}
+.lueq .its{display:flex;gap:4px;flex:none}
+.lueq .its button{border:0;padding:0;background:none}
+.lueq .wic{width:36px;height:36px;border-radius:10px;object-fit:contain;background:var(--k-card2);display:block}
+.lueq b{display:block;font-size:13.5px;color:#fff;line-height:1.35}
+.lueq small{display:block;font-size:12.5px;color:var(--k-mute)}
+.lunote{margin-top:12px;padding:11px 13px;border-radius:13px;background:var(--k-card2)}
+.lunote>b{display:block;color:var(--k-gold2);font-size:14px}
+.lunote p{margin:3px 0 0;font-size:15px;line-height:1.6;color:var(--k-ink)}
+.luh4{margin:14px 0 2px;font:700 13.5px var(--fui);color:var(--k-mute)}
+.lubk{display:block;margin:12px 0 0}
+.lusrc{margin:12px 2px 0;font-size:12.5px;line-height:1.5;color:var(--k-mute)}
+.lusrc a{color:var(--k-gold2)}
+.wxpt.luall .im{display:grid;place-items:center;color:var(--k-gold2)}
+.wxpt.luall .im svg{width:46%;height:46%}
+.wxpt.lut .im{border-radius:50%}
+@media (max-width:370px){.luseg button{font-size:12px;padding:0 3px}.luform .fr{grid-template-columns:30px repeat(var(--n),minmax(0,1fr))}.luform .nm>span{display:none}.luform .nm.sm,.luform .hd .nm{font-size:0}.luform .nm.sm::before{content:'Cấp';font-size:10px}.lukpi b{font-size:17px}}
 /* picker */
 .wxpick{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;background:#0a101d;color:var(--k-ink)}
 .wxpick[hidden]{display:none}
@@ -555,7 +675,7 @@ main.wxmode .dsrc{color:var(--k-mute);background:none;border-color:var(--k-line)
     </div>
     <div class="wxstat" id="wxStat"></div>
     <div id="wxView"></div>
-    <div class="dsrc">Thẻ bài, nội tại, chỉ số và hình ảnh lấy trực tiếp từ trang thẻ bài chính thức của game (wxq.qq.com) và được giữ lại trên máy để xem khi không có mạng. Bản tiếng Việt do app dịch; chữ nào chưa có bản dịch sẵn sẽ được dịch máy và ghi chú "dịch máy". Phần so sánh với Mùa 1 dựa trên bản lưu hokace.wiki ngày 19/11/2026.</div>
+    <div class="dsrc">Thẻ bài, nội tại, chỉ số và hình ảnh lấy trực tiếp từ trang thẻ bài chính thức của game (wxq.qq.com) và được giữ lại trên máy để xem khi không có mạng. Bản tiếng Việt do app dịch; chữ nào chưa có bản dịch sẵn sẽ được dịch máy và ghi chú "dịch máy". Phần so sánh với Mùa 1 dựa trên bản lưu hokace.wiki ngày 19/11/2026. Đội hình, cách vận hành và số liệu kỳ thủ, tướng theo DataWXQ (datawxq.com), chụp ngày 12/12/2026.</div>
   </div>
   <div id="gmDict" hidden>
     <div class="chips" id="dTabs"></div>
@@ -740,6 +860,7 @@ main.wxmode .dsrc{color:var(--k-mute);background:none;border-color:var(--k-line)
 <script src="app.js"></script>
 <script src="wxq/vi.js"></script>
 <script src="wxq/s2changes.js"></script>
+<script src="wxq/lineups.js"></script>
 <script src="wxq/cards.js"></script>
 </body>
 </html>
