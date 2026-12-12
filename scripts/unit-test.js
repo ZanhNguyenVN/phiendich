@@ -116,6 +116,14 @@ eq('tilted sticker angle about -8 degrees', Math.round(B[2].a * 180 / Math.PI), 
     heroCard: {awakeingCard: {desc: 'B', cardImage: 'aw.png'}, skillList: [{name: 'S', desc: 'C', enhanceSkill: {params: [{level: 10, desc: 'x'}, {level: 40, desc: 'y'}, {level: 100, desc: 'z'}]}}], properties: {HP: 300}, keywordDescription: [{name: 'K', desc: 'D'}]}}],
     lords: [{lordId: 8, name: 'L', talent: [{name: 'T', cards: [{id: 9, name: 'c', desc: 'd', previewCards: [{id: 10, name: 'p', desc: 'q'}]}]}]}]});
   const h = D.H[0];
+  // talents: class from the official class name, faction from what the talent names
+  const HF = {'铠': '河洛', '露娜': '日落海', '孙尚香': '三分之地'}, names = Object.keys(HF).sort((a, b) => b.length - a.length);
+  eq('talent class', ['1阶', '2阶', '3阶', '特邀天赋', '扭蛋天赋'].map(op => X.tcls({op, q: 1})), ['1', '2', '3', 'g', 'x']);
+  eq('talent faction from a faction name', X.talentFac({n: 'A', d: '获得2能量，以及随机1张2-3阶【河洛】英雄牌。'}, HF, names), {fx: ['河洛'], cp: false});
+  eq('talent faction from a mechanic', X.talentFac({n: 'B', d: '阿科米亚核心等级+10。'}, HF, names).fx, ['日落海']);
+  eq('talent faction from a hero name', X.talentFac({n: '孙尚香·强化', d: '每回合开始时，触发1次孙尚香卡牌效果。'}, HF, names).fx, ['三分之地']);
+  eq('two heroes fighting together', X.talentFac({n: 'C', d: '获得1张铠和1张露娜。共战时，铠普攻会为露娜回复法力值'}, HF, names), {fx: ['河洛', '日落海'], cp: true});
+  eq('general talent', X.talentFac({n: 'D', d: '获得10能量。'}, HF, names), {fx: [], cp: false});
   eq('slim hero keeps passive, awakened passive, skill levels', [!!h.d, !!h.aw.d, h.sk.lv.map(l => l[0])], [true, true, [10, 40, 100]]);
 }
 (async () => {

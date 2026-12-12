@@ -76,7 +76,7 @@ function slim(raw) {
   }
   for (const c of raw.effectCards || []) { const e = c.effectCard || {}; D.E.push(Object.assign(base(c), {gp: e.grpName || '', gd: e.grpDesc || '', src: (c.sourceCards || []).map(mini)})); }
   for (const c of raw.equipCards || []) { const e = c.equipCard || {}; D.Q.push(Object.assign(base(c), {st: e.atlasSubTypeName || '', et: e.equipTypeName || '', src: (c.sourceCards || []).map(mini), to: (c.previewCards || []).map(mini)})); }
-  for (const c of raw.talentCards || []) { const t = c.talentCard || {}; D.T.push(Object.assign(base(c), {gp: t.grpName || '', gd: t.grpDesc || '', sg: c.talentStageDesc || '', op: c.talentOptionName || '', src: (c.sourceCards || []).map(mini)})); }
+  for (const c of raw.talentCards || []) { const t = c.talentCard || {}; D.T.push(Object.assign(base(c), {gp: t.grpName || '', gd: t.grpDesc || '', sg: c.talentStageDesc || '', op: c.talentOptionName || '', tb: t.bg || '', src: (c.sourceCards || []).map(mini)})); }
   for (const l of raw.lords || []) D.L.push({i: l.lordId, n: l.name, ic: l.icon || l.avatar || '', po: l.portraitV2 || l.portrait || '', sec: (l.talent || []).map(s => ({n: s.name, ic: s.icon || '', c: (s.cards || []).map(c => Object.assign(base(c), {pvc: (c.previewCards || []).map(base)}))}))});
   return D;
 }
@@ -88,8 +88,27 @@ async function fetchPart(k) {
   return JSON.parse(t);
 }
 let D = null, stamp = 0, IDX = {}, KWD = {}, loading = false, loadErr = '';
+/* Talent class as the official card page sorts them (by talentOptionName): Bậc 1 khung Đồng, Bậc 2 khung Bạc,
+   Bậc 3 khung Vàng, khách mời, gacha. The data gives talents no faction, so it is read from the talent itself: a faction
+   it names, a mechanic only one faction has, or a hero it names. Two heroes fighting together is its own group. */
+const TCLS = {'1阶': '1', '2阶': '2', '3阶': '3', '特邀天赋': 'g', '扭蛋天赋': 'x'};
+const TCLN = {'1': 'Bậc 1 · Đồng', '2': 'Bậc 2 · Bạc', '3': 'Bậc 3 · Vàng', g: 'Thiên phú khách mời', x: 'Thiên phú gacha'};
+const TCLC = {'1': '#c58a5c', '2': '#b8c3d1', '3': '#e3b54b', g: '#c58a5c', x: '#5eead4'};
+const TCLO = ['1', '2', '3', 'g', 'x'];
+const tcls = c => TCLS[c.op] || String(c.q || 1);
+const FTOK = [['河洛', ['河洛', '古币']], ['逐鹿', ['逐鹿', '战术', '玄雍']], ['日落海', ['日落海', '阿科米亚', '星源']], ['三分之地', ['三分']], ['大河流域', ['大河', '图腾', '熊灵']], ['建木', ['建木', '神性', '幻形法器']], ['无阵营', ['无阵营']]];
+function talentFac(c, HF, names) {
+  let t = c.n + '\n' + clean(c.d);
+  const f = new Set();
+  for (const n of names) { const hit = n.length === 1 ? t.includes('张' + n) : t.includes(n); if (hit) { f.add(HF[n]); t = t.split(n).join('□'); } }
+  for (const [fac, toks] of FTOK) if (toks.some(k => t.includes(k))) f.add(fac);
+  return {fx: FACS.filter(x => f.has(x)), cp: /共战|同时在场/.test(clean(c.d))};
+}
 function index() {
   IDX = {}; KWD = {};
+  const HF = {}; D.H.forEach(h => { if (!HF[h.n]) HF[h.n] = h.f; const p = h.n.split('·')[1]; if (p && !HF[p]) HF[p] = h.f; });
+  const names = Object.keys(HF).sort((a, b) => b.length - a.length);
+  D.T.forEach(c => Object.assign(c, {cl: tcls(c)}, talentFac(c, HF, names)));
   const put = (t, c, extra) => { if (c && c.i != null && !IDX[c.i]) IDX[c.i] = Object.assign({t, c}, extra); };
   D.H.forEach(c => { put('H', c); c.kw.forEach(([n, d]) => { if (n && d && !KWD[n]) KWD[n] = d; }); });
   D.T.forEach(c => put('T', c)); D.Q.forEach(c => put('Q', c)); D.E.forEach(c => put('E', c));
@@ -103,14 +122,14 @@ async function load(force) {
     const nd = slim(raw);
     if (!nd.H.length) throw new Error('trống');
     D = nd; stamp = Date.now(); index();
-    try { localStorage.setItem('pd_wxqData', JSON.stringify({t: stamp, d: D})); } catch (e) {}
+    try { localStorage.setItem('pd_wxqData2', JSON.stringify({t: stamp, d: D})); } catch (e) {}
     console.log('PD-WXQ loaded ' + [D.H.length, D.T.length, D.Q.length, D.E.length, D.L.length].join('/'));
   } catch (e) { loadErr = (e && e.message) || String(e); console.log('PD-WXQ load error ' + loadErr); }
   loading = false; draw();
 }
 function boot() {
   if (D) return;
-  const c = LS('wxqData');
+  const c = LS('wxqData2');
   if (c && c.d && c.d.H) { D = c.d; stamp = c.t; index(); }
   draw();
   if (!D || Date.now() - stamp > 6 * 3600e3) load();
@@ -142,16 +161,21 @@ function filtered(cat, q = '') {
   let l = listOf(cat).slice();
   if (cat !== 'L') {
     if (f.a) l = l.filter(c => (cat === 'T' ? c.gp : cat === 'Q' ? c.st : c.f) === f.a);
-    if (f.q) l = l.filter(c => String(c.q) === f.q);
+    if (cat === 'T') {
+      if (f.p) l = l.filter(c => f.p === 'cp' ? c.cp : f.p === 'none' ? !c.fx.length && !c.cp : c.fx.includes(f.p));
+      if (f.q && TCLO.includes(f.q)) l = l.filter(c => c.cl === f.q);
+    } else if (f.q) l = l.filter(c => String(c.q) === f.q);
     if (f.s === 'new') l = l.filter(c => chgOf(c.i) && chgOf(c.i).k !== 'chg');
     if (f.s === 'chg') l = l.filter(c => chgOf(c.i) && chgOf(c.i).k === 'chg');
     if (cat === 'H') l.sort((a, b) => a.q - b.q || FACS.indexOf(a.f) - FACS.indexOf(b.f));
     else if (cat === 'Q') l.sort((a, b) => QORDER.indexOf(a.st) - QORDER.indexOf(b.st) || a.q - b.q);
     else if (cat === 'E') l.sort((a, b) => a.q - b.q);
+    else if (cat === 'T') l.sort((a, b) => TCLO.indexOf(a.cl) - TCLO.indexOf(b.cl) || facRank(a) - facRank(b));
   }
   if (q) { const nq = norm(q); l = l.filter(c => norm(cat === 'L' ? [c.n, viName(c.n), ...c.sec.flatMap(s => s.c.map(x => x.n + ' ' + viName(x.n)))].join(' ') : [c.n, viName(c.n), clean(c.d), viOf(c.d), viOf(c.f)].join(' ')).includes(nq)); }
   return l;
 }
+const facRank = c => c.cp ? FACS.length + 1 : c.fx && c.fx.length ? FACS.indexOf(c.fx[0]) : FACS.length + 2;
 function current(cat = st.cat) {
   const all = listOf(cat), id = st.cur[cat];
   return all.find(c => String(c.i) === String(id)) || filtered(cat)[0] || all[0] || null;
@@ -176,7 +200,7 @@ function drawTop() {
   const bar = $('wxBar'), show = !!D && st.cat !== 'S';
   bar.hidden = !show; if (!show) return;
   const c = current(), [, , unit] = CATN[st.cat], l = filtered(st.cat);
-  const f = FL(st.cat), nf = [f.a, f.q, f.s].filter(Boolean).length;
+  const f = FL(st.cat), nf = [f.a, f.q, f.s, f.p].filter(Boolean).length;
   const pos = c ? l.findIndex(x => x.i === c.i) + 1 : 0;
   $('wxPickBtn').innerHTML = `${svg('<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>', 'sic')}<span class="lb"><small>Đổi ${unit} · ${pos ? pos + '/' : ''}${l.length}${nf ? ' đang lọc' : ''}</small><b>${c ? esc(viName(c.n)) : '—'}</b></span>${svg('<path d="M7 10l5 5 5-5"/>', 'dn')}`;
 }
@@ -222,7 +246,9 @@ function chgBox(c) {
 const ptile = (c, cat, sel) => {
   const ch = chgOf(c.i);
   const b = ch ? `<span class="wxpb ${ch.k === 'chg' ? 'chg' : ''}">${ch.k === 'chg' ? 'Đổi' : 'Mới'}</span>` : '';
-  return `<button class="wxpt${cat === 'H' ? ' hero' : ''}${sel ? ' sel' : ''}" data-pick="${cat}:${c.i}" style="--tc:${TCOL[c.q] || '#475569'}"><span class="im">${IMG(c.th || c.ic || c.po, '')}</span>${b}${sel ? '<span class="wxck">' + svg('<path d="M5 12l5 5 9-10"/>') + '</span>' : ''}<span class="nm">${esc(viName(c.n))}</span></button>`;
+  const tal = cat === 'T' && c.cl, col = tal ? TCLC[c.cl] : TCOL[c.q] || '#475569';
+  const dot = tal ? (c.cp ? '<span class="wxfd cp" title="Cặp tướng"></span>' : c.fx.length ? `<span class="wxfd" style="--pc:${fcol(c.fx[0])}"></span>` : '') : '';
+  return `<button class="wxpt${cat === 'H' ? ' hero' : ''}${tal ? ' tal' : ''}${sel ? ' sel' : ''}" data-pick="${cat}:${c.i}" style="--tc:${col}"><span class="im"${tal && c.tb ? ` style="background-image:url('${esc(c.tb)}')"` : ''}>${IMG(c.th || c.ic || c.po, '')}</span>${b}${dot}${sel ? '<span class="wxck">' + svg('<path d="M5 12l5 5 9-10"/>') + '</span>' : ''}<span class="nm">${esc(viName(c.n))}</span></button>`;
 };
 const catOfIdx = x => x ? (x.t === 'LC' ? 'L' : x.t) : '';
 function minis(arr, title) {
@@ -257,8 +283,9 @@ function heroView(c) {
   return h + zhLink() + '</div>';
 }
 function cardView(c, t, x) {
-  const meta = t === 'Q' ? [esc(viName(c.st)), esc(viName(c.et)), TIERN[c.q]] : t === 'T' ? [esc(viName(c.gp)), TIERN[c.q]] : [facMeta(c.f), TIERN[c.q], c.c ? c.c + ' năng lượng' : ''];
-  let h = `<div class="wxd" style="--fc:${t === 'E' ? fcol(c.f) : t === 'Q' ? '#6366f1' : '#b45309'}">` + headBlock(c, meta);
+  const tfac = t === 'T' ? [c.cp ? '<span class="fdot cp">Cặp tướng</span>' : '', ...(c.fx || []).map(facMeta)].filter(Boolean).join('<i>·</i>') || 'Dùng chung' : '';
+  const meta = t === 'Q' ? [esc(viName(c.st)), esc(viName(c.et)), TIERN[c.q]] : t === 'T' ? [`<span class="wxtcl" style="--tc:${TCLC[c.cl]}">${TCLN[c.cl]}</span>`, tfac, esc(viName(c.gp))] : [facMeta(c.f), TIERN[c.q], c.c ? c.c + ' năng lượng' : ''];
+  let h = `<div class="wxd" style="--fc:${t === 'E' ? fcol(c.f) : t === 'Q' ? '#6366f1' : TCLC[c.cl] || '#b45309'}">` + headBlock(c, meta);
   h += `<div class="wxd-card small" data-swipe>${IMG(c.im, viName(c.n), 'cardimg')}</div>`;
   h += box(t === 'Q' ? 'Hiệu quả trang bị' : 'Hiệu ứng', tx(c.d));
   h += kwChips([c.d]);
@@ -268,7 +295,7 @@ function cardView(c, t, x) {
   if (t !== 'Q') h += minis(c.pv.map(i => IDX[i] && IDX[i].c), 'Lá bài liên quan');
   const rows = [];
   if (t === 'E' || t === 'T') rows.push(['Gói', esc(viName(c.gp))], ['Mở khóa', esc(viName(c.gd))]);
-  if (t === 'T') rows.push(['Xuất hiện', esc(viName(c.sg))], ['Loại', esc(viName(c.op))]);
+  if (t === 'T') rows.push(['Phe', c.cp ? 'Cặp tướng đánh chung' + (c.fx.length ? ' (' + c.fx.map(x => esc(viName(x))).join(', ') + ')' : '') : c.fx.length ? c.fx.map(x => esc(viName(x))).join(', ') : 'Dùng chung, không riêng phe nào'], ['Bậc', TCLN[c.cl]]);
   if (t === 'Q' && c.c != null) rows.push(['Giá cửa hàng', c.c + ' năng lượng']);
   rows.push(['Cách nhận', esc(viName(c.g))]);
   h += info(rows);
@@ -326,9 +353,13 @@ function drawPick() {
   let fs = '';
   if (cat !== 'L') {
     if (cat === 'H' || cat === 'E') fs += sel('a', [['', 'Mọi phe'], ...[...FACS, ...uniq('f').filter(x => !FACS.includes(x))].filter(x => all.some(c => c.f === x)).map(x => [x, viName(x)])]);
-    if (cat === 'T') fs += sel('a', [['', 'Mọi gói'], ...uniq('gp').map(x => [x, viName(x)])]);
+    if (cat === 'T') {
+      fs += sel('p', [['', 'Mọi phe'], ...FACS.filter(x => all.some(c => c.fx && c.fx.includes(x))).map(x => [x, viName(x)]), ['cp', 'Cặp tướng đánh chung'], ['none', 'Dùng chung (không riêng phe)']]);
+      fs += sel('q', [['', 'Mọi bậc'], ...TCLO.filter(k => all.some(c => c.cl === k)).map(k => [k, TCLN[k]])]);
+      fs += sel('a', [['', 'Mọi gói'], ...uniq('gp').map(x => [x, viName(x)])]);
+    }
     if (cat === 'Q') fs += sel('a', [['', 'Mọi loại'], ...QORDER.filter(x => all.some(c => c.st === x)).map(x => [x, viName(x)])]);
-    fs += sel('q', [['', 'Mọi bậc'], ...[...new Set(all.map(c => c.q))].filter(Boolean).sort((a, b) => a - b).map(q => [String(q), 'Bậc ' + q])]);
+    if (cat !== 'T') fs += sel('q', [['', 'Mọi bậc'], ...[...new Set(all.map(c => c.q))].filter(Boolean).sort((a, b) => a - b).map(q => [String(q), 'Bậc ' + q])]);
     fs += sel('s', [['', 'Cả mới và cũ'], ['new', 'Mới ở Mùa 2'], ['chg', 'Đã đổi ở Mùa 2']]);
   }
   $('wxPkModes').innerHTML = cat === 'Q' ? `<button data-mode="grid" aria-pressed="${pk.mode === 'grid'}">Lưới trang bị</button><button data-mode="tree" aria-pressed="${pk.mode === 'tree'}">Cây rèn</button>` : '';
@@ -347,7 +378,12 @@ function drawPick() {
   }
   $('wxPkGrid').className = 'wxpk-grid';
   const l = filtered(cat, pk.q);
-  $('wxPkGrid').innerHTML = l.map(c => ptile(c, cat, cur && cur.i === c.i)).join('') || '<div class="wxempty">Không có thẻ nào khớp.</div>';
+  let last = null;
+  $('wxPkGrid').innerHTML = l.map(c => {
+    let h = '';
+    if (cat === 'T' && c.cl !== last) { last = c.cl; h = `<h3 class="wxpk-sec" style="--tc:${TCLC[c.cl]}">${TCLN[c.cl]} <em>${l.filter(x => x.cl === c.cl).length}</em></h3>`; }
+    return h + ptile(c, cat, cur && cur.i === c.i);
+  }).join('') || '<div class="wxempty">Không có thẻ nào khớp.</div>';
 }
 
 /* ---------- wiring ---------- */
@@ -390,6 +426,6 @@ function setView(g) {
 }
 function init() { if (!$('gmSeg')) return; wire(); setView(LS('gmView') || 'cards'); }
 window.WXQ_open = id => { boot(); const x = IDX[id]; if (x) select(catOfIdx(x), x.t === 'LC' ? x.lord.i : x.c.i); };
-window.WXQ = {load, boot, onShow: () => { syncMode(); if (!$('gmCards').hidden && $('v-gm').classList.contains('on')) boot(); }, open: window.WXQ_open, pick: openPick, select, get data() { return D; }, get state() { return st; }, slim, clean, hash};
+window.WXQ = {talentFac, tcls, FACS, load, boot, onShow: () => { syncMode(); if (!$('gmCards').hidden && $('v-gm').classList.contains('on')) boot(); }, open: window.WXQ_open, pick: openPick, select, get data() { return D; }, get state() { return st; }, slim, clean, hash};
 init();
 })();
