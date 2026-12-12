@@ -470,15 +470,16 @@ main.wxmode .dsrc{color:var(--k-mute);background:none;border-color:var(--k-line)
 .lukpi .lutier{font-size:18px;padding:2px 9px;margin:2px 0 0}
 .lusc{display:block;width:100%;height:auto;margin-top:2px}
 .lusc .gl{stroke:rgba(150,165,205,.14);stroke-width:1}
-.lusc .tk{fill:var(--k-mute);font:500 10px var(--fui)}
-.lusc .ax{fill:var(--k-mute);font:600 10.5px var(--fui)}
+.lusc .tk{fill:var(--k-mute);font:500 11px var(--fui)}
+.lusc .ax{fill:var(--k-mute);font:600 11px var(--fui)}
 .lusc .pt{cursor:pointer;outline:none}
 .lusc .hit{fill:transparent}
 .lusc .ring{fill:none;stroke:rgba(232,236,246,.45);stroke-width:1.2}
 .lusc .pt.on .ring{stroke:var(--k-gold2);stroke-width:2.4}
 .lusc .pt:focus-visible .ring{stroke:#fff;stroke-width:2.6}
-.lucap{display:flex;align-items:center;gap:10px;margin-top:8px;padding:10px 12px;border-radius:14px;background:var(--k-card2)}
-.lucap>div{flex:1;min-width:0;display:flex;flex-direction:column}
+.lucap{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin-top:8px;padding:10px 12px;border-radius:14px;background:var(--k-card2)}
+.lucap>div{flex:1 1 150px;min-width:0;display:flex;flex-direction:column}
+.lucap .wxlink{margin-left:auto}
 .lucap b{color:#fff;font-size:14.5px;line-height:1.3}
 .lucap small{color:var(--k-mute);font-size:12.5px;line-height:1.4}
 .lucode{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--k-line)}
@@ -552,7 +553,7 @@ main.wxmode .dsrc{color:var(--k-mute);background:none;border-color:var(--k-line)
 .wxpt.luall .im{display:grid;place-items:center;color:var(--k-gold2)}
 .wxpt.luall .im svg{width:46%;height:46%}
 .wxpt.lut .im{border-radius:50%}
-@media (max-width:370px){.luseg button{font-size:12px;padding:0 3px}.luform .fr{grid-template-columns:30px repeat(var(--n),minmax(0,1fr))}.luform .nm>span{display:none}.luform .nm.sm,.luform .hd .nm{font-size:0}.luform .nm.sm::before{content:'Cấp';font-size:10px}.lukpi b{font-size:17px}}
+@media (max-width:370px){.lurow{grid-template-columns:18px auto minmax(0,1fr);gap:8px}.lurow .wxhp.big{width:38px;height:38px}.lurow .por .sm .wxhp{width:18px;height:18px;margin-left:-5px}.lurow .por .sm .wxhp:nth-child(n+3){display:none}.lurow .mid b{font-size:14px}.luseg button{font-size:12px;padding:0 3px}.luform .fr{grid-template-columns:30px repeat(var(--n),minmax(0,1fr))}.luform .nm>span{display:none}.luform .nm.sm,.luform .hd .nm{font-size:0}.luform .nm.sm::before{content:'Cấp';font-size:10px}.lukpi b{font-size:17px}}
 /* picker */
 .wxpick{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;background:#0a101d;color:var(--k-ink)}
 .wxpick[hidden]{display:none}

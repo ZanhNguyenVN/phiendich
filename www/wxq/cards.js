@@ -414,7 +414,7 @@ function luRows(l, m) {
 }
 /* popularity against strength: x = how often it is played (log scale), y = average placement (better is higher) */
 function luScatter(sel) {
-  const W = 340, H = 262, L0 = 36, R0 = 12, T0 = 14, B0 = 36, pw = W - L0 - R0, ph = H - T0 - B0;
+  const W = 300, H = 256, L0 = 38, R0 = 12, T0 = 14, B0 = 38, pw = W - L0 - R0, ph = H - T0 - B0;
   const lx = p => L0 + (Math.log(p) - Math.log(0.9)) / (Math.log(15) - Math.log(0.9)) * pw;
   const ly = a => T0 + (a - 2) / 2.5 * ph;
   let g = `<clipPath id="luclip" clipPathUnits="objectBoundingBox"><circle cx=".5" cy=".5" r=".5"/></clipPath>`;
@@ -506,8 +506,8 @@ function luView(o) {
   h += box('Quá trình lên đội hình', luForm(o));
   if (lvc.length) h += box('Chủ lực lên cấp từ đâu', lvc.map(([n, avg, src]) => {
     const max = Math.max(...src.map(s => s[1]), 1);
-    return `<div class="lulv"><div class="lulv-h">${heroImg(n)}<b>${esc(vn(n))}</b><small>cấp TB ${avg} cuối trận</small></div>${src.map(([s, v]) => `<button class="lubr" ${pickOf(s)}><span class="nm">${/同名卡$/.test(s) ? 'Thẻ trùng tên (+3 mỗi lá)' : esc(vn(s))}</span><span class="bar"><i style="width:${(v / max * 100).toFixed(1)}%"></i></span><em>+${v}</em></button>`).join('')}</div>`;
-  }).join('') + '<p class="wxnote">Số cấp trung bình mỗi trận mà từng nguồn cộng cho tướng đó.</p>');
+    return `<div class="lulv"><div class="lulv-h">${heroImg(n)}<b>${esc(vn(n))}</b><small>cấp TB ${avg} cuối trận</small></div>${src.map(([s, v]) => `<button class="lubr" ${pickOf(s)}><span class="nm">${/同名卡$/.test(s) ? 'Thẻ trùng tên' : esc(vn(s))}</span><span class="bar"><i style="width:${(v / max * 100).toFixed(1)}%"></i></span><em>+${v}</em></button>`).join('')}</div>`;
+  }).join('') + '<p class="wxnote">Số cấp trung bình mỗi trận mà từng nguồn cộng cho tướng đó. Thẻ trùng tên cộng 3 cấp mỗi lá.</p>');
   h += luCards(o.tal, 'Thiên phú hay lấy', 'Số bên phải là chênh hạng: âm (xanh) là lấy lá này thì thường xếp hạng cao hơn.');
   h += luCards(o.eff, 'Bài hiệu ứng hay dùng', '');
   if (o.eq.length) h += box(`3 trang bị cho ${esc(vn(o.carry))}`, o.eq.map(([items, g, avg, t3]) => `<div class="lueq"><div class="its">${items.map(n => `<button ${pickOf(n)} title="${esc(vn(n))}">${IMG(thOf(n), vn(n), 'wic')}</button>`).join('')}</div><div><b>${items.map(n => esc(vn(n))).join(' + ')}</b><small>${g} trận · hạng TB ${nf(avg, 2)} · top 3 ${pc(t3)}</small></div></div>`).join(''));
