@@ -134,6 +134,7 @@ function boot() {
   if (c && c.d && c.d.H) { D = c.d; stamp = c.t; index(); }
   draw();
   if (!D || Date.now() - stamp > 6 * 3600e3 || (D.L[0] && !('av' in D.L[0]))) load();
+  luRefresh();
 }
 
 
@@ -353,15 +354,17 @@ function changesView() {
 
 /* ---------- đội hình, kỳ thủ, số liệu tướng (DataWXQ snapshot in lineups.js) ---------- */
 const LU = window.WXQ_LU || {L: [], K: {}, KN: {}, HS: {}, VN: {}, CODES: []};
-LU.KL = LU.KL || {}; LU.DT = LU.DT || {}; LU.K = LU.K || {}; LU.EQ = LU.EQ || {};
 const hkey = h => h.map(x => x[0]).sort().join('+');
 const FACZ = ['建木', '河洛', '逐鹿', '日落海', '三分之地', '大河流域'];
 /* every detail a lineup can carry; a lineup read only from a list has none of them */
 const DETF = ['u', 'k', 'vr', 'hs', 'se', 'eq', 'lv', 'au', 'sk', 'tal', 'eff', 'ic', 'bd'];
 const topHero = h => h.reduce((x, y) => y[1] > x[1] ? y : x, h[0])[0];
 const luFill = o => { DETF.forEach(k => { if (!Array.isArray(o[k])) o[k] = []; }); if (!o.carry) o.carry = topHero(o.h); if (o.form && !Array.isArray(o.form.h)) o.form.h = Object.entries(o.form.h); return o; };
+let BYKEY = {};
+function luBuild() {
+LU.KL = LU.KL || {}; LU.DT = LU.DT || {}; LU.K = LU.K || {}; LU.VN = LU.VN || {}; LU.HS = LU.HS || {}; LU.KN = LU.KN || {}; LU.CODES = LU.CODES || [];
 LU.L.forEach((o, i) => { o.id = i; o.key = hkey(o.h); o.ks = o.ks || (o.k || []).slice(0, 3).map(k => [k[0], k[2]]); luFill(o); });
-const BYKEY = {}; LU.L.forEach(o => { if (!BYKEY[o.key]) BYKEY[o.key] = o; });
+BYKEY = {}; LU.L.forEach(o => { if (!BYKEY[o.key]) BYKEY[o.key] = o; });
 /* E: every lineup DataWXQ lists for each lord on its own (numbers are for that lord only) */
 LU.E = [];
 Object.entries(LU.KL).forEach(([lord, arr]) => arr.forEach(e => {
@@ -380,6 +383,35 @@ LU.E.forEach(o => {
 });
 /* the per-lord page of a popular lineup links to that lord's own numbers */
 LU.L.forEach(o => o.k.forEach(k => { const e = LU.E.find(x => x.key === o.key && x.by === k[0]); k[7] = e ? e.id : null; }));
+}
+luBuild();
+/* newer numbers without a new APK: data/lineups.json in the app's GitHub repository, checked at most every 6 hours, kept in the Cache API */
+const LU_HOSTS = ['https://raw.githubusercontent.com/ZanhNguyenVN/phiendich/main/data/', 'https://cdn.jsdelivr.net/gh/ZanhNguyenVN/phiendich@main/data/'];
+const luRev = d => (d && (d.rev || d.at)) || '';
+const luOk = d => d && typeof d.at === 'string' && Array.isArray(d.L) && d.L.length >= 5 && d.K && d.KL && d.DT;
+let luNew = '';
+async function luCache(text) { try { const c = await caches.open('pd-lu'); if (text) { await c.put('/lu/lineups.json', new Response(text, {headers: {'Content-Type': 'application/json'}})); return null; } const r = await c.match('/lu/lineups.json'); return r ? await r.json() : null; } catch (e) { return null; } }
+function luSwap(d) {
+  const cur = st.cur.D, o = cur != null && cur !== 'all' ? luById(cur) : null, keep = o ? [o.key, o.by || ''] : null;
+  Object.keys(LU).forEach(k => delete LU[k]); Object.assign(LU, d); luBuild(); luSel = null; luMore = 24;
+  if (keep) { const n = keep[1] ? LU.E.find(x => x.key === keep[0] && x.by === keep[1]) : LU.L.find(x => x.key === keep[0]); st.cur.D = n ? n.id : 'all'; }
+  if (D && (st.cat === 'D' || st.cat === 'L' || st.cat === 'H')) draw();
+}
+async function luRefresh() {
+  const c = await luCache(); if (luOk(c) && luRev(c) > luRev(LU)) luSwap(c);
+  if (Date.now() - (LS('wxLUchk') || 0) < 6 * 3600e3) return;
+  for (const base of LU_HOSTS) {
+    try {
+      const v = await (await fetch(base + 'lineups-ver.json?t=' + Date.now(), {cache: 'no-store'})).json();
+      LS('wxLUchk', Date.now());
+      if (!v || !luRev(v) || luRev(v) <= luRev(LU)) return;
+      const txt = await (await fetch(base + 'lineups.json?v=' + encodeURIComponent(luRev(v)), {cache: 'no-store'})).text(), d = JSON.parse(txt);
+      if (!luOk(d) || luRev(d) <= luRev(LU)) return;
+      await luCache(txt); luNew = d.at; luSwap(d); console.log('PD-WXQ lineups updated ' + d.at);
+      return;
+    } catch (e) { console.log('PD-WXQ lineups check failed at ' + base + ': ' + ((e && e.message) || e)); }
+  }
+}
 const luById = id => typeof id === 'string' && id[0] === 'e' ? LU.E[+id.slice(1)] : LU.L[id];
 const vn = zh => { if (!zh) return ''; if (LU.VN[zh]) return LU.VN[zh]; const m = /^(.+)同名卡$/.exec(zh); return m ? 'Thẻ trùng tên ' + viName(m[1]) : viName(zh); };
 const nf = (x, d = 1) => x == null || isNaN(x) ? '—' : Number(x).toFixed(d).replace('.', ',');
@@ -508,7 +540,7 @@ function lordTiers() {
   return seg('data-lutm', Object.entries(TM).map(([k, v]) => [k, v[0]]), luTier, 'three') + `<div class="lutl">${rows.map(([T, ls]) => `<div class="lutr"><span class="lutier t${T} big">${T}</span><div class="lutr-l">${ls.map(([n, k]) => `<button class="lutc" ${lordOf(n) ? `data-pick="L:${lordOf(n).i}"` : 'disabled'} aria-label="${esc(vn(n))}, bậc ${T}, ${unit} ${val(k)}">${lordImg(n, 'wxhp big')}<b>${esc(vn(n))}</b><small>${val(k)}</small></button>`).join('')}</div></div>`).join('')}</div>
     <p class="wxnote">Số dưới tên là ${unit}. Bậc do DataWXQ chấm cho từng bảng; chạm vào kỳ thủ để xem kỹ năng, cách dùng và mọi đội hình của kỳ thủ đó.</p>`;
 }
-const srcNote = () => `<p class="lusrc">Số liệu: <a href="${esc(LU.url)}" target="_blank" rel="noopener">DataWXQ</a>, chế độ Vạn Tượng Đại Tái, ${LU.days} ngày đến ${LU.at.split('-').reverse().join('/')}, chỉ tính kỳ thủ hàng đầu, mỗi đội hình ít nhất ${LU.min} trận. Đây là bản chụp lại trong app, không tự cập nhật.</p>`;
+const srcNote = () => `<p class="lusrc">Số liệu: <a href="${esc(LU.url)}" target="_blank" rel="noopener">DataWXQ</a>, chế độ Vạn Tượng Đại Tái, ${LU.days} ngày đến ${LU.at.split('-').reverse().join('/')}, chỉ tính kỳ thủ hàng đầu, mỗi đội hình ít nhất ${LU.min} trận. App tự tải số liệu mới khi có (xem lại mỗi 6 giờ, cần mạng).${luNew ? ` Vừa cập nhật số liệu ngày ${luNew.split('-').reverse().join('/')}.` : ''}</p>`;
 const codeBox = (code, title, extra = '') => `<div class="lucode"><div><b>${esc(code)}</b><small>${title}${extra}</small></div><button class="wxlink" data-copy="${esc(code)}">Sao chép mã</button></div>`;
 let luSel = null;
 function luOverview() {
@@ -613,8 +645,15 @@ function tabBody(o, t) {
     return h;
   }
   if (t === 'vr') {
-    const r = sorted(o.vr, 3, 5), mx = maxOf(r, 4);
-    return box('Biến thể gần giống', `<p class="wxnote">Các đội khác vài tướng so với đội này. Chênh hạng so với hạng TB ${nf(o.avg, 2)} của đội gốc.</p>` + sortSeg() + `<div class="lusrs">${r.map(([rm, ad, ov, g, p, avg, t1, t3]) => srow({ic: `<span class="luvx">${rm.map(n => `<span class="rm">${heroImg(n)}</span>`).join('')}${ad.map(n => `<span class="ad">${heroImg(n)}</span>`).join('')}</span>`, name: [rm.length ? 'Bỏ ' + rm.map(n => esc(vn(n))).join(', ') : '', ad.length ? 'thêm ' + ad.map(n => esc(vn(n))).join(', ') : ''].filter(Boolean).join(', ').replace(/^thêm/, 'Thêm'), sub: `trùng ${pc(ov)} tướng · ${nt(g)} trận · top 3 ${pc(t3)}`, share: p, max: mx, avg, d: avg - o.avg})).join('')}</div>`);
+    const r = sorted(o.vr, 3, 5), base = o.h.map(x => x[0]);
+    /* each variant as DataWXQ lists it: the whole team, with the heroes it adds (green +) and the ones it drops (grey −) */
+    const row = ([rm, ad, ov, g, p, avg, t1, t3]) => {
+      const team = base.filter(n => !rm.includes(n)), key = hkey(team.concat(ad).map(n => [n])), same = o.by ? LU.E.find(x => x.by === o.by && x.key === key) : BYKEY[key];
+      return `<div class="luvr"${same ? ` data-pick="D:${same.id}" role="button" tabindex="0"` : ''}><div class="luvr-t">${team.map(n => `<span>${heroImg(n)}</span>`).join('')}${ad.map(n => `<span class="ad">${heroImg(n)}</span>`).join('')}${rm.map(n => `<span class="rm">${heroImg(n)}</span>`).join('')}</div>
+        <div class="luvr-m"><span class="chg">${rm.map(n => `<s>− ${esc(vn(n))}</s>`).join(' ')}${rm.length && ad.length ? ' ' : ''}${ad.map(n => `<i>+ ${esc(vn(n))}</i>`).join(' ')}</span><span class="rt"><b>${nf(avg, 2)}</b>${dchip(avg - o.avg)}</span></div>
+        <div class="luvr-s">trùng ${pc(ov)} tướng · ${nt(g)} trận · chọn ${pc(p)} · top 1 ${pc(t1)} · top 3 ${pc(t3)}${same ? ' · <b>xem đội này ›</b>' : ''}</div></div>`;
+    };
+    return box('Biến thể gần giống', `<p class="wxnote">Các đội khác vài tướng so với đội này: viền xanh là tướng thêm vào, mờ là tướng bỏ ra. Số lớn là hạng TB, ô màu là chênh so với ${nf(o.avg, 2)} của đội gốc.</p>` + sortSeg() + `<div class="luvrs">${r.map(row).join('')}</div>`);
   }
   if (t === 'hs') {
     const r = sorted(o.hs, 1, 4), mx = 100;
@@ -654,14 +693,19 @@ function tabBody(o, t) {
     return box('Mỗi tướng mặc mấy món', `<p class="wxnote">Thanh chia phần trăm số trận tướng đó mặc 0, 1, 2 hay 3 món lúc kết thúc trận${four ? ' (vài tướng có ô thứ tư, phần còn lại là 4 món)' : ''}; dưới thanh là hạng TB ứng với từng số món.</p><div class="luicl" aria-hidden="true">${[0, 1, 2, 3].map(i => `<span><i class="lus${i}"></i>${i} món</span>`).join('')}${four ? '<span><i class="lus4"></i>4 món</span>' : ''}</div>` + seg('data-lusort', [['g', 'Mặc nhiều món nhất'], ['avg', 'Mặc ít món nhất']], luSort, 'two sm') + `<div class="lusrs">${r.map(x => { const [n, g, avg] = x, p = [x[3], x[5], x[7], x[9]], a = [x[4], x[6], x[8], x[10]]; return `<button class="lusr icr" ${pickOf(n)}><span class="lsi">${heroImg(n, 'wxhp big')}</span><span class="mid"><b>${esc(vn(n))}</b><small>TB ${nf(avg, 2)} món · ${nt(g)} trận</small><span class="luicb">${p.map((v, i) => v > 0 ? `<i class="lus${i}" style="flex:${v}" title="${i} món: ${pc(v)}"></i>` : '').join('')}${rest(x) >= 0.5 ? `<i class="lus4" style="flex:${rest(x)}" title="4 món: ${pc(rest(x))}"></i>` : ''}</span><span class="luica">${a.map((v, i) => `<span>${i}: ${p[i] > 0 ? nf(v, 2) : '—'}</span>`).join('')}</span></span></button>`; }).join('')}</div>`);
   }
   if (t === 'bd') {
-    const bi = Math.min(luSub.bd, o.bd.length - 1), b = o.bd[bi];
-    const at = {}; b.forEach(c => { at[c[0] + ':' + c[1]] = c; });
-    let cells = '';
-    for (let z = 3; z >= 0; z--) for (let x = 0; x < 7; x++) {
-      const c = at[x + ':' + z], col = 1 + 2 * x + (z % 2 === 0 ? 1 : 0), row = 4 - z;
-      cells += `<span class="hx${c ? ' on' : ''}" style="grid-area:${row} / ${col} / auto / span 2;${c ? `--tc:${TCOL[heroQ(c[2])] || '#475569'}` : ''}">${c ? `${heroImg(c[2], 'wxhp')}${c[4].length ? `<span class="its">${c[4].slice(0, 3).map(n => itemImg(n)).join('')}</span>` : ''}` : ''}</span>`;
-    }
-    return box('Bàn cờ tham khảo', (o.bd.length > 1 ? seg('data-lusub', o.bd.map((x, i) => ['bd:' + i, 'Trận ' + (i + 1)]), 'bd:' + bi, o.bd.length === 3 ? 'three' : 'two') : '') + `<p class="wxnote">Cách xếp và trang bị của ${o.bd.length > 1 ? 'các' : ''} trận thật gần đây nhất với đội này, lúc kết thúc trận. Hàng trên cùng là hàng sau.</p><div class="lubd" role="img" aria-label="Bàn cờ 7 cột 4 hàng">${cells}</div><div class="lubdl">${b.slice().sort((p, q) => q[1] - p[1] || p[0] - q[0]).map(([x, z, n, aw, items]) => `<button class="lubdr" ${pickOf(n)}>${heroImg(n)}<span><b>${esc(vn(n))}</b><small>hàng ${4 - z}, cột ${x + 1}</small></span><span class="its">${items.map(i => `<span>${itemImg(i)}<small>${esc(vn(i))}</small></span>`).join('') || '<small class="no">không mặc đồ</small>'}</span></button>`).join('')}</div>`);
+    const short = n => { const v = vn(n), i = v.lastIndexOf(' · '); return i > 0 ? v.slice(i + 3) : v; };
+    /* the 7 x 4 board as DataWXQ draws it: square tiles in offset rows, portrait, name, items along the bottom, gold edge when awakened */
+    const board = (b, bi) => {
+      const at = {}; b.forEach(c => { at[c[0] + ':' + c[1]] = c; });
+      let cells = '';
+      for (let z = 3; z >= 0; z--) for (let x = 0; x < 7; x++) {
+        const c = at[x + ':' + z], area = `grid-area:${4 - z} / ${1 + 2 * x + (z % 2 === 0 ? 1 : 0)} / auto / span 2`;
+        cells += c ? `<button class="bt${c[3] ? ' aw' : ''}" ${pickOf(c[2])} style="${area};--tc:${TCOL[heroQ(c[2])] || '#475569'}" aria-label="${esc(vn(c[2]))}${c[4].length ? ': ' + esc(c[4].map(vn).join(', ')) : ''}">${heroImg(c[2], 'bp')}<span class="nm">${esc(short(c[2]))}</span>${c[4].length ? `<span class="its">${c[4].slice(0, 4).map(n => itemImg(n)).join('')}</span>` : ''}</button>` : `<span class="bt e" style="${area}"></span>`;
+      }
+      const it = b.filter(c => c[4].length).sort((p, q) => q[1] - p[1] || p[0] - q[0]);
+      return `<div class="lubdw"><div class="lubd2" role="group" aria-label="Bàn cờ trận ${bi + 1}">${cells}</div>${it.length ? `<div class="lubdi">${it.map(([x, z, n, aw, items]) => `<div>${heroImg(n)}<b>${esc(vn(n))}</b>${items.map(q => `<span>${itemImg(q)}${esc(vn(q))}</span>`).join('')}</div>`).join('')}</div>` : ''}</div>`;
+    };
+    return box('Bàn cờ tham khảo', `<p class="wxnote">Cách xếp và trang bị lúc kết thúc của ${o.bd.length} trận thật gần đây nhất với đội này. Hàng trên cùng là hàng sau. Viền vàng là tướng đã thức tỉnh. Chạm vào ô để xem tướng.</p>` + o.bd.map((b, i) => `<h4 class="luh4">Trận ${i + 1}</h4>${board(b, i)}`).join(''));
   }
   return '';
 }
@@ -796,7 +840,7 @@ function wire() {
     const p = e.target.closest('[data-pick]'); if (p && !p.disabled) { const [cat, id] = p.dataset.pick.split(':'); select(cat, isNaN(+id) ? id : +id); }
   };
   $('wxView').addEventListener('change', e => { const s = e.target.closest('[data-luf],[data-luk],[data-lun],[data-lub],[data-luh],select[data-lum]'); if (!s) return; const f = FL('D'); if (s.hasAttribute('data-lum')) f.m = s.value; else if (s.hasAttribute('data-luf')) f.a = s.value; else if (s.hasAttribute('data-luk')) f.k = s.value; else if (s.hasAttribute('data-lub')) f.b = s.value; else if (s.hasAttribute('data-luh')) { if (s.value) f.hs = luHs().concat(s.value); } else f.n = s.value; luMore = 24; save(); keep('#luList h3', $('wxView').querySelector('#luList h3')); drawTop(); });
-  $('wxView').addEventListener('keydown', e => { const pt = e.target.closest('[data-lupt]'); if (pt && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); luSel = +pt.dataset.lupt; $('luScat').innerHTML = luScatter(luSel); const n = $('luScat').querySelector(`[data-lupt="${luSel}"]`); if (n) n.focus(); } });
+  $('wxView').addEventListener('keydown', e => { const kp = e.target.closest('[role=button][data-pick]:not(button)'); if (kp && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); kp.click(); return; } const pt = e.target.closest('[data-lupt]'); if (pt && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); luSel = +pt.dataset.lupt; $('luScat').innerHTML = luScatter(luSel); const n = $('luScat').querySelector(`[data-lupt="${luSel}"]`); if (n) n.focus(); } });
   let sx = 0, sy = 0;
   $('wxView').addEventListener('touchstart', e => { const t = e.touches[0]; sx = t.clientX; sy = t.clientY; }, {passive: true});
   $('wxView').addEventListener('touchend', e => { if (!e.target.closest('[data-swipe]')) return; const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy; if (Math.abs(dx) > 60 && Math.abs(dx) > 2 * Math.abs(dy)) step(dx < 0 ? 1 : -1); }, {passive: true});

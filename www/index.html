@@ -752,6 +752,51 @@ main.wxmode .dsrc{color:var(--k-mute);background:none;border-color:var(--k-line)
 .lutc .wxhp.big{width:38px;height:38px}
 .lutier.big{min-height:58px;font-size:18px}
 @media (max-width:370px){.lutools select{font-size:12.5px;padding:0 4px}.lufbtn{padding:0 9px}.luvt button{width:32px}.lutm.sm .pp b{font-size:8.5px}.luc-st dd{font-size:12.5px}.luc-cp{width:38px}}
+
+/* variants, DataWXQ style: the whole team per row */
+.luvr{padding:9px 0}
+.luvr+.luvr{border-top:1px solid var(--k-line)}
+.luvr[data-pick]{cursor:pointer}
+.luvr-t{display:flex;flex-wrap:wrap;gap:3px}
+.luvr-t span{position:relative;display:block}
+.luvr-t .wxhp{width:28px;height:28px}
+.luvr-t .ad .wxhp{box-shadow:0 0 0 2px #86efac}
+.luvr-t .rm{opacity:.5}
+.luvr-t .rm .wxhp{filter:grayscale(1)}
+.luvr-t .ad::after,.luvr-t .rm::after{position:absolute;right:-3px;bottom:-3px;width:13px;height:13px;border-radius:50%;font:800 11px/13px var(--fui);text-align:center;color:#0b1222}
+.luvr-t .ad::after{content:'+';background:#86efac}
+.luvr-t .rm::after{content:'−';background:#fca5a5}
+.luvr-m{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px}
+.luvr-m .chg{font-size:13.5px;line-height:1.35;font-weight:600}
+.luvr-m .chg s{text-decoration:none;color:#fca5a5}
+.luvr-m .chg i{font-style:normal;color:#86efac}
+.luvr-m .rt{display:flex;align-items:center;gap:6px;flex:none}
+.luvr-m .rt b{font:800 16px/1 var(--fdisp);color:#fff;font-variant-numeric:tabular-nums}
+.luvr-m .rt em{font:700 12px var(--fui);font-style:normal;border-radius:7px;padding:2px 6px;font-variant-numeric:tabular-nums}
+.luvr-m .rt em.up{color:#86efac;background:rgba(134,239,172,.1)}
+.luvr-m .rt em.dn{color:#fca5a5;background:rgba(252,165,165,.1)}
+.luvr-m .rt em.eq{color:var(--k-mute);background:var(--k-card2)}
+.luvr-s{font-size:11.5px;line-height:1.45;color:var(--k-mute);margin-top:2px}
+.luvr-s b{color:var(--k-gold2)}
+/* reference board, DataWXQ style */
+.lubdw{margin:0 -4px 6px}
+.lubd2{display:grid;grid-template-columns:repeat(15,minmax(0,1fr));gap:6px 0;padding:9px 5px 11px;border-radius:16px;background:linear-gradient(180deg,#2d3957,#1b243a);box-shadow:inset 0 1px 0 rgba(255,255,255,.07)}
+.lubd2 .bt{position:relative;display:block;aspect-ratio:1;margin:0 2px;border-radius:9px;border:0;padding:0;background:#152038;box-shadow:inset 0 0 0 1px rgba(150,165,205,.1)}
+.lubd2 button.bt{box-shadow:0 0 0 2px var(--tc)}
+.lubd2 button.bt.aw{box-shadow:0 0 0 2px #f2c14e,0 0 7px rgba(242,193,78,.5)}
+.lubd2 .bp{display:block;width:100%;height:100%;object-fit:cover;border-radius:9px;background:#0e1527}
+.lubd2 .bp.none{display:block}
+.lubd2 .nm{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);padding:0 2px;font:800 8.5px/1.1 var(--fui);color:#fff;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 2px #000,0 0 4px #000,0 0 2px #000}
+.lubd2 .its{position:absolute;left:0;right:0;bottom:-6px;display:flex;justify-content:center;gap:1px}
+.lubd2 .its .wic{width:30%;max-width:15px;height:auto;aspect-ratio:1;border-radius:50%;background:#0b1222;box-shadow:0 0 0 1px rgba(0,0,0,.7)}
+.lubd2 .its .wic.none{display:grid;place-items:center;font-size:6.5px;color:#fff}
+.lubdi{display:grid;gap:5px;margin:9px 4px 2px}
+.lubdi>div{display:flex;flex-wrap:wrap;align-items:center;gap:3px 8px;font-size:12px;line-height:1.3}
+.lubdi .wxhp{width:22px;height:22px}
+.lubdi b{font-size:12.5px;color:#fff}
+.lubdi span{display:inline-flex;align-items:center;gap:4px;color:var(--k-ink)}
+.lubdi .wic{width:18px;height:18px;border-radius:5px;background:var(--k-card2)}
+@media (max-width:370px){.lubd2 .nm{font-size:7.5px}.luvr-t .wxhp{width:25px;height:25px}}
 /* picker */
 .wxpick{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;background:#0a101d;color:var(--k-ink)}
 .wxpick[hidden]{display:none}

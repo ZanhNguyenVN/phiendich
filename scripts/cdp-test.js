@@ -158,7 +158,7 @@ async function main() {
     const ok = await ev(`(() => { const b = document.querySelector('#wxView [data-lut="${t}"]'); if (!b) return false; b.click(); return true; })()`);
     if (!ok) { tabRes[t] = 'none'; continue; }
     await sleep(1800); await luTo('#wxView .lutabs'); await sleep(900); shot('06u-tab-' + nm);
-    tabRes[t] = await ev(`(() => { const im = [...document.querySelectorAll('#wxView .lutab img')]; return document.querySelectorAll('#wxView .lutab .lusr, #wxView .lutab .lubr, #wxView .lutab .hx.on').length + ' rows, ' + im.filter(i => i.complete && i.naturalWidth > 0).length + '/' + im.length + ' img'; })()`);
+    tabRes[t] = await ev(`(() => { const im = [...document.querySelectorAll('#wxView .lutab img')]; return document.querySelectorAll('#wxView .lutab .lusr, #wxView .lutab .lubr, #wxView .lutab .luvr, #wxView .lutab .lubd2 button.bt').length + ' rows, ' + im.filter(i => i.complete && i.naturalWidth > 0).length + '/' + im.length + ' img'; })()`);
   }
   log('RESULT wxq-lu-tabs', JSON.stringify(tabRes));
   await ev(`(() => { const l = window.WXQ.data.L.find(x => x.n === '香香') || window.WXQ.data.L[0]; window.WXQ.select('L', l.i); document.querySelector('main').scrollTop = 0; })()`); await sleep(3000);
