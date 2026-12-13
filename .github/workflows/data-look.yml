@@ -1,0 +1,24 @@
+name: DataWXQ look (one gentle visit, for development)
+
+on:
+  workflow_dispatch:
+    inputs:
+      pages:
+        description: Pages to open, comma separated
+        default: /developers,/lineups
+
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm i --no-save playwright@1 && npx playwright install --with-deps chromium
+      - run: node tools/datawxq/look.mjs "${{ inputs.pages }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: look
+          path: look-out/

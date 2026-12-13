@@ -3,6 +3,12 @@ name: Build APK
 on:
   push:
     branches: [main]
+    # data-only changes do not need a new APK: the app downloads data/lineups.json by itself
+    paths-ignore:
+      - 'data/**'
+      - 'tools/**'
+      - 'www/wxq/lineups.js'
+      - '.github/workflows/data-*.yml'
   workflow_dispatch:
 
 permissions:
