@@ -27,9 +27,10 @@ for (const [i, p] of pages.entries()) {
   fs.writeFileSync(`${OUT}/${i}-body.html`, html.slice(0, 400000));
   await page.screenshot({ path: `${OUT}/${i}.png`, fullPage: false });
   console.log('page', p, 'text', text.length, 'html', html.length);
+  console.log('===TEXT ' + p + '===\n' + text.slice(0, 6000) + '\n===END TEXT===');
   await page.waitForTimeout(8000);
 }
 fs.writeFileSync(`${OUT}/requests.json`, JSON.stringify(reqs, null, 1));
 console.log('requests', reqs.length);
-for (const r of reqs) console.log(r.status, r.method, r.url.slice(0, 160), r.ct, r.len);
+for (const r of reqs) if (!/google-analytics/.test(r.url)) console.log('===REQ', r.status, r.method, r.url, r.ct, '\n' + r.body + '\n===END REQ===');
 await browser.close();
