@@ -58,7 +58,14 @@ const TCOL = {1: '#64748b', 2: '#16a34a', 3: '#2563eb', 4: '#9333ea', 5: '#ea580
 const fcol = f => FCOL[f] || '#64748b';
 const CHG_F = {base: 'Nội tại', aw: 'Nội tại khi thức tỉnh', skill: 'Kỹ năng', lv10: 'Mốc cấp 10', lv40: 'Mốc cấp 40', lv100: 'Mốc cấp 100', desc: 'Hiệu ứng'};
 const STACK = {u: 'Duy nhất (không mặc chồng)', s: 'Mặc chồng được', '': 'không ghi rõ'};
-const IMG = (src, alt = '', cls = '') => src ? `<img src="${esc(src)}" alt="${esc(alt)}" class="${cls}" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'">` : '';
+const IMG = (src, alt = '', cls = '', fb = '') => src ? `<img src="${esc(src)}" alt="${esc(alt)}" class="${cls}" loading="lazy" decoding="async" referrerpolicy="no-referrer"${fb && fb !== src ? ` data-fb="${esc(fb)}"` : ''} onerror="WXQ_bad(this)">` : '';
+/* a picture that fails: try its second address, then a letter tile (a large card picture is just hidden) */
+window.WXQ_bad = im => {
+  const f = im.getAttribute('data-fb');
+  if (f) { im.removeAttribute('data-fb'); im.src = f; return; }
+  if (/cardimg/.test(im.className)) { im.style.visibility = 'hidden'; return; }
+  const t = document.createElement('span'); t.className = im.className + ' none'; t.title = im.alt || ''; t.textContent = (im.alt || '').slice(0, 1); im.replaceWith(t);
+};
 
 /* ---------- data: fetch the official card pages, keep a slim copy ---------- */
 const base = c => ({i: c.id, n: c.name, q: c.quality || 0, f: c.relationName || '', th: c.thumb || c.image || '', im: c.cardImage || c.image || '', c: c.shopBuyCost ? c.shopBuyCost.Count : null, g: c.cardGetDesc || '', d: c.desc || '', pv: c.previewCardIDs || []});
@@ -423,21 +430,24 @@ const luName = o => luParts(o).map(vn).join(' · ');
 let HN = {}, NM = {};
 function luIndex() {
   HN = {}; NM = {};
-  D.H.forEach(h => { if (!HN[h.n]) HN[h.n] = h; });
-  const put = (n, cat, id, th) => { if (n && !NM[n]) NM[n] = {cat, id, th}; };
-  D.H.forEach(h => put(h.n, 'H', h.i, h.th));
-  D.T.forEach(c => put(c.n, 'T', c.i, c.th));
-  D.E.forEach(c => put(c.n, 'E', c.i, c.th));
-  D.Q.forEach(c => put(c.n, 'Q', c.i, c.th));
+  /* a name can appear twice (a hero and a summoned or event copy): keep the one that has a picture */
+  D.H.forEach(h => { if (!HN[h.n] || (!(HN[h.n].th || HN[h.n].av) && (h.th || h.av))) HN[h.n] = h; });
+  const put = (n, cat, id, th, im) => { if (n && (!NM[n] || (!NM[n].th && th))) NM[n] = {cat, id, th: th || im || '', im: im || ''}; };
+  D.H.forEach(h => put(h.n, 'H', h.i, h.th || h.av, h.im));
+  D.T.forEach(c => put(c.n, 'T', c.i, c.th, c.im));
+  D.E.forEach(c => put(c.n, 'E', c.i, c.th, c.im));
+  D.Q.forEach(c => put(c.n, 'Q', c.i, c.th, c.im));
   D.L.forEach(l => { put(l.n, 'L', l.i, l.av || l.ic); l.sec.forEach(s => s.c.forEach(c => { put(c.n, 'L', l.i, c.th); (c.pvc || []).forEach(p => put(p.n, 'L', l.i, p.th)); })); });
 }
 const lordOf = n => D.L.find(l => l.n === n);
-const heroImg = (n, cls = 'wxhp') => { const h = HN[n]; return h ? IMG(h.th || h.av, vn(n), cls) : `<span class="${cls} none"></span>`; };
-const lordImg = (n, cls = 'wxhp') => { const l = lordOf(n); return l ? IMG(l.av || l.ic, vn(n), cls) : `<span class="${cls} none"></span>`; };
+const letter = (n, cls) => `<span class="${cls} none" title="${esc(vn(n))}">${esc(vn(n).slice(0, 1))}</span>`;
+const pic = (srcs, n, cls) => { const s = [...new Set(srcs.filter(Boolean))]; return s.length ? IMG(s[0], vn(n), cls, s[1] || '') : letter(n, cls); };
+const heroImg = (n, cls = 'wxhp') => { const h = HN[n]; return h ? pic([h.th, h.av, h.im], n, cls) : letter(n, cls); };
+const lordImg = (n, cls = 'wxhp') => { const l = lordOf(n); return l ? pic([l.av, l.ic, l.po], n, cls) : letter(n, cls); };
 const nmOf = n => NM[n] || NM[(/^(.+)同名卡$/.exec(n) || [])[1]];
 const pickOf = n => { const x = nmOf(n); return x ? `data-pick="${x.cat}:${x.id}"` : 'disabled'; };
 const thOf = n => { const x = nmOf(n); return x ? x.th : ''; };
-const itemImg = (n, cls = 'wic') => thOf(n) ? IMG(thOf(n), vn(n), cls) : `<span class="${cls} none" title="${esc(vn(n))}">${esc(vn(n).slice(0, 1))}</span>`;
+const itemImg = (n, cls = 'wic') => { const x = nmOf(n); return x ? pic([x.th, x.im], n, cls) : letter(n, cls); };
 const heroQ = n => (HN[n] || {}).q || 1;
 const heroFac = n => (HN[n] || {}).f || '';
 const noteHtml = s => esc(s).replace(/\[\[([^\]]+)\]\]/g, (m, zh) => `<b class="kwl">${esc(vn(zh))}</b>`).replace(/\{\{([^}]+)\}\}/g, (m, zh) => esc(vn(zh)));
@@ -600,7 +610,7 @@ function luSteps(o) {
     phase(14, 'Vòng 12–14, sau đấu giá lần 3', 'Hoàn thiện với');
   }
   const au = o.au.map(([k, r, n, rows]) => [k, r, rows.slice().sort((a, b) => b[1] - a[1]).slice(0, 2)]).filter(x => x[2].length);
-  if (au.length) s.push(`<li><span class="ph">Đấu giá</span>${au.map(([k, r, rows]) => `lần ${k} (vòng ${r}) hay lấy ${names(rows.map(x => x[0]))}`).join('; ')}.</li>`);
+  if (au.length) s.push(`<li><span class="ph">Đấu giá</span>${au.map(([k, r, rows]) => `lần ${k} (sau vòng ${auAfter(o, k, r)}) hay lấy ${names(rows.map(x => x[0]))}`).join('; ')}.</li>`);
   const lvc = o.lv.find(x => x[0] === o.carry) || o.lv[0];
   const mvp = o.cs && o.cs[2];
   if (lvc) s.push(`<li><span class="ph">Chủ lực</span><b>${esc(vn(lvc[0]))}</b>${mvp ? ` là MVP trong ${pc(mvp)} số trận,` : ''} cấp trung bình ${lvc[2]} cuối trận; cấp đến nhiều nhất từ ${lvc[3].slice(0, 3).map(x => x[0] === lvc[0] ? `chính nó (+${x[1]})` : `<b>${esc(vn(x[0]))}</b> (+${x[1]})`).join(', ')} mỗi trận.</li>`);
@@ -624,6 +634,9 @@ function luSteps(o) {
 }
 
 /* ---- the lineup page: one tab per kind of number, as on DataWXQ ---- */
+/* the fight round an auction follows: the round table marks the round right after each auction (4, 8, 12), while the
+   auction tab of DataWXQ numbers the auction stages 5, 10 and 15, so auction k is after round 3, 7 and 11 */
+const auAfter = (o, k, at) => { const F = o.form; if (F && F.a) { const i = F.a.indexOf(k); if (i > 0) return F.r[i - 1]; } return at - k - 1; };
 const LUTABS = [['play', 'Cách chơi'], ['vr', 'Biến thể'], ['hs', 'Tướng'], ['se', 'Trang bị'], ['eq', 'Bộ 3 món'], ['lv', 'Nguồn cấp'], ['au', 'Đấu giá'], ['k', 'Kỳ thủ'], ['sk', 'Bí kỹ'], ['tal', 'Thiên phú'], ['eff', 'Hiệu ứng'], ['ic', 'Số trang bị'], ['fm', 'Thành hình'], ['bd', 'Bàn cờ']];
 let luTab = 'play';
 const luSub = {au: 1, bd: 0};
@@ -698,7 +711,7 @@ function tabBody(o, t) {
   if (t === 'au') {
     const rd = o.au.find(a => a[0] === luSub.au) || o.au[0], [k, at, smp, rows] = rd;
     const AC = {g: 1, p: 2, avg: 4, t1: 5, t3: 6, cost: 3}, r = tbl(rows, AC), mx = maxOf(r, 2);
-    return box('Lá hay lấy khi đấu giá', (o.au.length > 1 ? seg('data-lusub', o.au.map(a => ['au:' + a[0], 'Lần ' + a[0]]), 'au:' + k, o.au.length === 3 ? 'three' : 'two') : '') + `<p class="wxnote">Đấu giá lần ${k} ở vòng ${at}, ${nt(smp)} trận. Thanh là phần trăm số trận lấy lá đó; giá là số điểm trả trung bình.</p>` + ctl(AC, rows.length, r.length) + `<div class="lusrs">${r.map(([n, g, p, cost, avg, t1, t3]) => srow({ic: HN[n] ? heroImg(n, 'wxhp big') : itemImg(n), name: esc(vn(n)), sub: `giá TB ${nf(cost, 2)} · ${nt(g)} trận · top 1 ${pc(t1)} · top 3 ${pc(t3)}`, share: p, max: mx, avg, d: avg - o.avg, pick: pickOf(n)})).join('')}</div>`);
+    return box('Lá hay lấy khi đấu giá', (o.au.length > 1 ? seg('data-lusub', o.au.map(a => ['au:' + a[0], 'Lần ' + a[0]]), 'au:' + k, o.au.length === 3 ? 'three' : 'two') : '') + `<p class="wxnote">Đấu giá lần ${k} diễn ra sau vòng ${auAfter(o, k, at)}, ${nt(smp)} trận. Thanh là phần trăm số trận lấy lá đó; giá là số điểm trả trung bình.</p>` + ctl(AC, rows.length, r.length) + `<div class="lusrs">${r.map(([n, g, p, cost, avg, t1, t3]) => srow({ic: HN[n] ? heroImg(n, 'wxhp big') : itemImg(n), name: esc(vn(n)), sub: `giá TB ${nf(cost, 2)} · ${nt(g)} trận · top 1 ${pc(t1)} · top 3 ${pc(t3)}`, share: p, max: mx, avg, d: avg - o.avg, pick: pickOf(n)})).join('')}</div>`);
   }
   if (t === 'k') {
     const KC = {g: 1, p: 2, avg: 3, d: 6, t1: 4, t3: 5}, r = tbl(o.k, KC);
@@ -734,13 +747,15 @@ function tabBody(o, t) {
     return box('Mỗi tướng mặc mấy món', `<p class="wxnote">Thanh chia phần trăm số trận tướng đó mặc 0, 1, 2 hay 3 món lúc kết thúc trận${four ? ' (vài tướng có ô thứ tư, phần còn lại là 4 món)' : ''}; dưới thanh là hạng TB ứng với từng số món.</p><div class="luicl" aria-hidden="true">${[0, 1, 2, 3].map(i => `<span><i class="lus${i}"></i>${i} món</span>`).join('')}${four ? '<span><i class="lus4"></i>4 món</span>' : ''}</div><input class="luq" type="search" data-luq placeholder="Tìm tướng" aria-label="Tìm tướng" value="${esc(luQ)}">` + ctl(IC, o.ic.length, r.length) + `<div class="lusrs">${r.map(x => { const [n, g, avg] = x, p = [x[3], x[5], x[7], x[9]], a = [x[4], x[6], x[8], x[10]], q = (n + ' ' + vn(n)).toLowerCase(); return `<button class="lusr icr" data-q="${esc(q)}" ${pickOf(n)}${luQ && !qHit(q, luQ) ? ' hidden' : ''}><span class="lsi">${heroImg(n, 'wxhp big')}</span><span class="mid"><b>${esc(vn(n))}</b><small>TB ${nf(avg, 2)} món · ${nt(g)} trận</small><span class="luicb">${p.map((v, i) => v > 0 ? `<i class="lus${i}" style="flex:${v}" title="${i} món: ${pc(v)}"></i>` : '').join('')}${rest(x) >= 0.5 ? `<i class="lus4" style="flex:${rest(x)}" title="4 món: ${pc(rest(x))}"></i>` : ''}</span><span class="luica">${a.map((v, i) => `<span>${i}: ${p[i] > 0 ? nf(v, 2) : '—'}</span>`).join('')}</span></span></button>`; }).join('')}</div>`);
   }
   if (t === 'fm') {
-    const F = o.form, au = {}; (o.au || []).forEach(a => { au[a[1]] = a[0]; });
+    /* auctions sit between two rounds: after round 3, 7 and 11, before 4, 8 and 12 */
+    const F = o.form, au = {}; F.a.forEach((k, i) => { if (k && i > 0) au[F.r[i - 1]] = k; });
+    const auRow = {}; (o.au || []).forEach(a => { auRow[a[0]] = a; });
     const at = (i, n) => { const row = F.h.find(x => x[0] === n); return row ? row[1][i] : 0; };
     const cards = F.r.map((r, i) => {
       const hs = F.h.map(([n, v]) => [n, v[i]]).filter(x => x[1] >= 15).sort((a, b) => b[1] - a[1]);
       const nw = n => i > 0 && at(i - 1, n) < 15;
       const gone = i > 0 ? F.h.filter(([n, v]) => v[i - 1] >= 40 && v[i] < 15).map(x => x[0]) : [];
-      return `<div class="lufm"><div class="lufm-h"><b>Vòng ${r}</b><span class="ch">Kỳ thủ ~cấp ${F.l[i]}</span>${au[r] ? `<span class="ch au">Đấu giá lần ${au[r]}</span>` : ''}</div>${hs.length ? `<div class="lufm-t">${hs.map(([n, p]) => `<button ${pickOf(n)} class="${p >= 50 ? 'on' : ''}${nw(n) ? ' nw' : ''}">${heroImg(n)}<span class="nm">${esc(vn(n))}</span><span class="pc">${p}%</span></button>`).join('')}</div>` : '<p class="wxnote">Chưa có tướng nào của đội thường lên sân.</p>'}${gone.length ? `<p class="lufm-g">Thường đã bỏ: ${gone.map(n => esc(vn(n))).join(', ')}</p>` : ''}</div>`;
+      return `<div class="lufm"><div class="lufm-h"><b>Vòng ${r}</b><span class="ch">Kỳ thủ ~cấp ${F.l[i]}</span>${i > 0 && F.a[i] ? `<span class="ch au">Vừa đấu giá lần ${F.a[i]}</span>` : ''}</div>${hs.length ? `<div class="lufm-t">${hs.map(([n, p]) => `<button ${pickOf(n)} class="${p >= 50 ? 'on' : ''}${nw(n) ? ' nw' : ''}">${heroImg(n)}<span class="nm">${esc(vn(n))}</span><span class="pc">${p}%</span></button>`).join('')}</div>` : '<p class="wxnote">Chưa có tướng nào của đội thường lên sân.</p>'}${gone.length ? `<p class="lufm-g">Thường đã bỏ: ${gone.map(n => esc(vn(n))).join(', ')}</p>` : ''}</div>` + (au[r] ? `<div class="lufm-au"><b>Đấu giá lần ${au[r]}</b><span>sau vòng ${r}${auRow[au[r]] ? ` · hay lấy ${auRow[au[r]][3].slice().sort((x, y) => y[1] - x[1]).slice(0, 3).map(x => esc(vn(x[0]))).join(', ')}` : ''}</span></div>` : '');
     });
     return box('Thành hình qua từng vòng', `<p class="wxnote">Mỗi ô là phần trăm số trận đang có tướng đó trên sân ở vòng ấy (chỉ hiện từ 15%). Viền vàng: từ 50% trở lên. Dấu chấm xanh: tướng mới lên so với vòng trước.</p>` + cards.join(''));
   }
