@@ -153,12 +153,12 @@ async function main() {
   log('RESULT wxq-lu-lineup', await ev(`({title: document.getElementById('wxTitle').textContent, team: document.querySelectorAll('#wxView .lutm.big .lutu').length, tabs: [...document.querySelectorAll('#wxView [data-lut]')].map(b => b.textContent).join(','), steps: document.querySelectorAll('#wxView .lusteps li').length, rounds: document.querySelectorAll('#wxView .luform .fr').length, portraits: [...document.querySelectorAll('#wxView .lutm.big img')].filter(i => i.complete && i.naturalWidth > 0).length})`));
   await luTo('#wxView .lusteps'); await sleep(800); shot('06s-cach-van-hanh');
   await luTo('#wxView .luform'); await sleep(800); shot('06t-qua-trinh');
-  const tabRes = {}, tabShot = {vr: 'bien-the', hs: 'tuong', it: 'trang-bi', lv: 'nguon-cap', au: 'dau-gia', k: 'ky-thu', sk: 'bi-ky', tal: 'thien-phu', eff: 'hieu-ung', ic: 'so-trang-bi', bd: 'ban-co'};
+  const tabRes = {}, tabShot = {vr: 'bien-the', hs: 'tuong', se: 'trang-bi', eq: 'bo-3-mon', lv: 'nguon-cap', au: 'dau-gia', k: 'ky-thu', sk: 'bi-ky', tal: 'thien-phu', eff: 'hieu-ung', ic: 'so-trang-bi', fm: 'thanh-hinh', bd: 'ban-co'};
   for (const [t, nm] of Object.entries(tabShot)) {
     const ok = await ev(`(() => { const b = document.querySelector('#wxView [data-lut="${t}"]'); if (!b) return false; b.click(); return true; })()`);
     if (!ok) { tabRes[t] = 'none'; continue; }
     await sleep(1800); await luTo('#wxView .lutabs'); await sleep(900); shot('06u-tab-' + nm);
-    tabRes[t] = await ev(`(() => { const im = [...document.querySelectorAll('#wxView .lutab img')]; return document.querySelectorAll('#wxView .lutab .lusr, #wxView .lutab .lubr, #wxView .lutab .luvr, #wxView .lutab .lubd2 button.bt').length + ' rows, ' + im.filter(i => i.complete && i.naturalWidth > 0).length + '/' + im.length + ' img'; })()`);
+    tabRes[t] = await ev(`(() => { const im = [...document.querySelectorAll('#wxView .lutab img')]; return document.querySelectorAll('#wxView .lutab .lusr, #wxView .lutab .lubr, #wxView .lutab .luvr, #wxView .lutab .lubd2 button.bt, #wxView .lutab .lufm').length + ' rows, ' + document.querySelectorAll('#wxView .lutab .lutc2, #wxView .lutab .lufc').length + ' controls, ' + im.filter(i => i.complete && i.naturalWidth > 0).length + '/' + im.length + ' img'; })()`);
   }
   log('RESULT wxq-lu-tabs', JSON.stringify(tabRes));
   await ev(`(() => { const l = window.WXQ.data.L.find(x => x.n === '香香') || window.WXQ.data.L[0]; window.WXQ.select('L', l.i); document.querySelector('main').scrollTop = 0; })()`); await sleep(3000);

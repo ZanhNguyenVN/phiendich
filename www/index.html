@@ -797,6 +797,42 @@ main.wxmode .dsrc{color:var(--k-mute);background:none;border-color:var(--k-line)
 .lubdi span{display:inline-flex;align-items:center;gap:4px;color:var(--k-ink)}
 .lubdi .wic{width:18px;height:18px;border-radius:5px;background:var(--k-card2)}
 @media (max-width:370px){.lubd2 .nm{font-size:7.5px}.luvr-t .wxhp{width:25px;height:25px}}
+
+/* lineup tab bar with arrows, and the table controls above each list (DataWXQ style) */
+.lutabw{display:flex;align-items:center;gap:2px;position:sticky;top:0;z-index:3;margin:10px -4px 0;padding:2px 0 5px;background:linear-gradient(#0b1120 84%,transparent)}
+.lutabw .lutabs{position:static;flex:1;min-width:0;margin:0;padding:0;background:none;-webkit-mask-image:linear-gradient(90deg,transparent,#000 10px,#000 calc(100% - 10px),transparent);mask-image:linear-gradient(90deg,transparent,#000 10px,#000 calc(100% - 10px),transparent)}
+.luta{flex:none;width:30px;height:38px;border:0;border-radius:9px;background:none;color:var(--k-gold2);font:600 26px/1 var(--fui);padding:0 0 3px}
+.luta:disabled{color:var(--k-mute);opacity:.35}
+.lutc2{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:2px 0 8px}
+.lutc2 label{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--k-mute);white-space:nowrap}
+.lutc2 label>span{flex:none}
+.lutc2 select{width:auto;flex:none;min-height:38px;max-width:150px;border-radius:10px;border:1px solid var(--k-line);background:var(--k-card);color:var(--k-ink);font:600 13px var(--fui);padding:0 8px}
+.lutc2 label:first-child select{border-color:var(--k-gold);color:var(--k-gold2)}
+.ludir{min-width:38px;height:38px;border-radius:10px;border:1px solid var(--k-line);background:var(--k-card);color:var(--k-gold2);font:700 17px var(--fui)}
+.lucnt{margin:-3px 0 6px;font-size:11.5px;color:var(--k-mute)}
+.lufl2{display:flex;align-items:flex-start;gap:8px;margin:2px 0 8px}
+.lufl2>span{flex:none;width:30px;padding-top:9px;font-size:12px;color:var(--k-mute)}
+.lufc{display:flex;flex-wrap:wrap;gap:5px}
+.lufc button{min-height:34px;border-radius:9px;border:1px solid var(--k-line);background:var(--k-card);color:var(--k-ink);font:600 12.5px var(--fui);padding:0 10px}
+.lufc button[aria-pressed=true]{border-color:var(--k-gold);background:var(--k-gs);color:var(--k-gold2)}
+.lutab input.luq{-webkit-appearance:none;appearance:none;outline-offset:2px;display:block;width:100%;box-sizing:border-box;min-height:40px;border-radius:10px;border:1px solid var(--k-line);background:var(--k-card);color:var(--k-ink);font:500 14px var(--fui);padding:0 12px;margin:4px 0 8px}
+.lusr[hidden]{display:none}
+/* formation round by round (DataWXQ's 成型过程) */
+.lufm{border:1px solid var(--k-line);border-radius:14px;padding:10px 10px 9px;margin:0 0 8px;background:var(--k-card)}
+.lufm-h{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:9px}
+.lufm-h b{font:800 15px var(--fdisp);color:#fff;margin-right:2px}
+.lufm-h .ch{font-size:11.5px;color:var(--k-mute);background:var(--k-card2);border-radius:7px;padding:3px 7px}
+.lufm-h .ch.au{color:var(--k-gold2);background:var(--k-gs)}
+.lufm-t{display:grid;grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:9px 4px}
+.lufm-t button{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;border:0;background:none;padding:0;color:var(--k-ink);min-width:0}
+.lufm-t .wxhp{width:44px;height:44px;border-radius:11px;box-shadow:0 0 0 1.5px rgba(150,165,205,.25)}
+.lufm-t button.on .wxhp{box-shadow:0 0 0 2px var(--k-gold)}
+.lufm-t button.nw::after{content:'';position:absolute;top:-3px;left:calc(50% + 17px);width:9px;height:9px;border-radius:50%;background:#86efac;box-shadow:0 0 0 2px var(--k-card)}
+.lufm-t .nm{font-size:11px;line-height:1.25;text-align:center;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lufm-t .pc{font:700 11.5px var(--fui);color:var(--k-mute);font-variant-numeric:tabular-nums}
+.lufm-t button.on .pc{color:var(--k-gold2)}
+.lufm-g{margin:7px 0 0;font-size:11.5px;color:var(--k-mute)}
+@media (max-width:370px){.lutc2 select{max-width:124px;font-size:12px}.lutc2 label{font-size:11.5px}.luta{width:24px}}
 /* picker */
 .wxpick{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;background:#0a101d;color:var(--k-ink)}
 .wxpick[hidden]{display:none}

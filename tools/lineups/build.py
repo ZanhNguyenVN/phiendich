@@ -73,19 +73,19 @@ def detail(rec):
     o = {}
     o['u'] = [[u[0], u[1], items(u[2])] for u in rec.get('u', [])]
     o['k'] = [[c[0], c[1], c[2], c[3], c[5], c[6], c[4]] for c in rec.get('cm', [])]
-    o['vr'] = [[v[0], v[1]] + v[2:] for v in rec.get('v', [])[:12] if v[3]]
+    o['vr'] = [[v[0], v[1]] + v[2:] for v in rec.get('v', []) if v[3]]
     o['hs'] = rec.get('hs', [])
     o['carry'] = rec.get('carry') or ''
     cs = rec.get('cs') or []
     o['cs'] = cs if any(x is not None for x in cs) else None
-    o['se'] = rows(rec.get('se'), 12)
-    o['eq'] = [[e[0]] + e[1:] for e in rec.get('eq', [])[:6]]
+    o['se'] = rows(rec.get('se'), 99)
+    o['eq'] = [[e[0]] + e[1:] for e in rec.get('eq', [])]
     o['lv'] = [[h, smp, avg, src[:8]] for h, smp, avg, src in rec.get('lv', [])][:2]
-    o['au'] = [[a[0], a[1], a[2], [x for x in a[3] if not re.fullmatch(r'\d+', x[0])][:10]] for a in rec.get('au', []) if a[3]]
-    o['sk'] = [r for r in rows(rec.get('sk'), 12) if not re.fullmatch(r'\d+', str(r[0]))][:10]
-    o['tal'] = rows(rec.get('tal'), 10)
-    o['eff'] = rows(rec.get('eff'), 14)
-    o['ic'] = rows(rec.get('ic'), 16)
+    o['au'] = [[a[0], a[1], a[2], [x for x in a[3] if not re.fullmatch(r'\d+', x[0])]] for a in rec.get('au', []) if a[3]]
+    o['sk'] = [r for r in rows(rec.get('sk'), 99) if not re.fullmatch(r'\d+', str(r[0]))]
+    o['tal'] = rows(rec.get('tal'), 99)
+    o['eff'] = rows(rec.get('eff'), 99)
+    o['ic'] = rows(rec.get('ic'), 99)
     f = rec.get('form') or {}
     if f.get('r'):
         o['form'] = {'r': f['r'], 'a': f['a'], 'l': f['l'], 'h': [[k, v] for k, v in f['h'].items()]}
