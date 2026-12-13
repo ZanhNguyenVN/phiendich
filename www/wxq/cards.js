@@ -450,21 +450,21 @@ function luTile(o, sel) {
   return `<button class="wxpt hero lut${sel ? ' sel' : ''}" data-pick="D:${o.id}" style="--tc:${fcol(o.fx || '无阵营')}"><span class="im">${heroImg(o.carry, '')}</span>${sel ? '<span class="wxck">' + svg('<path d="M5 12l5 5 9-10"/>') + '</span>' : ''}<span class="nm">${esc(luShort(o))}</span></button>`;
 }
 /* the team as DataWXQ draws it: portrait ringed by the hero's tier colour, end-of-game level, and the items most often worn */
-function luTeam(o, cls = '') {
+function luTeam(o, cls = '', link = true) {
   const items = {}; o.u.forEach(u => { items[u[0]] = u[2] || []; });
-  return `<div class="lutm ${cls}" style="--n:${Math.max(o.h.length, 4)}">${o.h.map(([n, lv]) => `<button class="lutu${n === o.carry ? ' carry' : ''}" ${pickOf(n)} style="--tc:${TCOL[heroQ(n)] || '#475569'}"><span class="pp">${heroImg(n, 'wxhp')}<b>${lv}</b></span><span class="its">${(items[n] || []).slice(0, 3).map(x => itemImg(x, 'wic')).join('')}</span><span class="nm">${esc(vn(n))}</span></button>`).join('')}</div>`;
+  const tag = link ? 'button' : 'span';
+  return `<div class="lutm ${cls}" style="--n:${Math.max(o.h.length, link ? 4 : 7)}">${o.h.map(([n, lv]) => `<${tag} class="lutu${n === o.carry ? ' carry' : ''}" ${link ? pickOf(n) : ''} style="--tc:${TCOL[heroQ(n)] || '#475569'}"><span class="pp">${heroImg(n, 'wxhp')}<b>${lv}</b></span><span class="its">${(items[n] || []).slice(0, 3).map(x => itemImg(x, 'wic')).join('')}</span><span class="nm">${esc(vn(n))}</span></${tag}>`).join('')}</div>`;
 }
 function luLords(o, cls = '') {
   return o.ks && o.ks.length ? `<span class="lulk ${cls}">${o.ks.slice(0, 3).map(([n, p]) => `<span title="${esc(vn(n))} ${pc(p)}">${lordImg(n, 'wxhp')}<em>${p >= 99.95 ? '100%' : pc(p)}</em></span>`).join('')}</span>` : '';
 }
 /* one card per lineup, in the layout DataWXQ uses: name and lords, the team, four numbers, code and details */
 function luCard(o) {
-  const st = [['pick', 'Tỉ lệ chọn'], ['top3', 'Top 3'], ['top1', 'Top 1'], ['avg', 'Hạng TB']];
-  return `<article class="lucard" style="--fc:${fcol(o.fx || '无阵营')}">
-    <button class="luc-hd" data-pick="D:${o.id}"><span class="t"><b>${esc(luShort(o))}</b><small>${o.fx ? `<span class="fdot" style="--pc:${fcol(o.fx)}">${esc(viName(o.fx))}</span> · ` : ''}${o.h.length} tướng · ${nt(o.g)} trận${o.v ? ' · ' + o.v + ' biến thể' : ''}</small></span>${luLords(o)}</button>
-    ${luTeam(o, 'sm')}
-    <dl class="luc-st">${st.map(([m, t]) => `<div><dt>${t}</dt><dd>${metTxt(o, m)}</dd></div>`).join('')}</dl>
-    <div class="luc-ft">${o.code ? `<button class="wxlink" data-copy="${esc(o.code)}">Sao chép mã</button>` : '<span></span>'}<button class="wxlink" data-pick="D:${o.id}">Xem chi tiết ›</button></div>
+  const st = [['pick', 'Chọn'], ['top3', 'Top 3'], ['top1', 'Top 1'], ['avg', 'Hạng TB']];
+  return `<article class="lucard" data-pick="D:${o.id}" style="--fc:${fcol(o.fx || '无阵营')}">
+    <div class="luc-hd"><button class="t" data-pick="D:${o.id}"><b>${esc(luShort(o))}</b><small>${o.fx ? `<span class="fdot" style="--pc:${fcol(o.fx)}">${esc(viName(o.fx))}</span> · ` : ''}${nt(o.g)} trận${o.v ? ' · ' + o.v + ' biến thể' : ''}</small></button>${luLords(o)}</div>
+    ${luTeam(o, 'sm', false)}
+    <div class="luc-st"><dl>${st.map(([m, t]) => `<div><dt>${t}</dt><dd>${metTxt(o, m)}</dd></div>`).join('')}</dl>${o.code ? `<button class="luc-cp" data-copy="${esc(o.code)}" aria-label="Sao chép mã đội hình">${svg('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>')}<span>Mã</span></button>` : ''}</div>
   </article>`;
 }
 /* ranked rows: rank, carry and core portraits, name, one bar in one colour (gold), value at the bar end */
@@ -517,18 +517,21 @@ function luOverview() {
   if (luSel == null) luSel = best.id;
   const tile = (o, label, val) => `<button class="luhi" data-pick="D:${o.id}">${heroImg(o.carry, 'wxhp big')}<span><small>${label}</small><b>${esc(luShort(o))}</b><em>${val}</em></span></button>`;
   const nAll = LU.L.length + LU.E.filter(o => o.base == null).length, sc = luScope();
-  let h = `<div class="wxd"><div class="wxd-hd"><h2 id="wxTitle">Đội hình Mùa 2</h2><div class="wxd-meta">${LU.L.length} đội hình được chơi nhiều nhất, thêm ${LU.E.length} đội hình theo từng kỳ thủ (${nAll} bộ tướng khác nhau), của kỳ thủ hàng đầu trong ${LU.days} ngày qua. Chạm vào một đội để xem cách vận hành từng giai đoạn.</div></div>`;
+  let h = `<div class="wxd"><div class="wxd-hd"><h2 id="wxTitle">Đội hình Mùa 2</h2><div class="wxd-meta">${LU.L.length} đội phổ biến · ${LU.E.length} đội theo kỳ thủ · ${LU.days} ngày đến ${LU.at.split('-').reverse().slice(0, 2).join('/')}</div></div>`;
   h += `<div class="luhis">${tile(best, 'Hạng TB tốt nhất', nf(best.avg, 2))}${tile(pop, 'Được chọn nhiều nhất', pc(pop.pick))}${tile(win, 'Về nhất nhiều nhất', pc(win.top1))}</div>`;
-  const scNote = sc === 'k' ? `Mọi đội hình của ${esc(vn(f.k))} có ít nhất ${LU.min} trận. Số liệu chỉ tính các trận dùng kỳ thủ này.` : sc === 'all' ? `Gồm ${LU.L.length} đội phổ biến (tính mọi kỳ thủ) và các đội chỉ có trong danh sách riêng của từng kỳ thủ (tính riêng kỳ thủ đó), từ ${luMin().toLocaleString('vi-VN')} trận trở lên.` : `${LU.L.length} đội được chơi nhiều nhất (mỗi đội ít nhất 1% số trận), tính trên mọi kỳ thủ.`;
-  const banNote = f.b ? ` Đang ẩn các đội có tướng phe ${esc(viName(f.b))}, vì ván cấm phe này thì không dùng được các tướng đó; số liệu vẫn là số liệu chung.` : '';
+  const scNote = sc === 'k' ? `Số liệu chỉ tính các trận dùng ${esc(vn(f.k))}.` : sc === 'all' ? `Đội phổ biến tính mọi kỳ thủ; đội theo kỳ thủ tính riêng kỳ thủ đó, từ ${luMin().toLocaleString('vi-VN')} trận.` : `Mỗi đội ít nhất 1% số trận, tính mọi kỳ thủ. Chạm vào đội để xem chi tiết.`;
+  const banNote = f.b ? ` Đang ẩn đội có tướng phe ${esc(viName(f.b))}; số liệu vẫn là số liệu chung.` : '';
   const shown = vw === 'card' ? l.slice(0, Math.max(luMore, 12)) : l;
+  const X = svg('<path d="M6 6l12 12M18 6L6 18"/>');
+  const chip = (k, label) => `<button class="luchip" data-luclr="${k}" aria-label="Bỏ lọc ${esc(label)}"><span>${esc(label)}</span>${X}</button>`;
+  const chips = [sc === 'k' ? chip('k', vn(f.k)) : '', f.a ? chip('a', f.a === 'none' ? 'Không theo phe' : viName(f.a)) : '', f.b ? chip('b', 'Cấm ' + viName(f.b)) : '', ...hs.map(n => `<button class="luchip" data-luhx="${esc(n)}" aria-label="Bỏ lọc ${esc(vn(n))}">${heroImg(n, 'wxhp')}<span>${esc(vn(n))}</span>${X}</button>`)].filter(Boolean);
+  const nfl = chips.length;
   h += `<section class="wxbox" id="luList"><h3>Đội hình <em>${l.length}</em></h3>
-    ${seg('data-lus', [['', LU.L.length + ' đội phổ biến'], ['all', 'Tất cả đội hình']], sc === 'all' ? 'all' : '', 'two')}
-    <div class="luctl">${optHtml('data-luk', 'Lọc theo kỳ thủ', lordOpts(), sc === 'k' ? f.k : '')}${optHtml('data-luf', 'Lọc theo phe', facOpts(), f.a)}${optHtml('data-lub', 'Phe bị cấm', banOpts(), f.b)}${sc === 'all' ? optHtml('data-lun', 'Số trận tối thiểu', minOpts(), luMin()) : ''}${optHtml('data-luh', 'Lọc theo tướng', heroOpts(), '')}</div>
-    ${hs.length ? `<div class="luchips">${hs.map(n => `<button class="luchip" data-luhx="${esc(n)}" aria-label="Bỏ lọc ${esc(vn(n))}">${heroImg(n, 'wxhp')}<span>${esc(vn(n))}</span>${svg('<path d="M6 6l12 12M18 6L6 18"/>')}</button>`).join('')}<button class="wxlink" data-luhx="*">Bỏ hết</button></div>` : ''}
-    ${seg('data-lum', Object.entries(MET).map(([k, v]) => [k, v[1]]), m, 'five')}
-    ${seg('data-luv', [['card', 'Dạng thẻ'], ['list', 'Bảng xếp hạng']], vw, 'two')}
-    <p class="wxnote">${scNote}${hs.length ? ` Chỉ hiện đội có đủ ${hs.map(n => esc(vn(n))).join(', ')}.` : ''}${banNote} Xếp theo ${MET[m][0].toLowerCase()}: ${MET[m][2].toLowerCase()}.${m === 'avg' && vw === 'list' ? ' Thanh càng dài là đội càng xếp hạng cao hơn mức giữa 4,5.' : ''}</p>
+    ${seg('data-lus', [['', LU.L.length + ' đội phổ biến'], ['all', 'Tất cả đội hình']], sc === 'all' ? 'all' : '', 'two sm')}
+    <div class="lutools"><button class="lufbtn" data-lufl aria-expanded="${luFl}">${svg('<path d="M4 6h16M7 12h10M10 18h4"/>')}Lọc${nfl ? ` <em>${nfl}</em>` : ''}</button>${optHtml('data-lum', 'Xếp theo', Object.entries(MET).map(([k, v]) => [k, 'Theo ' + v[0].toLowerCase()]), m)}<div class="luvt" role="group" aria-label="Cách xem"><button data-luv="card" aria-pressed="${vw === 'card'}" aria-label="Dạng thẻ">${svg('<rect x="4" y="4" width="16" height="7" rx="1.5"/><rect x="4" y="13" width="16" height="7" rx="1.5"/>')}</button><button data-luv="list" aria-pressed="${vw === 'list'}" aria-label="Bảng xếp hạng">${svg('<path d="M9 6h11M9 12h11M9 18h11M4 6h1M4 12h1M4 18h1"/>')}</button></div></div>
+    ${luFl ? `<div class="luctl">${optHtml('data-luk', 'Lọc theo kỳ thủ', lordOpts(), sc === 'k' ? f.k : '')}${optHtml('data-luf', 'Lọc theo phe', facOpts(), f.a)}${optHtml('data-lub', 'Phe bị cấm', banOpts(), f.b)}${sc === 'all' ? optHtml('data-lun', 'Số trận tối thiểu', minOpts(), luMin()) : ''}${optHtml('data-luh', 'Lọc theo tướng', heroOpts(), '')}</div>` : ''}
+    ${nfl ? `<div class="luchips">${chips.join('')}${nfl > 1 ? '<button class="wxlink" data-luclr="*">Bỏ hết</button>' : ''}</div>` : ''}
+    <p class="wxnote sm">${scNote}${banNote}${m === 'avg' && vw === 'list' ? ' Thanh càng dài là đội càng xếp hạng cao hơn mức giữa 4,5.' : ''}</p>
     ${!l.length ? '<div class="wxempty">Không có đội hình nào khớp bộ lọc.</div>' : vw === 'card' ? `<div class="lucards">${shown.map(luCard).join('')}</div>${l.length > shown.length ? `<button class="wxbtn lumore" data-lumore>Xem thêm ${Math.min(24, l.length - shown.length)} đội (còn ${l.length - shown.length})</button>` : ''}` : luRows(l, m)}</section>`;
   h += `<section class="wxbox"><h3>Phổ biến và hiệu quả</h3><p class="wxnote">Mỗi chấm là chủ lực của một đội hình. Càng sang phải càng nhiều người chơi, càng lên cao hạng trung bình càng tốt. Chạm vào chấm để xem.</p><div id="luScat">${luScatter(luSel)}</div></section>`;
   h += `<section class="wxbox" id="luTiers"><h3>Bậc kỳ thủ <em>${Object.keys(LU.K).length}</em></h3>${lordTiers()}</section>`;
@@ -539,7 +542,7 @@ function luOverview() {
   h += `<section class="wxbox flat"><h3>Cách đọc số liệu</h3><dl class="wxinfo"><dt>Hạng TB</dt><dd>Thứ hạng trung bình trong trận 8 người. Cả bàn luôn có trung bình 4,5, nên dưới 4,5 là tốt hơn mức chung.</dd><dt>Top 3, Top 1</dt><dd>Phần trăm số trận về trong 3 người đầu, hoặc về nhất.</dd><dt>Tỉ lệ chọn</dt><dd>Phần trăm số trận (của kỳ thủ hàng đầu) dùng đội hình hoặc kỳ thủ đó. Ở danh sách theo kỳ thủ, là phần trăm trong các trận của kỳ thủ ấy.</dd><dt>Số trận</dt><dd>Số trận đã ghi nhận đội hình đó. Đội ít trận thì số liệu dễ lệch hơn.</dd><dt>Chênh hạng</dt><dd>Ở trang từng đội: hạng TB khi có lá bài, món đồ hay tướng đó trừ đi hạng TB của cả đội. Số âm (xanh) là đi kèm thứ hạng tốt hơn.</dd><dt>Cấp trên ảnh tướng</dt><dd>Cấp trung bình của tướng lúc kết thúc trận. Biểu tượng nhỏ bên dưới là trang bị tướng đó hay mặc.</dd></dl></section>`;
   return h + srcNote() + '</div>';
 }
-let luMore = 24;
+let luMore = 24, luFl = false;
 
 /* who is on the board, round by round: a row per hero, a cell per round, darker = in more of the games */
 function luForm(o) {
@@ -667,7 +670,7 @@ function luView(o) {
   if (!tabs.some(([t]) => t === luTab)) luTab = 'play';
   let h = `<div class="wxd" style="--fc:${fcol(o.fx || '无阵营')}"><div class="wxd-hd"><h2 id="wxTitle">${esc(luShort(o))}</h2><div class="wxd-zh" lang="zh">${esc(o.t)}</div><div class="wxd-meta">${[o.fx ? facMeta(o.fx) : 'Không theo phe', o.by ? `${nt(o.g)} trận với ${esc(vn(o.by))}` : nt(o.g) + ' trận', o.v ? o.v + ' biến thể' : '', `${LU.days} ngày đến ${LU.at.split('-').reverse().slice(0, 2).join('/')}`].filter(Boolean).join('<i>·</i>')}</div></div>`;
   if (o.by) h += `<p class="wxnote lubyn">${lordImg(o.by, 'wxhp')}<span>Số liệu tính trên các trận dùng kỳ thủ <b>${esc(vn(o.by))}</b>: đội này chiếm ${pc(o.pick)} số trận của kỳ thủ.${o.detBy === '' ? ' Các thẻ chi tiết lấy từ số liệu chung của đội (mọi kỳ thủ).' : o.detBy && o.detBy !== o.by ? ` Các thẻ chi tiết lấy từ số liệu của ${esc(vn(o.detBy))} với cùng bộ tướng.` : o.detBy == null ? ' Đội này chưa có thẻ chi tiết.' : ''}</span></p>`;
-  else if (o.ks.length) h += `<div class="lulkr">${o.ks.map(([n, p]) => `<button class="lulkc" ${lordOf(n) ? `data-pick="L:${lordOf(n).i}"` : 'disabled'}>${lordImg(n, 'wxhp')}<span><b>${esc(vn(n))}</b><small>${pc(p)} số trận</small></span></button>`).join('')}</div>`;
+  else if (o.ks.length) h += `<div class="lulkr">${o.ks.map(([n, p]) => `<button class="lulkc" ${lordOf(n) ? `data-pick="L:${lordOf(n).i}"` : 'disabled'}>${lordImg(n, 'wxhp')}<b>${esc(vn(n))}</b><small>${pc(p)}</small></button>`).join('')}</div>`;
   h += luTeam(o, 'big');
   h += `<div class="lukpi">${['pick', 'avg', 'top3', 'top1'].map(m => `<div><span>${MET[m][0]}</span><b>${metTxt(o, m)}</b><small>hạng ${rankIn(o, m)}/${luPeers(o).length}</small></div>`).join('')}</div>`;
   h += `<div class="lutabs" role="tablist" aria-label="Số liệu đội hình">${tabs.map(([t, n]) => `<button role="tab" data-lut="${t}" aria-selected="${t === luTab}">${n}</button>`).join('')}</div>`;
@@ -781,16 +784,18 @@ function wire() {
     const lx = e.target.closest('[data-luhx]'); if (lx) { const f = FL('D'), n = lx.dataset.luhx; f.hs = n === '*' ? [] : luHs().filter(x => x !== n); save(); keep('#luList h3', $('wxView').querySelector('#luList h3')); drawTop(); return; }
     if (e.target.closest('[data-lumore]')) { luMore += 24; keep('#luList h3', $('wxView').querySelector('#luList h3')); return; }
     const hg = e.target.closest('[data-luhgo]'); if (hg) { const f = FL('D'); f.hs = [hg.dataset.luhgo]; f.s = 'all'; f.k = ''; f.a = ''; f.b = ''; select('D', 'all'); drawTop(); return; }
-    const lm = e.target.closest('[data-lum]'); if (lm) { FL('D').m = lm.dataset.lum; save(); keep(`[data-lum="${lm.dataset.lum}"]`, lm); drawTop(); return; }
+    const lm = e.target.closest('button[data-lum]'); if (lm) { FL('D').m = lm.dataset.lum; save(); keep(`[data-lum="${lm.dataset.lum}"]`, lm); drawTop(); return; }
     const ls = e.target.closest('[data-lus]'); if (ls) { FL('D').s = ls.dataset.lus; FL('D').k = ''; luMore = 24; save(); keep(`[data-lus="${ls.dataset.lus}"]`, ls); drawTop(); return; }
     const lg = e.target.closest('[data-lukgo]'); if (lg) { const f = FL('D'); f.k = lg.dataset.lukgo; f.a = ''; f.hs = []; f.b = ''; f.vw = 'card'; select('D', 'all'); drawTop(); return; }
     const pt = e.target.closest('[data-lupt]'); if (pt) { luSel = +pt.dataset.lupt; $('luScat').innerHTML = luScatter(luSel); return; }
-    const cp = e.target.closest('[data-copy]'); if (cp) { const t = cp.dataset.copy, done = ok => { cp.textContent = ok ? 'Đã chép' : 'Chép tay: ' + t; setTimeout(() => { cp.textContent = 'Sao chép mã'; }, 1800); }; try { navigator.clipboard.writeText(t).then(() => done(true), () => done(false)); } catch (er) { done(false); } return; }
+    const cp = e.target.closest('[data-copy]'); if (cp) { const t = cp.dataset.copy, was = cp.innerHTML, done = ok => { cp.textContent = ok ? 'Đã chép' : 'Chép tay: ' + t; setTimeout(() => { cp.innerHTML = was; }, 1800); }; try { navigator.clipboard.writeText(t).then(() => done(true), () => done(false)); } catch (er) { done(false); } return; }
+    if (e.target.closest('[data-lufl]')) { luFl = !luFl; keep('[data-lufl]', e.target.closest('[data-lufl]')); return; }
+    const lc = e.target.closest('[data-luclr]'); if (lc) { const f = FL('D'), k = lc.dataset.luclr; if (k === '*') { f.k = ''; f.a = ''; f.b = ''; f.hs = []; } else f[k] = ''; luMore = 24; save(); keep('#luList h3', $('wxView').querySelector('#luList h3')); drawTop(); return; }
     const j = e.target.closest('[data-jump]'); if (j) { const t = $(j.dataset.jump); if (t) t.scrollIntoView({block: 'start', behavior: 'smooth'}); return; }
     if (e.target.closest('[data-zh]')) { $('gmCards').classList.toggle('zh'); draw(); return; }
     const p = e.target.closest('[data-pick]'); if (p && !p.disabled) { const [cat, id] = p.dataset.pick.split(':'); select(cat, isNaN(+id) ? id : +id); }
   };
-  $('wxView').addEventListener('change', e => { const s = e.target.closest('[data-luf],[data-luk],[data-lun],[data-lub],[data-luh]'); if (!s) return; const f = FL('D'); if (s.hasAttribute('data-luf')) f.a = s.value; else if (s.hasAttribute('data-luk')) f.k = s.value; else if (s.hasAttribute('data-lub')) f.b = s.value; else if (s.hasAttribute('data-luh')) { if (s.value) f.hs = luHs().concat(s.value); } else f.n = s.value; luMore = 24; save(); keep('#luList h3', $('wxView').querySelector('#luList h3')); drawTop(); });
+  $('wxView').addEventListener('change', e => { const s = e.target.closest('[data-luf],[data-luk],[data-lun],[data-lub],[data-luh],select[data-lum]'); if (!s) return; const f = FL('D'); if (s.hasAttribute('data-lum')) f.m = s.value; else if (s.hasAttribute('data-luf')) f.a = s.value; else if (s.hasAttribute('data-luk')) f.k = s.value; else if (s.hasAttribute('data-lub')) f.b = s.value; else if (s.hasAttribute('data-luh')) { if (s.value) f.hs = luHs().concat(s.value); } else f.n = s.value; luMore = 24; save(); keep('#luList h3', $('wxView').querySelector('#luList h3')); drawTop(); });
   $('wxView').addEventListener('keydown', e => { const pt = e.target.closest('[data-lupt]'); if (pt && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); luSel = +pt.dataset.lupt; $('luScat').innerHTML = luScatter(luSel); const n = $('luScat').querySelector(`[data-lupt="${luSel}"]`); if (n) n.focus(); } });
   let sx = 0, sy = 0;
   $('wxView').addEventListener('touchstart', e => { const t = e.touches[0]; sx = t.clientX; sy = t.clientY; }, {passive: true});

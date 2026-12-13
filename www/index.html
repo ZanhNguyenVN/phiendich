@@ -679,6 +679,79 @@ main.wxmode .dsrc{color:var(--k-mute);background:none;border-color:var(--k-line)
 .lubdr .its small{font-size:12px;color:var(--k-ink)}
 .lubdr .its .no{color:var(--k-mute)}
 @media (max-width:370px){.lucard{padding:10px 9px 6px}.lulk .wxhp{width:28px;height:28px}.luc-st dd{font-size:13.5px}.luc-st dt{font-size:10px}.lutu .its .wic{width:12px;height:12px}.lutu .pp b{font-size:9.5px;padding:1px 3px}.lusr{gap:8px}.lusr .lsi .wic,.lusr .lsi .wxhp.big{width:34px;height:34px}.lutc{width:56px}.lutabs button{font-size:12.5px;padding:0 11px}.luseg.five button{font-size:11px}}
+
+/* compact overview: one tool row, denser cards */
+.wxnote.sm{font-size:12.5px;line-height:1.45;margin:6px 0 8px}
+.lutools{display:flex;align-items:center;gap:6px;margin:0 0 6px}
+.lufbtn{display:inline-flex;align-items:center;gap:6px;flex:none;min-height:40px;border-radius:11px;border:1px solid var(--k-line);background:var(--k-card2);color:var(--k-ink);font:700 13.5px var(--fui);padding:0 12px}
+.lufbtn svg{width:17px;height:17px}
+.lufbtn[aria-expanded=true]{border-color:var(--k-gold);color:var(--k-gold2);background:var(--k-gs)}
+.lufbtn em{font-style:normal;font-size:11.5px;color:#2a1c02;background:var(--k-gold2);border-radius:999px;padding:1px 6px}
+.lutools select{flex:1 1 auto;min-width:0;min-height:40px;border-radius:11px;border:1px solid var(--k-line);background:var(--k-card2);color:var(--k-ink);padding:0 8px;font:600 13.5px var(--fui)}
+.luvt{display:flex;flex:none;background:var(--k-card2);border-radius:11px;padding:3px;gap:2px}
+.luvt button{width:38px;height:34px;border:0;border-radius:8px;background:none;color:var(--k-mute);display:grid;place-items:center}
+.luvt button svg{width:18px;height:18px}
+.luvt button[aria-pressed=true]{background:var(--k-gs);color:var(--k-gold2);box-shadow:inset 0 0 0 1px var(--k-gold)}
+#luList .luctl{margin:2px 0 6px}
+#luList .luctl select{min-height:40px;font-size:13.5px}
+.luchip{min-height:32px;font-size:12.5px}
+.lucards{gap:8px}
+.lucard{padding:9px 10px 8px;border-radius:14px;cursor:pointer}
+.luc-hd{display:flex;align-items:flex-start;gap:8px}
+.luc-hd .t{flex:1;min-width:0;display:flex;flex-direction:column;border:0;background:none;color:inherit;font:inherit;text-align:left;padding:0}
+.luc-hd b{font-size:14.5px;line-height:1.25}
+.luc-hd small{font-size:11.5px;margin-top:1px}
+.lulk .wxhp{width:28px;height:28px}
+.lulk em{font-size:9px;padding:1px 3px;bottom:-5px}
+.lutm{margin-top:8px}
+.lutm.sm{gap:3px}
+.lutm.sm .pp{max-width:38px}
+.lutm.sm .pp b{font-size:9.5px;padding:1px 3px;bottom:-4px;border-radius:5px}
+.lutm.sm .its{min-height:12px;margin-top:4px}
+.lutm.sm .its .wic{width:12px;height:12px;border-radius:3px}
+.luc-st{display:flex;align-items:stretch;gap:6px;margin:6px 0 0}
+.luc-st dl{flex:1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:0;background:var(--k-card2);border-radius:9px;padding:4px 2px}
+.luc-st dl div{text-align:center;min-width:0;padding:0;background:none}
+.luc-st dl div+div{border-left:1px solid var(--k-line)}
+.luc-st dt{font-size:10px;color:var(--k-mute);line-height:1.3}
+.luc-st dd{margin:0;font:800 13.5px/1.25 var(--fdisp);color:#fff;font-variant-numeric:tabular-nums}
+.luc-cp{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;width:44px;border-radius:9px;border:1px solid var(--k-line);background:var(--k-card2);color:var(--k-gold2);font:700 10.5px var(--fui);padding:0}
+.luc-cp svg{width:16px;height:16px}
+.luhis{gap:6px;margin-top:10px}
+.luhi{flex-direction:row;align-items:center;gap:7px;padding:7px 8px;border-radius:12px}
+.luhi .wxhp.big{width:32px;height:32px}
+.luhi small{font-size:10.5px}
+.luhi b{font-size:12px;-webkit-line-clamp:1}
+.luhi em{font-size:15px;margin-top:1px}
+/* lineup page, denser */
+.lulkr{flex-wrap:nowrap;overflow-x:auto;gap:5px;margin-top:10px;scrollbar-width:none}
+.lulkr::-webkit-scrollbar{display:none}
+.lulkc{flex:none;gap:5px;padding:2px 10px 2px 2px;min-height:34px}
+.lulkc .wxhp{width:28px;height:28px}
+.lulkc b{font-size:12.5px}
+.lulkc small{font-size:11.5px;color:var(--k-gold2);font-weight:700}
+.lutm.big{margin-top:10px;gap:4px}
+.lutm.big .pp{max-width:44px}
+.lutm.big .its .wic{width:14px;height:14px}
+.lutm.big .nm{font-size:10.5px;-webkit-line-clamp:1;min-height:0;white-space:nowrap;display:block}
+.wxd>.lukpi{gap:6px;margin-top:10px}
+.wxd>.lukpi>div{padding:6px 4px;border-radius:11px}
+.wxd>.lukpi b{font-size:16px}
+.wxd>.lukpi span,.wxd>.lukpi small{font-size:10.5px}
+.lutabs{margin-top:10px;gap:5px}
+.lutabs button{min-height:36px;font-size:13px;padding:0 12px}
+.lutab .wxbox{padding:12px 12px}
+.lusr{min-height:46px;padding:6px 0;gap:9px}
+.lusr .lsi .wic,.lusr .lsi .wxhp.big{width:34px;height:34px}
+.lusr .mid b{font-size:14px}
+.lusr .mid small{font-size:11.5px}
+.lusr .bar{margin-top:4px}
+.lusr .bar i{height:6px}
+.lusr .rt b{font-size:15px}
+.lutc{width:58px}
+.lutc .wxhp.big{width:38px;height:38px}
+.lutier.big{min-height:58px;font-size:18px}
+@media (max-width:370px){.lutools select{font-size:12.5px;padding:0 4px}.lufbtn{padding:0 9px}.luvt button{width:32px}.lutm.sm .pp b{font-size:8.5px}.luc-st dd{font-size:12.5px}.luc-cp{width:38px}}
 /* picker */
 .wxpick{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;background:#0a101d;color:var(--k-ink)}
 .wxpick[hidden]{display:none}
