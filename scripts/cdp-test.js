@@ -199,6 +199,9 @@ async function main() {
   await ev(`document.querySelector('#wxCats [data-cat="L"]').click()`); await sleep(2500); shot('06i-ky-thu');
   await ev(`document.querySelector('#wxCats [data-cat="S"]').click()`); await sleep(2500); shot('06j-thay-doi');
   log('RESULT wxq-changes', await ev(`[...document.querySelectorAll('#wxView .wxbox h3')].map(h => h.textContent.replace(/\\s+/g, ' ')).join(' | ')`));
+  await ev(`document.querySelector('#wxCats [data-cat="N"]').click()`); await sleep(6000);
+  log('RESULT wxq-news', await ev(`(() => { const v = document.getElementById('wxView'); return (v.querySelector('h2') || {}).textContent + ' | ' + v.querySelectorAll('.nwi').length + ' items | ' + ((v.querySelector('.wxempty') || {}).textContent || '').slice(0, 90); })()`));
+  shot('06z-moi-cap-nhat');
   await ev(`document.querySelector('#wxCats [data-cat="H"]').click()`); await sleep(300);
   await ev(`document.querySelector('#gmSeg [data-g="dict"]').click()`); await sleep(400); shot('06k-tu-dien');
   log('RESULT wxq-dict-light', await ev(`!document.querySelector('main').classList.contains('wxmode')`));

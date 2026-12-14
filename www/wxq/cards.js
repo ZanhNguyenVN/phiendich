@@ -154,10 +154,11 @@ const ICON = {
   T: '<path d="M12 3l2.4 5.6L20 9.3l-4.4 3.9 1.3 5.8L12 16l-4.9 3 1.3-5.8L4 9.3l5.6-.7z"/>',
   E: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
   L: '<path d="M9 21h6M8 18h8l-1-5h-6zM10 13V9a2 2 0 1 1 4 0v4M12 3v2"/>',
-  S: '<path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"/>'
+  S: '<path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"/>',
+  N: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/><circle cx="18.5" cy="5.5" r="2.2"/>'
 };
 const svg = (d, cls = '') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-const CATS = [['D', 'Đội hình', 'đội hình'], ['H', 'Tướng', 'tướng'], ['Q', 'Trang bị', 'trang bị'], ['T', 'Thiên phú', 'thiên phú'], ['E', 'Hiệu ứng', 'bài hiệu ứng'], ['L', 'Kỳ thủ', 'kỳ thủ'], ['S', 'Mùa 2 đổi gì', '']];
+const CATS = [['D', 'Đội hình', 'đội hình'], ['H', 'Tướng', 'tướng'], ['Q', 'Trang bị', 'trang bị'], ['T', 'Thiên phú', 'thiên phú'], ['E', 'Hiệu ứng', 'bài hiệu ứng'], ['L', 'Kỳ thủ', 'kỳ thủ'], ['N', 'Mới cập nhật', ''], ['S', 'Mùa 2 đổi gì', '']];
 const CATN = Object.fromEntries(CATS.map(c => [c[0], c]));
 let st = Object.assign({cat: 'D', cur: {}, f: {}}, LS('wxSt2') || {});
 const save = () => LS('wxSt2', {cat: st.cat, cur: st.cur, f: st.f});
@@ -211,7 +212,7 @@ function drawStat() {
 }
 function drawTop() {
   $('wxCats').innerHTML = CATS.map(([k, n]) => `<button class="wxtab" data-cat="${k}" aria-pressed="${k === st.cat}">${svg(ICON[k])}${n}</button>`).join('');
-  const bar = $('wxBar'), show = !!D && st.cat !== 'S';
+  const bar = $('wxBar'), show = !!D && st.cat !== 'S' && st.cat !== 'N';
   bar.hidden = !show; if (!show) return;
   const c = current(), [, , unit] = CATN[st.cat], l = filtered(st.cat);
   const f = FL(st.cat), nfl = (st.cat === 'D' ? [f.a, f.k, f.b, (f.hs || []).length] : [f.a, f.q, f.s, f.p]).filter(Boolean).length;
@@ -225,6 +226,7 @@ function draw() {
   const v = $('wxView');
   if (!D) { v.innerHTML = loading ? '<div class="wxempty"><span class="wxspin"></span> Đang tải thẻ bài…</div>' : '<div class="wxempty">Cần mạng để tải dữ liệu thẻ bài lần đầu. Sau đó app giữ lại để xem khi không có mạng.</div>'; return; }
   if (st.cat === 'S') { v.innerHTML = changesView(); return; }
+  if (st.cat === 'N') { v.innerHTML = newsView(); newsRefresh(); return; }
   if (st.cat === 'D') { const o = current(); v.innerHTML = o ? luView(o) : luOverview(); const tb = v.querySelector('.lutabs [aria-selected="true"]'); if (tb) { const bar = tb.parentElement; bar.scrollLeft = tb.offsetLeft - (bar.clientWidth - tb.offsetWidth) / 2; } return; }
   const c = current();
   v.innerHTML = !c ? '<div class="wxempty">Không có thẻ nào.</div>' : st.cat === 'L' ? lordView(c) : st.cat === 'H' ? heroView(c) : cardView(c, st.cat, IDX[c.i]);
@@ -333,6 +335,67 @@ function lordView(l) {
   }
   h += kwChips(l.sec.flatMap(s => s.c.flatMap(c => [c.d, ...(c.pvc || []).map(p => p.d)])));
   return h + zhLink() + '</div>';
+}
+/* ---------- "Mới cập nhật": what changed in the official card data, day by day ----------
+   A GitHub job compares the official files twice a day and writes data/official/changes.json; the app reads it. */
+const NEWS_HOSTS = ['https://raw.githubusercontent.com/ZanhNguyenVN/phiendich/main/data/official/', 'https://cdn.jsdelivr.net/gh/ZanhNguyenVN/phiendich@main/data/official/'];
+let NEWS = LS('wxNews') || null, newsBusy = false, newsErr = '';
+async function newsRefresh(force) {
+  if (newsBusy || (!force && NEWS && Date.now() - NEWS.t < 3 * 3600e3)) return;
+  newsBusy = true; newsErr = '';
+  for (const h of NEWS_HOSTS) {
+    try {
+      const r = await fetch(h + 'changes.json?t=' + Math.floor(Date.now() / 600e3), {cache: 'no-store'});
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const d = await r.json();
+      if (!d || !Array.isArray(d.log)) throw new Error('sai dạng');
+      NEWS = {t: Date.now(), d}; LS('wxNews', NEWS); break;
+    } catch (e) { newsErr = (e && e.message) || String(e); }
+  }
+  newsBusy = false;
+  if (NEWS && NEWS.t > Date.now() - 5e3) newsErr = '';
+  if (st.cat === 'N' && $('wxView')) $('wxView').innerHTML = newsView();
+}
+const NTYPE = {H: 'Tướng', L: 'Kỳ thủ', K: 'Bài kỳ thủ', T: 'Thiên phú', Q: 'Trang bị', E: 'Bài hiệu ứng'};
+const NKIND = {new: 'Mới', chg: 'Đổi', gone: 'Bỏ'};
+const NFIELD = {n: 'Tên', q: 'Bậc', f: 'Phe', c: 'Giá', d: 'Mô tả', g: 'Cách nhận', skn: 'Tên kỹ năng', skd: 'Kỹ năng', lv: 'Kỹ năng theo cấp', aw: 'Thức tỉnh', kw: 'Từ khoá', hp: 'Máu', pa: 'Công vật lý', ma: 'Công phép', pd: 'Giáp', md: 'Kháng phép', as: 'Tốc đánh', ad: 'Tầm đánh', e0: 'Năng lượng ban đầu', e1: 'Năng lượng tối đa', gp: 'Nhóm', gd: 'Mô tả nhóm', st: 'Loại', et: 'Loại trang bị', op: 'Bậc thiên phú', sg: 'Giai đoạn', sec: 'Các nhánh bài', lord: 'Kỳ thủ'};
+const NTEXT = new Set(['d', 'g', 'skd', 'lv', 'aw', 'kw', 'gd']);
+const NNUM = new Set(['q', 'c', 'hp', 'pa', 'ma', 'pd', 'md', 'as', 'ad', 'e0', 'e1']);
+/* the numbers that moved inside a text, in order: 75 → 60 */
+const numMoves = (a, b) => { const x = clean(a).match(/\d+(?:\.\d+)?%?/g) || [], y = clean(b).match(/\d+(?:\.\d+)?%?/g) || []; if (x.length !== y.length) return []; const m = []; x.forEach((v, i) => { if (v !== y[i]) m.push([v, y[i]]); }); return m; };
+const upDown = (a, b) => { const p = parseFloat(a), q = parseFloat(b); return isNaN(p) || isNaN(q) || p === q ? '' : q > p ? ' up' : ' dn'; };
+function newsItem([t, id, n, kind, x]) {
+  const ic = t === 'H' ? heroImg(n) : t === 'L' ? lordImg(n) : itemImg(n), lord = x && (x.lord || x._lord);
+  let body = '';
+  if (kind === 'chg' && x) {
+    for (const [f, v] of Object.entries(x)) {
+      if (f === '_lord' || !Array.isArray(v)) continue;
+      const [a, b] = v, lb = NFIELD[f] || f;
+      if (NNUM.has(f)) body += `<div class="nwf"><span class="lb">${lb}</span><span class="nwn${upDown(a, b)}">${esc(S1(a))} → <b>${esc(S1(b))}</b></span></div>`;
+      else if (NTEXT.has(f)) {
+        const mv = numMoves(a, b);
+        body += `<div class="nwf tx"><span class="lb">${lb}</span>${mv.length && mv.length <= 10 ? `<div class="nwmv">${mv.map(([p, q]) => `<span class="nwn${upDown(p, q)}">${esc(p)} → <b>${esc(q)}</b></span>`).join('')}</div>` : ''}<div class="nwab"><div><small>Trước</small>${a ? tx(a) : '<p class="wxnote">(trống)</p>'}</div><div><small>Nay</small>${b ? tx(b) : '<p class="wxnote">(trống)</p>'}</div></div></div>`;
+      } else { const vv = z => S1(z).split(' / ').map(q => vn(q)).join(' / '); body += `<div class="nwf"><span class="lb">${lb}</span><span>${esc(vv(a) || '(trống)')} → <b>${esc(vv(b) || '(trống)')}</b></span></div>`; }
+    }
+  }
+  return `<div class="nwi ${kind}"><button class="nwh" ${pickOf(n)}>${ic}<span class="nm"><b>${esc(vn(n))}</b><small>${NTYPE[t] || t}${lord ? ' của ' + esc(vn(lord)) : ''}</small></span><span class="nwk ${kind}">${NKIND[kind] || kind}</span></button>${body}</div>`;
+}
+const S1 = v => v == null ? '' : String(v);
+const dmy = s => { const [y, m, d] = String(s).split('-'); return `${d}/${m}/${y}`; };
+function newsView() {
+  let h = `<div class="wxd"><div class="wxd-hd"><h2 id="wxTitle">Mới cập nhật</h2><div class="wxd-meta">Những gì game vừa chỉnh trong dữ liệu chính thức: tướng, kỳ thủ, thiên phú, trang bị, bài hiệu ứng. Kiểm tra 2 lần mỗi ngày${NEWS && NEWS.d.since ? `, bắt đầu từ ${dmy(NEWS.d.since)}` : ''}.</div></div>`;
+  if (!NEWS) return h + (newsBusy ? '<div class="wxempty"><span class="wxspin"></span> Đang tải…</div>' : `<div class="wxempty">Chưa tải được danh sách thay đổi${newsErr ? ' (' + esc(newsErr) + ')' : ''}. Cần mạng.<br><button class="wxlink" data-newsre>Thử lại</button></div>`) + '</div>';
+  const L = NEWS.d.log || [];
+  if (!L.length) h += `<div class="wxempty">Chưa có thay đổi nào kể từ ${dmy(NEWS.d.since)}. Khi game chỉnh thẻ nào, thẻ đó sẽ hiện ở đây kèm số cũ và số mới.</div>`;
+  for (const e of L) {
+    const cnt = {}; e.x.forEach(i => { cnt[i[3]] = (cnt[i[3]] || 0) + 1; });
+    const groups = {}; e.x.forEach(i => (groups[i[0]] = groups[i[0]] || []).push(i));
+    h += `<section class="nwday"><h3>${dmy(e.at)}<small>${['new', 'chg', 'gone'].filter(k => cnt[k]).map(k => `${cnt[k]} ${NKIND[k].toLowerCase()}`).join(' · ')}</small></h3>`;
+    for (const t of ['H', 'L', 'K', 'T', 'Q', 'E']) if (groups[t]) h += `<h4 class="luh4">${NTYPE[t]} (${groups[t].length})</h4>` + groups[t].map(newsItem).join('');
+    h += '</section>';
+  }
+  h += `<p class="wxnote">Skin không có trong dữ liệu chính thức của thẻ bài nên chưa theo dõi được ở đây. Phần chữ chưa có bản dịch sẵn sẽ được dịch máy và ghi chú "dịch máy".${NEWS.t ? ` Tải lúc ${new Date(NEWS.t).toLocaleString('vi-VN')}.` : ''} <button class="wxlink" data-newsre>Tải lại</button></p>`;
+  return h + '</div>';
 }
 function changesView() {
   const G = S2.gone || {}, groups = {};
@@ -887,6 +950,7 @@ function goTab(t, el) {
 }
 function wire() {
   $('gmSeg').onclick = e => { const b = e.target.closest('[data-g]'); if (!b) return; LS('gmView', b.dataset.g); setView(b.dataset.g); };
+  $('wxView').addEventListener('click', e => { if (e.target.closest('[data-newsre]')) { e.preventDefault(); NEWS = NEWS && Object.assign({}, NEWS, {t: 0}); newsRefresh(true); $('wxView').innerHTML = newsView(); } });
   $('wxCats').onclick = e => { const b = e.target.closest('[data-cat]'); if (!b) return; st.cat = b.dataset.cat; kwOpen = ''; awOn = false; save(); draw(); b.scrollIntoView({inline: 'nearest', block: 'nearest'}); const m = document.querySelector('main'), top = $('gmCards').offsetTop; if (m.scrollTop > top) m.scrollTop = top; };
   $('wxPickBtn').onclick = openPick;
   $('wxPrev').onclick = () => step(-1);
