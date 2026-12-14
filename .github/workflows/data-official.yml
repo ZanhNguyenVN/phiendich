@@ -1,0 +1,41 @@
+name: Official card data, daily check
+
+# Twice a day: download the official card data of the game, compare with the last copy and record what changed in
+# data/official/changes.json (shown in the app under "Mới cập nhật"). Data-only commits do not build a new APK.
+on:
+  schedule:
+    - cron: '17 1 * * *'   # 08:17 in Vietnam
+    - cron: '41 9 * * *'   # 16:41 in Vietnam
+  workflow_dispatch:
+    inputs:
+      look_skins:
+        description: Print which fields of the data mention skins
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: official-data
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Compare with the last copy
+        env:
+          LOOK_SKINS: ${{ inputs.look_skins }}
+        run: node tools/official/snap.mjs
+      - name: Save what changed
+        run: |
+          git config user.name "official-data-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add data/official
+          if git diff --cached --quiet; then echo "no change"; exit 0; fi
+          git commit -m "Dữ liệu chính thức: ghi thay đổi $(date -u +%Y-%m-%d)"
+          git push
