@@ -34,6 +34,9 @@ jobs:
       - name: Install packages
         run: npm install
 
+      - name: Game names for video translation (from the official card data)
+        run: node tools/vsub/names.js
+
       - name: Unit tests (business card reader, world clock)
         run: node scripts/unit-test.js
 

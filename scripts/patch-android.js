@@ -26,10 +26,13 @@ const queries = `    <queries>
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
+        <package android:name="com.anthropic.claude" />
     </queries>`;
 if (!xml.includes('android.speech.RecognitionService')) {
   xml = xml.replace('</manifest>', `${queries}\n</manifest>`);
 }
+// "Dịch bằng Claude" opens the Claude app when it is installed (Android 11+ needs it named to see it)
+if (!xml.includes('com.anthropic.claude')) xml = xml.replace('</queries>', '    <package android:name="com.anthropic.claude" />\n    </queries>');
 
 
 const svc = '<service android:name=".VideoSubService" android:exported="false" android:foregroundServiceType="microphone|dataSync|mediaProcessing" />';

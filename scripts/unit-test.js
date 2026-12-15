@@ -164,7 +164,7 @@ eq('tilted sticker angle about -8 degrees', Math.round(B[2].a * 180 / Math.PI), 
 }
 // video translation helpers (www/vsub.js): load in a stand-in window with no screen
 global.window = global.window || {}; global.document = global.document || {getElementById: () => null};
-require('../www/vsub.js');
+require('../www/vsub-names.js'); require('../www/vsub-vocab.js'); require('../www/vsub.js');
 const VSUB = window.VSUB;
 {
   const fr = [0, 1, 2, 3].map(i => ({t: i * 1000 + 500, l: [[0.1, 0.1 + i * 0.002, 0.5, 0.05, '王者万象棋新赛季'], [0.1, 0.9, 0.2, 0.012, '小字说明文字'], [0.7, 0.05, 0.1, 0.04, '123']]}));
@@ -185,13 +185,43 @@ const VSUB = window.VSUB;
   eq('time shown as m:ss.s', [VSUB.fmtT(0), VSUB.fmtT(65400)], ['0:00.0', '1:05.4']);
   const est = VSUB.estimate({duration: 3600000, audio: true, bytes: 2e9}, true, true);
   eq('a 1-hour video: listening under an hour, a frame every 3 s, room for a file as big as the original', [est.listen < 3600, VSUB.everyFor(3600000), est.need > 2e9, VSUB.fmtB(2.1e9), VSUB.fmtMin(2880)], [true, 3000, true, '2,0 GB', 'khoảng 48 phút']);
-  const g = VSUB.glossary({'周瑜': 'Chu Du', '瑶': 'Dao', '暴风大剑': 'Đại Kiếm Bão Táp', '1阶': 'Bậc 1'});
-  eq('game names put in before translating, longest first, one-letter names left out', VSUB.withNames('王者万象棋里周瑜配暴风大剑，瑶也不错', g), '王者万象棋里 Chu Du 配 Đại Kiếm Bão Táp ，瑶也不错'.replace('王者万象棋', 'Vương Giả Vạn Tượng Kỳ ').replace('Vương Giả Vạn Tượng Kỳ 里', 'Vương Giả Vạn Tượng Kỳ 里'));
+  {
+    const V = VSUB.makeVocab(Object.assign({}, window.VSUB_NAMES, window.VSUB_ALIASES), window.VSUB_TERMS, '暗藏玄G = -\n周瑜 = Chu Du (C)\nYunzhongjun = Vân Trung Quân');
+    const P = t => VSUB.prep(t, V);
+    eq('names from the official card data are in the vocabulary', [V.size > 900, V.map.get('王昭君'), V.map.get('刘禅'), V.map.get('瑶')], [true, 'Vương Chiêu Quân', 'Lưu Thiện', 'Dao']);
+    eq('a card label that is a name is written straight from the vocabulary', [P('王昭君'), P('神巫·云中神君'), P('阵容')], [{vi: 'Vương Chiêu Quân'}, {vi: 'Thần Vu - Vân Trung Thần Quân'}, {vi: 'Đội hình'}]);
+    eq('labels read as one line become the names side by side, a stray badge letter dropped', [P('云中君 瑶'), P('R 刘禅')], [{vi: 'Vân Trung Quân Dao'}, {vi: 'Lưu Thiện'}]);
+    eq('the user\'s own words come first; "-" keeps a logo as it is', [P('周瑜'), P('暗藏玄G')], [{vi: 'Chu Du (C)'}, {skip: true}]);
+    eq('rounds, levels and auctions with their numbers', [P('8-11回合'), P('12回合及以后'), P('棋手升至4级'), P('第1次拍卖')], [{vi: 'Vòng 8-11'}, {vi: 'Vòng 12 trở đi'}, {vi: 'Kỳ thủ lên cấp 4'}, {vi: 'Đấu giá lần 1'}]);
+    eq('in a sentence the game words go in Vietnamese and the rest is left to the translator', P('只要一张刘禅就能吃鸡'), {zh: '只要一张 Lưu Thiện 就能 ăn top 1'});
+    eq('several words that would keep the Chinese order: only the names go in', [P('刘禅阵容推荐'), P('王者万象棋新赛季')], [{zh: 'Lưu Thiện 阵容推荐'}, {zh: 'Vương Giả Vạn Tượng Kỳ 新赛季'}]);
+    eq('one-letter names: 瑶 always, 镜 only standing alone', [P('刘禅和瑶的配合'), P('这个镜子'), P('镜和瑶')], [{zh: 'Lưu Thiện 和 Dao 的配合'}, {zh: '这个镜子'}, {zh: 'Kính 和 Dao'}]);
+    eq('the user\'s Vietnamese fixes applied after translating', VSUB.fixVi('Yunzhongjun rất mạnh , đúng không ?', V), 'Vân Trung Quân rất mạnh, đúng không?');
+    eq('vocabulary lines: comments skipped, "-" keeps the text', VSUB.parseVocab('# ghi chú\n周瑜 = Chu Du\n暗藏玄G = -\nYao = Dao\nhỏng'), {pre: [['周瑜', 'Chu Du']], skip: ['暗藏玄G'], post: [['Yao', 'Dao']]});
+  }
+  {
+    const fr = [{t: 500, l: [[0.3, 0.46, 0.4, 0.045, '周瑜阵容推荐', 0xf0e2c8, 0x302020, 1, 0.9], [0.0, 0.2, 0.1, 0.04, '边上被切掉', 0, 0xffffff, 1, 0.9], [0.4, 0.7, 0.2, 0.04, '看不清的字', 0, 0xffffff, 1, 0.1]]}, {t: 1500, same: 1}, {t: 2500, same: 1}, {t: 3500, l: []}];
+    const tr = VSUB.tracks(fr, 1000, {lang: 'zh'});
+    eq('frames that did not change keep the lines of the frame before; the colours of the card come along', tr.map(x => [x.src, x.s, x.e, x.bg, x.fg, x.cover]), [['周瑜阵容推荐', 0, 3000, '#f0e2c8', '#302020', true]]);
+    const one = VSUB.tracks([{t: 500, l: [[0.4, 0.4, 0.05, 0.04, '瑶']]}, {t: 1500, l: [[0.4, 0.4, 0.05, 0.04, '瑶']]}], 1000, {lang: 'zh', known: n => n === '瑶'});
+    eq('a one-letter name on a card is kept when the vocabulary knows it', one.map(x => x.src), ['瑶']);
+  }
+  {
+    const items = VSUB.aiItems([{s: 3000, src: '一回合团战升200级'}, {s: 6000, src: '只要一张周瑜就能吃鸡'}], [{s: 0, src: '阵容', h: 0.06}, {s: 0, src: '周瑜', h: 0.03}, {s: 5000, src: '阵容', h: 0.06}]);
+    eq('for Claude: spoken lines in order, then each text on screen once', items.map(x => [x.k, x.src, x.ref]), [['L', '一回合团战升200级', [0]], ['L', '只要一张周瑜就能吃鸡', [1]], ['C', '阵容', [0, 2]], ['C', '周瑜', [1]]]);
+    const V = VSUB.makeVocab(window.VSUB_NAMES, window.VSUB_TERMS, '');
+    const pr = VSUB.aiPrompt(items, [0, 1, 2, 3], 0, 1, V, VSUB.parseRules(VSUB.DEFAULT_RULES));
+    eq('the request has the style, the words it needs and numbered lines', [pr.includes('周瑜 = Chu Du'), pr.includes('吃鸡 = ăn top 1'), pr.includes('1. [Lời 0:03] 一回合团战升200级'), pr.includes('3. [Chữ lớn] 阵容'), pr.includes('giết → hạ'), pr.includes('đủ 4 dòng từ 1 đến 4')], [true, true, true, true, true, true]);
+    eq('a long video goes to Claude in parts', VSUB.aiParts(Array.from({length: 320}, (_, i) => ({src: '这是第' + i + '句'}))).map(p => p.length), [150, 150, 20]);
+    eq('Claude\'s answer read back, tags, bold numbers and quotes taken off', [...VSUB.parseReply('Đây là bản dịch:\n1. Một vòng giao tranh tăng 200 cấp\n2. [Lời 0:06] Chỉ cần 1 lá Chu Du là ăn top 1\n\n**3.** ĐỘI HÌNH\n4) "Chu Du"')], [[1, 'Một vòng giao tranh tăng 200 cấp'], [2, 'Chỉ cần 1 lá Chu Du là ăn top 1'], [3, 'ĐỘI HÌNH'], [4, 'Chu Du']]);
+  }
   const m = (t, px) => t.length * px * 0.55;
   const fb = VSUB.fitBox({x: 0.4, y: 0.5, w: 0.2, h: 0.04}, 'Đề xuất đội hình Chu Du', 720, 1280, m);
   eq('a short box widens around its centre so the longer Vietnamese fits on one line', [fb.lines, fb.w > 0.2, Math.abs(fb.x + fb.w / 2 - 0.5) < 0.001, fb.fs > 0.02], [1, true, true, true]);
   const fl = VSUB.fitBox({x: 0.05, y: 0.1, w: 0.9, h: 0.05}, 'Đây là một câu rất dài cần phải xuống dòng vì không thể nằm trên một dòng duy nhất được nữa đâu', 720, 1280, m);
   eq('a long text wraps to at most 2 lines and stays inside the frame', [fl.lines <= 2, fl.x >= 0.019, fl.x + fl.w <= 0.981, fl.y + fl.h <= 0.991], [true, true, true, true]);
+  const fc = VSUB.fitBox({x: 0.4, y: 0.5, w: 0.08, h: 0.02, cover: true}, 'Vương Chiêu Quân', 960, 720, m);
+  eq('a card label keeps its place: one line, the box covers the Chinese, at most 1.5 times wider', [fc.lines, fc.ls, fc.cover, fc.x <= 0.4, fc.x + fc.w >= 0.48, fc.y <= 0.5, fc.y + fc.h >= 0.52, fc.w <= 0.08 * 1.5 + 0.001], [1, ['Vương Chiêu Quân'], true, true, true, true, true, true]);
 }
 (async () => {
   let calls = 0;
@@ -200,6 +230,14 @@ const VSUB = window.VSUB;
   calls = 0;
   const vt2 = await VSUB.trAll(['一', '二'], async t => { calls++; return t.includes('\n') ? 'gộp' : 'vi-' + t; });
   eq('video lines merged by the translator: one by one instead', [vt2, calls], [['vi-一', 'vi-二'], 3]);
+  calls = 0;
+  const cache = new Map([['三', 'vi-三 (đã có)']]);
+  const vt3 = await VSUB.trAll(['一', '二', '一', '三', ''], async t => { calls++; return t.split('\n').map(x => 'vi-' + x).join('\n'); }, null, {conc: 3, cache});
+  eq('the same line translated once, a line translated before taken from the phone', [vt3, calls, cache.get('一')], [['vi-一', 'vi-二', 'vi-一', 'vi-三 (đã có)', ''], 1, 'vi-一']);
+  calls = 0; let busy = 0, most = 0;
+  const many = Array.from({length: 100}, (_, i) => 'câu ' + i);
+  const vt4 = await VSUB.trAll(many, async t => { calls++; busy++; most = Math.max(most, busy); await new Promise(r => setTimeout(r, 5)); busy--; return t.split('\n').map(x => 'vi ' + x).join('\n'); }, null, {conc: 3});
+  eq('a hundred lines go out in 4 requests, 3 at a time', [vt4[99], calls, most], ['vi câu 99', 4, 3]);
   calls = 0;
   const ok = await PIC.translateAll(['a', 'b', 'c'], async t => { calls++; return t.toUpperCase(); }, async (idx, fn) => { for (const i of idx) await fn(i); });
   eq('pieces translated in one request', [ok, calls], [['A', 'B', 'C'], 1]);

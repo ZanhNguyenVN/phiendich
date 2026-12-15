@@ -1013,6 +1013,18 @@ function setView(g) {
 }
 function init() { if (!$('gmSeg')) return; wire(); setView(LS('gmView') || 'cards'); }
 window.WXQ_open = id => { boot(); const x = IDX[id]; if (x) select(catOfIdx(x), x.t === 'LC' ? x.lord.i : x.c.i); };
+/* every card name in the data on the phone (newer than the list built into the app when the game adds cards), in the
+   Vietnamese the app uses: for "Dịch video" */
+window.WXQ_names = () => {
+  let d = D;
+  if (!d) { const c = LS('wxqData2'); d = c && c.d; }
+  const out = {};
+  if (!d || !d.H) return out;
+  const put = n => { const c = clean(n); if (c && !out[c]) { const v = viOf(c); if (v) out[c] = v; } };
+  for (const k of ['H', 'T', 'Q', 'E']) (d[k] || []).forEach(c => { put(c.n); if (c.sk && c.sk.n) put(c.sk.n); });
+  (d.L || []).forEach(l => { put(l.n); (l.sec || []).forEach(s => (s.c || []).forEach(c => put(c.n))); });
+  return out;
+};
 window.WXQ = {lu: LU, luList, talentFac, tcls, FACS, load, boot, onShow: () => { syncMode(); if (!$('gmCards').hidden && $('v-gm').classList.contains('on')) boot(); }, open: window.WXQ_open, pick: openPick, select, get data() { return D; }, get state() { return st; }, slim, clean, hash};
 init();
 })();
