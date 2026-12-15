@@ -1,0 +1,42 @@
+name: Gửi mẹo Vạn Tượng Kỳ
+description: Mẹo chơi sẽ hiện trong app Phiên Dịch (Game → Mẹo) sau khi chủ app duyệt.
+title: "Mẹo: "
+labels: ["meo"]
+body:
+  - type: markdown
+    attributes:
+      value: "Mẹo của bạn sẽ hiện cho mọi người dùng app Phiên Dịch sau khi được duyệt. Viết tiếng Việt, ngắn gọn, đúng sự thật. Không ghi số điện thoại, tài khoản hay quảng cáo."
+  - type: input
+    id: tieude
+    attributes:
+      label: Tiêu đề
+      description: Một câu ngắn, ví dụ "Giữ điểm trước lần đấu giá thứ hai"
+    validations:
+      required: true
+  - type: dropdown
+    id: chude
+    attributes:
+      label: Chủ đề
+      options:
+        - Đội hình
+        - Đấu giá
+        - Trang bị
+        - Thiên phú
+        - Kỳ thủ
+        - Tướng
+        - Cuồng triều kim cương
+        - Chung
+    validations:
+      required: true
+  - type: textarea
+    id: noidung
+    attributes:
+      label: Nội dung
+      description: Mẹo cụ thể, có thể kèm đội hình hay tình huống dùng.
+    validations:
+      required: true
+  - type: input
+    id: ten
+    attributes:
+      label: Tên hiển thị (không bắt buộc)
+      description: Tên hiện bên dưới mẹo. Để trống thì hiện tên GitHub của bạn.

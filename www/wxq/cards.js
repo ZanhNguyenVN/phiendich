@@ -156,10 +156,12 @@ const ICON = {
   L: '<path d="M9 21h6M8 18h8l-1-5h-6zM10 13V9a2 2 0 1 1 4 0v4M12 3v2"/>',
   S: '<path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"/>',
   N: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/><circle cx="18.5" cy="5.5" r="2.2"/>',
-  Z: '<path d="M7 4h10l4 5-9 11L3 9z"/><path d="M3 9h18M10 4L8.5 9 12 20l3.5-11L14 4"/>'
+  Z: '<path d="M7 4h10l4 5-9 11L3 9z"/><path d="M3 9h18M10 4L8.5 9 12 20l3.5-11L14 4"/>',
+  R: '<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>',
+  M: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/>'
 };
 const svg = (d, cls = '') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-const CATS = [['D', 'Đội hình', 'đội hình'], ['H', 'Tướng', 'tướng'], ['Q', 'Trang bị', 'trang bị'], ['T', 'Thiên phú', 'thiên phú'], ['E', 'Hiệu ứng', 'bài hiệu ứng'], ['L', 'Kỳ thủ', 'kỳ thủ'], ['N', 'Mới cập nhật', ''], ['Z', 'Cuồng triều kim cương', ''], ['S', 'Mùa 2 đổi gì', '']];
+const CATS = [['D', 'Đội hình', 'đội hình'], ['R', 'Xếp hạng', ''], ['H', 'Tướng', 'tướng'], ['Q', 'Trang bị', 'trang bị'], ['T', 'Thiên phú', 'thiên phú'], ['E', 'Hiệu ứng', 'bài hiệu ứng'], ['L', 'Kỳ thủ', 'kỳ thủ'], ['N', 'Mới cập nhật', ''], ['M', 'Mẹo', ''], ['Z', 'Cuồng triều kim cương', ''], ['S', 'Mùa 2 đổi gì', '']];
 const CATN = Object.fromEntries(CATS.map(c => [c[0], c]));
 let st = Object.assign({cat: 'D', cur: {}, f: {}}, LS('wxSt2') || {});
 const save = () => LS('wxSt2', {cat: st.cat, cur: st.cur, f: st.f});
@@ -214,7 +216,7 @@ function drawStat() {
 function drawTop() {
   $('wxCats').innerHTML = CATS.map(([k, n]) => `<button class="wxtab" data-cat="${k}" aria-pressed="${k === st.cat}">${svg(ICON[k])}${n}</button>`).join('');
   { const bar = $('wxCats'), on = bar.querySelector('[aria-pressed="true"]'); if (on && bar.scrollWidth > bar.clientWidth) bar.scrollLeft = on.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2; }   // the chosen tab in view
-  const bar = $('wxBar'), show = !!D && st.cat !== 'S' && st.cat !== 'N' && st.cat !== 'Z';
+  const bar = $('wxBar'), show = !!D && !['S', 'N', 'Z', 'R', 'M'].includes(st.cat);
   bar.hidden = !show; if (!show) return;
   const c = current(), [, , unit] = CATN[st.cat], l = filtered(st.cat);
   const f = FL(st.cat), nfl = (st.cat === 'D' ? [f.a, f.k, f.b, (f.hs || []).length] : [f.a, f.q, f.s, f.p]).filter(Boolean).length;
@@ -227,8 +229,10 @@ function draw() {
   drawTop(); drawStat(); syncMode();
   const v = $('wxView');
   if (st.cat === 'Z') { v.innerHTML = dzView(); dzCalc(); return; }
+  if (st.cat === 'M') { v.innerHTML = tipsView(); tipsRefresh(); return; }
   if (!D) { v.innerHTML = loading ? '<div class="wxempty"><span class="wxspin"></span> Đang tải thẻ bài…</div>' : '<div class="wxempty">Cần mạng để tải dữ liệu thẻ bài lần đầu. Sau đó app giữ lại để xem khi không có mạng.</div>'; return; }
   if (st.cat === 'S') { v.innerHTML = changesView(); return; }
+  if (st.cat === 'R') { v.innerHTML = rankView(); return; }
   if (st.cat === 'N') { v.innerHTML = newsView(); newsRefresh(); return; }
   if (st.cat === 'D') { const o = current(); v.innerHTML = o ? luView(o) : luOverview(); const tb = v.querySelector('.lutabs [aria-selected="true"]'); if (tb) { const bar = tb.parentElement; bar.scrollLeft = tb.offsetLeft - (bar.clientWidth - tb.offsetWidth) / 2; } return; }
   const c = current();
@@ -420,7 +424,9 @@ function dzView() {
     'Tướng lên cấp rất nhanh: 999 cấp mới là bắt đầu, cao nhất tới 9999 cấp, nên trận thường được quyết bằng chênh lệch cấp.',
     'Từ sau vòng 2 mới được rời trận (bản cập nhật 26/5 đổi từ sau vòng 1).'
   ]) + `</section>`;
-  h += `<section class="wxbox"><h3>Ba phòng</h3><p class="wxnote">Phòng càng cao thì mang vào càng nhiều kim cương, lời lỗ càng lớn. Tỉ lệ lời lỗ thì như nhau ở cả ba phòng. Người mới nên bắt đầu ở Phòng Thường.</p><div class="dztb" role="table"><div role="row" class="hd"><span role="columnheader">Phòng</span><span role="columnheader">Mang vào</span><span role="columnheader">Mặc định</span></div>${DZ_ROOMS.map(([, n, a, b]) => `<div role="row"><span role="cell">${n}</span><span role="cell">${dzn(a)} – ${dzn(b)}</span><span role="cell">${dzn(b)}</span></div>`).join('')}</div></section>`;
+  h += `<section class="wxbox"><h3>Ba phòng</h3><p class="wxnote">Phòng càng cao thì mang vào càng nhiều kim cương, lời lỗ càng lớn. Tỉ lệ lời lỗ thì như nhau ở cả ba phòng. Người mới nên bắt đầu ở Phòng Thường.</p><div class="dztb dz4" role="table"><div role="row" class="hd"><span role="columnheader">Phòng</span><span role="columnheader">Mang vào</span><span role="columnheader">Mặc định</span><span role="columnheader">Thắng 1 vòng (Đấu kim cương)</span></div>${DZ_ROOMS.map(([, n, a, b], i) => `<div role="row"><span role="cell">${n.replace('Phòng ', '')}</span><span role="cell">${dzn(a)} – ${dzn(b)}</span><span role="cell">${dzn(b)}</span><span role="cell">+${dzn([25, 250, 2500][i])}</span></div>`).join('')}</div></section>`;
+  const steps = [['Trước trận', 'Chọn phòng và số kim cương mang vào. Số này là vốn của ông trong trận.'], ['Đầu trận', 'Mua 1 trong 3 đội dựng sẵn (khoảng 15 kim cương) hoặc trả 6 để đổi cả 3. Gặp sự kiện Đấu giá đội hình đầu trận thì phải đấu giá đội.'], ['Vòng 1 – 8', 'Mỗi vòng đánh xong là một lượt đấu giá: tướng nhiều sao, trang bị đặc biệt, túi hiệu ứng, món tăng cấp.'], ['Sau vòng 2', 'Được rời trận, mang theo số kim cương chưa tiêu. Phần đã tiêu vẫn nằm trong quỹ.'], ['Bị loại', 'Trả 25% quỹ hiện tại để vào lại, mỗi trận tối đa 2 lần.'], ['Cuối trận', 'Top 3 chia quỹ: 50%, 30%, 20%. Ai cũng nhận lại số chưa tiêu.']];
+  h += `<section class="wxbox"><h3>Diễn biến một trận</h3><div class="dzsteps">${steps.map(([a, b]) => `<div><b>${a}</b><span>${b}</span></div>`).join('')}</div></section>`;
   h += `<section class="wxbox"><h3>Đầu trận: chọn bộ bài</h3>` + li([
     'Máy đưa 3 đội hình dựng sẵn, mỗi đội đã có các lá tướng chính và bài hiệu ứng đi kèm. Mua một đội khoảng 15 kim cương; không ưng thì 6 kim cương đổi cả 3. Giá mỗi đội có thể lên xuống theo độ mạnh của nó.',
     'Chọn bộ nào thì đi theo bộ đó cả trận, giữa chừng không đổi hướng được như ở Vạn Tượng Đại Tái.',
@@ -434,19 +440,16 @@ function dzView() {
   ]) + `</section>`;
   h += `<section class="wxbox"><h3>Quỹ thưởng và chia tiền</h3>` + li([
     'Mọi kim cương cả bàn tiêu (mua đội, đấu giá, tiền vào lại) đều dồn vào quỹ thưởng của trận.',
-    'Thường thì hạng 1 lấy 50% quỹ, hạng 2 lấy 30%, hạng 3 lấy 20%. Hạng 4, 5, 6 không được chia gì.',
+    'Thường thì hạng 1 lấy 50% quỹ, hạng 2 lấy 30%, hạng 3 lấy 20%. Hạng 4, 5, 6 không được chia gì (xem bảng dưới).',
     'Cuối trận ông nhận lại số kim cương chưa tiêu, cộng phần chia quỹ nếu vào top 3. Phần đã tiêu thì mất, rời trận sớm cũng không lấy lại được.',
     'Hạng cao chưa chắc lời: lời hay lỗ là do mình tiêu bao nhiêu so với phần được chia.'
-  ]) + `</section>`;
+  ]) + `<div class="dztb dz3" role="table" style="margin-top:12px"><div role="row" class="hd"><span role="columnheader">Hạng</span><span role="columnheader">Phần quỹ</span><span role="columnheader">Nhận về cuối trận</span></div>${[['1', '50%', 'số chưa tiêu + 50% quỹ'], ['2', '30%', 'số chưa tiêu + 30% quỹ'], ['3', '20%', 'số chưa tiêu + 20% quỹ'], ['4, 5, 6', 'không có', 'chỉ số chưa tiêu']].map(r => `<div role="row">${r.map(c => `<span role="cell">${c}</span>`).join('')}</div>`).join('')}</div><p class="wxnote" style="margin:8px 0 0">Lời / lỗ = nhận về − số mang vào. Muốn hòa vốn ở một hạng thì số còn lại phải ít nhất bằng: mang vào − quỹ × phần quỹ của hạng đó.</p></section>`;
   h += `<section class="wxbox"><h3>Bị loại thì sao</h3>` + li([
     'Bị loại thì trả 25% quỹ hiện tại để vào lại, mỗi trận tối đa 2 lần. Tiền vào lại cũng dồn vào quỹ.',
     'Tính nhanh (khi quỹ không lớn thêm): vào lại rồi về hạng 1 thì lời thêm 37,5% quỹ, hạng 2 lời 12,5%, hạng 3 chỉ hòa. Nên chỉ vào lại khi thấy mình chắc lên được top 2.'
   ]) + `</section>`;
-  h += `<section class="wxbox"><h3>Sự kiện đặc biệt</h3><p class="wxnote">Mỗi trận có thể ra một sự kiện chung cho cả bàn, khoảng 10 loại. Sự kiện có thể đổi luật và đổi tỉ lệ chia quỹ, nên đầu trận đọc kỹ thông báo.</p>` + li([
-    '<b>Đấu kim cương (钻石决斗)</b>: thắng một vòng là lấy được kim cương của đối thủ: 25 ở Phòng Thường, 250 ở Tinh anh, 2.500 ở Đại sư. Thắng liên tục từ đầu thành đường kiếm tiền lớn.',
-    '<b>Đấu giá đội hình đầu trận (初始阵容拍卖)</b>: đội đầu trận phải đấu giá, ra giá theo kim cương mình có, ý đồ của đối thủ và độ hiếm của đội.',
-    '<b>Kỳ hóa khả cư (奇货可居)</b> và <b>Bĩ cực thái lai (否极泰来)</b>: có trong game, các trang hướng dẫn chưa ghi rõ tác dụng. Có sự kiện cho hạng 1 ăn nhiều hơn, có sự kiện cho người đang đứng cuối cơ hội lật kèo.'
-  ]) + `</section>`;
+  const EV = [['Đấu kim cương', '钻石决斗', 'Thắng một vòng là lấy kim cương của đối thủ: +25 (Thường), +250 (Tinh anh), +2.500 (Đại sư). Đội mạnh đầu trận thắng liên tục thì lời lớn.'], ['Đấu giá đội hình đầu trận', '初始阵容拍卖', 'Đội đầu trận không phát ngẫu nhiên mà phải đấu giá ngay trong trận: ra giá theo số kim cương mình có, ý đồ đối thủ và độ hiếm của đội.'], ['Kỳ hóa khả cư', '奇货可居', 'Có trong game; các trang hướng dẫn chưa ghi rõ tác dụng. Đọc thông báo đầu trận.'], ['Bĩ cực thái lai', '否极泰来', 'Có trong game; tên gợi ý cơ hội lật kèo cho người đang thua, chưa có nguồn ghi rõ tác dụng.']];
+  h += `<section class="wxbox"><h3>Sự kiện đặc biệt</h3><p class="wxnote">Mỗi trận có thể ra một sự kiện chung cho cả bàn, khoảng 10 loại. Sự kiện có thể đổi luật và đổi tỉ lệ chia quỹ: có cái cho hạng 1 ăn nhiều hơn, có cái cho người đứng cuối cơ hội lật kèo. Đầu trận game có báo trước, nên đọc kỹ.</p><div class="dzev">${EV.map(([a, z, b]) => `<div><b>${a}<small lang="zh">${z}</small></b><span>${b}</span></div>`).join('')}</div></section>`;
   h += `<section class="wxbox"><h3>Phần thưởng mùa</h3><p class="wxnote" style="margin:0">Chế độ này có phần thưởng mùa riêng, không chung với bậc xếp hạng. Phần thưởng mở theo tổng kim cương lời được qua các trận, trong đó có phiếu giảm giá kim cương. Lỗ một trận, chơi nhiều trận thì phần thưởng mùa bù lại được phần nào.</p></section>`;
   const room = DZ_ROOMS.find(r => r[0] === z.room) || DZ_ROOMS[0];
   h += `<section class="wxbox" id="dzCalcBox"><h3>Tính lời lỗ</h3><p class="wxnote">Nhập số kim cương của ông lúc đang đánh. App tính mỗi hạng nhận về bao nhiêu, lời lỗ bao nhiêu, và phải còn lại ít nhất bao nhiêu mới không lỗ.</p>
@@ -492,6 +495,40 @@ function dzCalc() {
     h += `<p class="wxnote">Nếu bị loại: vào lại tốn ${dzn(fee)} kim cương. So với không vào lại, về hạng 1 lời thêm ${sign(gain[0])}, hạng 2 ${sign(gain[1])}, hạng 3 ${sign(gain[2])}, hạng 4–6 mất ${dzn(fee)}.</p>`;
   }
   out.innerHTML = h;
+}
+/* ---------- Mẹo: tips players send in, published by the owner ----------
+   data/tips.json in the app's GitHub repository, downloaded like the change list (every 3 hours at most). A tip is
+   sent with a GitHub form ("Gửi mẹo"); a job puts it in the file once the owner approves it (tools/tips/apply.mjs). */
+const TIPS_HOSTS = ['https://raw.githubusercontent.com/ZanhNguyenVN/phiendich/main/data/', 'https://cdn.jsdelivr.net/gh/ZanhNguyenVN/phiendich@main/data/'];
+const TIP_FORM = 'https://github.com/ZanhNguyenVN/phiendich/issues/new?template=meo.yml';
+let TIPS = LS('wxTips') || null, tipsBusy = false, tipsErr = '', tipTag = '', tipQ = '';
+async function tipsRefresh(force) {
+  if (tipsBusy || (!force && TIPS && Date.now() - TIPS.t < 3 * 3600e3)) return;
+  tipsBusy = true; tipsErr = '';
+  for (const h of TIPS_HOSTS) {
+    try {
+      const r = await fetch(h + 'tips.json?t=' + Math.floor(Date.now() / 600e3), {cache: 'no-store'});
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const d = await r.json();
+      if (!d || !Array.isArray(d.tips)) throw new Error('sai dạng');
+      TIPS = {t: Date.now(), d}; LS('wxTips', TIPS); tipsErr = ''; break;
+    } catch (e) { tipsErr = (e && e.message) || String(e); }
+  }
+  tipsBusy = false;
+  if (st.cat === 'M' && $('wxView')) $('wxView').innerHTML = tipsView();
+}
+function tipsView() {
+  let h = `<div class="wxd"><div class="wxd-hd"><h2 id="wxTitle">Mẹo</h2><div class="wxd-meta">Mẹo chơi do người dùng app gửi, được duyệt rồi mới hiện. App tự tải mẹo mới vài giờ một lần.</div></div>`;
+  h += `<div class="tipsend"><a class="btn btnj" href="${TIP_FORM}" target="_blank" rel="noopener">Gửi mẹo của bạn</a><p class="wxnote">Mở trang gửi mẹo trên GitHub (cần tài khoản GitHub miễn phí). Mẹo được duyệt xong sẽ tự hiện ở đây cho mọi người.</p></div>`;
+  if (!TIPS) return h + (tipsBusy ? '<div class="wxempty"><span class="wxspin"></span> Đang tải mẹo…</div>' : `<div class="wxempty">Chưa tải được mẹo${tipsErr ? ' (' + esc(tipsErr) + ')' : ''}. Cần mạng.<br><button class="wxlink" data-tipsre>Thử lại</button></div>`) + '</div>';
+  const all = TIPS.d.tips || [], tags = [...new Set(all.map(t => t.tag).filter(Boolean))];
+  if (tipTag && !tags.includes(tipTag)) tipTag = '';
+  h += `<div class="lufl2 tiptags"><span>Chủ đề</span><div class="lufc" role="group">${[['', 'Tất cả']].concat(tags.map(t => [t, t])).map(([v, n]) => `<button data-tiptag="${esc(v)}" aria-pressed="${v === tipTag}">${esc(n)} <small>${v ? all.filter(t => t.tag === v).length : all.length}</small></button>`).join('')}</div></div>`;
+  h += `<label class="rkq"><input type="search" data-tipq placeholder="Tìm trong mẹo" aria-label="Tìm trong mẹo" value="${esc(tipQ)}"></label>`;
+  const list = all.filter(t => !tipTag || t.tag === tipTag);
+  h += list.length ? `<div class="tips">${list.map(t => `<article class="tip" data-q="${esc(t.title + ' ' + t.body + ' ' + t.tag)}"${tipQ && !qHit(t.title + ' ' + t.body + ' ' + t.tag, tipQ) ? ' hidden' : ''}><div class="tip-h"><span class="tiptag">${esc(t.tag || 'Chung')}</span><time>${esc(dmy(t.at))}</time></div><h3>${esc(t.title)}</h3><p>${esc(t.body).replace(/\n/g, '<br>')}</p><div class="tip-by">${esc(t.by || '')}</div></article>`).join('')}</div>` : '<div class="wxempty">Chưa có mẹo nào ở chủ đề này.</div>';
+  h += `<p class="wxnote" style="margin-top:12px">${all.length} mẹo${TIPS.t ? ` · tải lúc ${new Date(TIPS.t).toLocaleString('vi-VN')}` : ''} · <button class="wxlink" data-tipsre>Tải lại</button></p>`;
+  return h + '</div>';
 }
 function changesView() {
   const G = S2.gone || {}, groups = {};
@@ -712,6 +749,86 @@ function lordTiers() {
 const srcNote = () => `<p class="lusrc">Số liệu: <a href="${esc(LU.url)}" target="_blank" rel="noopener">DataWXQ</a>, chế độ Vạn Tượng Đại Tái, ${LU.days} ngày đến ${LU.at.split('-').reverse().join('/')}, chỉ tính kỳ thủ hàng đầu, mỗi đội hình ít nhất ${LU.min} trận. App tự tải số liệu mới khi có (xem lại mỗi 6 giờ, cần mạng).${luNew ? ` Vừa cập nhật số liệu ngày ${luNew.split('-').reverse().join('/')}.` : ''}</p>`;
 const codeBox = (code, title, extra = '') => `<div class="lucode"><div><b>${esc(code)}</b><small>${title}${extra}</small></div><button class="wxlink" data-copy="${esc(code)}">Sao chép mã</button></div>`;
 let luSel = null;
+/* ---------- Xếp hạng chung: every lineup's numbers added up ----------
+   For each item, talent, effect card, hero, lord skill or auction pick: the games of all the lineups that use it, and
+   the placement, top 1 and top 3 weighted by those games. "Chênh hạng" is how much better or worse than its own lineup
+   (each lineup's numbers say it against that lineup's average). Only what DataWXQ lists for each lineup is counted
+   (its 14 most used items, talents…), so rarely used cards look rarer than they are. */
+const RKT = [['se', 'Trang bị'], ['eq', 'Bộ 3 món'], ['tal', 'Thiên phú'], ['eff', 'Hiệu ứng'], ['hs', 'Tướng'], ['sk', 'Bí kỹ'], ['au', 'Đấu giá']];
+let rkTab = LS('wxRk') || 'se', rkAu = 1, rkMore = 40, RK = null, RKREV = '';
+function rkBuild() {
+  const rev = (LU.rev || LU.at) + ':' + LU.L.length;
+  if (RK && RKREV === rev) return RK;
+  const tot = LU.L.reduce((a, o) => a + (o.g || 0), 0);
+  const agg = (pick, total) => {
+    const m = new Map();
+    for (const o of LU.L) for (const [key, nm, g, avg, d, t1, t3, ex] of pick(o)) {
+      if (!g || avg == null) continue;
+      let a = m.get(key);
+      if (!a) m.set(key, a = {nm, g: 0, sa: 0, sd: 0, gd: 0, s1: 0, s3: 0, se: 0, ge: 0, lus: []});
+      a.g += g; a.sa += g * avg; a.s1 += g * (t1 || 0); a.s3 += g * (t3 || 0);
+      if (d != null) { a.sd += g * d; a.gd += g; }
+      if (ex != null) { a.se += g * ex; a.ge += g; }
+      a.lus.push([o.id, g]);
+    }
+    return [...m.values()].map(a => [a.nm, a.g, a.g / Math.max(1, total) * 100, a.sa / a.g, a.gd ? a.sd / a.gd : null, a.s1 / a.g, a.s3 / a.g, a.lus.length, a.ge ? a.se / a.ge : null, a.lus.sort((p, q) => q[1] - p[1])]);
+  };
+  const six = k => o => (o[k] || []).map(([n, g, p, avg, d, t1, t3]) => [n, n, g, avg, d, t1, t3]);
+  RK = {tot,
+    se: agg(six('se'), tot), tal: agg(six('tal'), tot), eff: agg(six('eff'), tot),
+    eq: agg(o => (o.eq || []).map(([it, g, p, avg, d, t1, t3]) => [[...it].sort().join('+'), it, g, avg, d, t1, t3]), tot),
+    hs: agg(o => (o.hs || []).map(([n, g, lv, p, avg, d, t1, t3]) => [n, n, g, avg, d, t1, t3, lv]), tot),
+    sk: agg(o => (o.sk || []).map(([n, by, g, p, avg, t1, t3]) => [n + '|' + by, [n, by], g, avg, null, t1, t3]), tot)};
+  for (const k of [1, 2, 3]) {
+    const rounds = {}; let smp = 0;
+    for (const o of LU.L) for (const [kk, at, sm] of o.au || []) if (kk === k) { smp += sm || 0; const r = auAfter(o, kk, at); rounds[r] = (rounds[r] || 0) + 1; }
+    RK['au' + k] = agg(o => (o.au || []).filter(a => a[0] === k).flatMap(a => a[3]).map(([n, g, p, cost, avg, t1, t3]) => [n, n, g, avg, null, t1, t3, cost]), smp);
+    RK['au' + k].after = +Object.entries(rounds).sort((a, b) => b[1] - a[1]).map(x => x[0])[0] || 0;
+    RK['au' + k].smp = smp;
+  }
+  RKREV = rev;
+  return RK;
+}
+function rankView() {
+  const R = rkBuild(), t = RKT.some(x => x[0] === rkTab) ? rkTab : 'se', key = t === 'au' ? 'au' + rkAu : t;
+  let rows = R[key] || [];
+  if (t === 'tal' && D) {
+    const inf = rows.map(x => [x, talInfo(x[0])]);
+    const tcs = [['', 'Tất cả'], ...['1', '2', '3', 'g', 'x', 's'].filter(v => inf.some(([, i]) => i.tc === v)).map(v => [v, TCV[v]])];
+    if (!tcs.some(([v]) => v === luTf.tc)) luTf.tc = '';
+    rows = inf.filter(([, i]) => !luTf.tc || i.tc === luTf.tc).map(([x]) => x);
+    rows.flt = `<div class="lufl2"><span>Bậc</span>${fseg('tc', tcs)}</div>`;
+  }
+  if (t === 'eff' && D) {
+    const inf = rows.map(x => [x, effInfo(x[0])]);
+    const ets = [['', 'Tất cả'], ...[...new Set(inf.map(([, i]) => i.et).filter(Boolean))].sort((a, b) => a - b).map(v => [v, 'Bậc ' + v])];
+    const efs = [['', 'Tất cả'], ...[...new Set(inf.map(([, i]) => i.ef))].sort((a, b) => (a === '-' ? -1 : b === '-' ? 1 : a === '?' ? 1 : b === '?' ? -1 : FACS.indexOf(a) - FACS.indexOf(b))).map(v => [v, efName(v)])];
+    if (!ets.some(([v]) => v === luTf.et)) luTf.et = '';
+    if (!efs.some(([v]) => v === luTf.ef)) luTf.ef = '';
+    rows = inf.filter(([, i]) => (!luTf.et || i.et === luTf.et) && (!luTf.ef || i.ef === luTf.ef)).map(([x]) => x);
+    rows.flt = `<div class="lufl2"><span>Bậc</span>${fseg('et', ets)}</div><div class="lufl2"><span>Phe</span>${fseg('ef', efs)}</div>`;
+  }
+  const RC = Object.assign({g: 1, p: 2, avg: 3}, t === 'sk' || t === 'au' ? {} : {d: 4}, {t1: 5, t3: 6, n: 7}, t === 'hs' ? {lv: 8} : t === 'au' ? {cost: 8} : {});
+  const r = tbl(rows, RC), mx = maxOf(r, 2), shown = r;   // all rows are there for the search; past rkMore they start hidden
+  const ic = x => t === 'eq' ? `<span class="lu3">${x[0].map(n => itemImg(n)).join('')}</span>` : t === 'hs' ? heroImg(x[0], 'wxhp big') : t === 'sk' ? (thOf(x[0][0]) ? itemImg(x[0][0]) : lordImg(x[0][1], 'wxhp big')) : itemImg(x[0]);
+  const nm = x => t === 'eq' ? x[0].map(n => esc(vn(n))).join(' + ') : t === 'sk' ? esc(vn(x[0][0])) : esc(vn(x[0]));
+  const pk = x => t === 'eq' ? '' : t === 'sk' ? pickOf(x[0][0]) : pickOf(x[0]);
+  const qs = x => [].concat(x[0]).map(n => n + ' ' + vn(n)).join(' ');
+  const tag = x => t === 'tal' && D ? (i => i.tt === 'q' ? 'Trang bị · ' : TCV[i.tc] + ' · ')(talInfo(x[0])) : t === 'eff' && D ? (i => i.et ? `Bậc ${i.et} · ${efName(i.ef)} · ` : '')(effInfo(x[0])) : t === 'sk' ? `của ${esc(vn(x[0][1]))} · ` : '';
+  const sub = x => `${tag(x)}${nt(x[1])} trận · ${x[7]} đội · top 1 ${pc(x[5])} · top 3 ${pc(x[6])}${t === 'hs' && x[8] != null ? ` · cấp TB ${nf(x[8], 0)}` : ''}${t === 'au' && x[8] != null ? ` · giá TB ${nf(x[8], 1)}` : ''}`;
+  const lus = x => { const best = x[9].slice(0, 3).map(([id]) => LU.L[id]).filter(Boolean); return best.length ? `<div class="rkl"><span>Dùng nhiều ở</span>${best.map(o => `<button data-pick="D:${o.id}">${esc(luShort(o))}</button>`).join('')}${x[9].length > 3 ? `<em>+${x[9].length - 3} đội</em>` : ''}</div>` : ''; };
+  const what = {se: 'món trang bị của chủ lực', eq: 'bộ 3 món của chủ lực', tal: 'thiên phú', eff: 'bài hiệu ứng', hs: 'tướng', sk: 'bí kỹ (kỹ năng kỳ thủ)', au: 'lá lấy khi đấu giá'}[t];
+  let h = `<div class="wxd"><div class="wxd-hd"><h2 id="wxTitle">Xếp hạng chung</h2><div class="wxd-meta">Cộng số liệu của cả ${LU.L.length} đội hình phổ biến (${nt(R.tot)} trận): mỗi ${what} được bao nhiêu trận, hạng trung bình, tỉ lệ top 1 và top 3. Chạm vào một dòng để xem thẻ, chạm tên đội để mở đội đó.</div></div>`;
+  h += `<div class="rktabs" role="tablist">${RKT.map(([k, n]) => `<button role="tab" data-rkt="${k}" aria-selected="${k === t}">${n}</button>`).join('')}</div>`;
+  let body = '';
+  if (t === 'au') body += seg('data-rka', [1, 2, 3].map(k => [k, `Lần ${k}${R['au' + k].after ? ' · sau vòng ' + R['au' + k].after : ''}`]), rkAu, 'three') + `<p class="wxnote">${nt(R['au' + rkAu].smp)} trận có ghi lần đấu giá này. Thanh là phần trăm số trận lấy lá đó; giá là số điểm trả trung bình.</p>`;
+  body += (rows.flt || '') + ctl(RC, rows.length, r.length) + `<label class="rkq"><input type="search" data-luq placeholder="Tìm theo tên, tiếng Việt hoặc tiếng Trung" aria-label="Tìm" value="${esc(luQ)}"></label>`;
+  body += `<div class="lusrs">${shown.map((x, i) => `<div class="rkr lusr-w" data-q="${esc(qs(x))}"${(luQ ? !qHit(qs(x), luQ) : i >= rkMore) ? ' hidden' : ''}>${srow({ic: ic(x), name: nm(x), sub: sub(x), share: x[2], max: mx, avg: x[3], d: x[4], pick: pk(x)})}${lus(x)}</div>`).join('')}</div>`;
+  if (!luQ && r.length > rkMore) body += `<button class="btn btns rkmore" data-rkmore>Hiện thêm ${Math.min(40, r.length - rkMore)} dòng (còn ${r.length - rkMore})</button>`;
+  if (!r.length) body += '<p class="wxnote">Không có dòng nào khớp.</p>';
+  h += box('', body) + `<p class="wxnote" style="margin-top:12px">Thanh là phần trăm số trận (trong ${LU.L.length} đội) có ${what} đó. Chênh hạng so với hạng trung bình của chính đội dùng nó: ô xanh là giúp đội về hạng cao hơn. DataWXQ chỉ ghi khoảng 14 lá dùng nhiều nhất của mỗi đội nên lá ít dùng có thể bị thiếu bớt trận.</p>` + srcNote();
+  return h + '</div>';
+}
 function luOverview() {
   const m = luMet(), f = FL('D'), l = luList(), hs = luHs(), vw = f.vw === 'list' ? 'list' : 'card';
   const best = LU.L.slice().sort((a, b) => a.avg - b.avg)[0], pop = LU.L.slice().sort((a, b) => b.pick - a.pick)[0], win = LU.L.slice().sort((a, b) => b.top1 - a.top1)[0];
@@ -803,7 +920,7 @@ const tabOn = (o, t) => t === 'play' ? true : t === 'fm' ? !!(o.form && o.form.r
 /* the table controls DataWXQ puts above every list: sort by a column, flip the order, hide rows with few games */
 let luSk = 'g', luDir = -1, luTmin = 0, luQ = '';
 const luTf = {tt: '', tc: '', et: '', ef: ''};
-const SKN = {g: 'Số trận', p: 'Tỉ lệ', avg: 'Hạng TB', d: 'Chênh hạng', t1: 'Top 1', t3: 'Top 3', ov: 'Trùng tướng', lv: 'Cấp TB', cost: 'Giá TB', ni: 'Số món TB'};
+const SKN = {n: 'Số đội', g: 'Số trận', p: 'Tỉ lệ', avg: 'Hạng TB', d: 'Chênh hạng', t1: 'Top 1', t3: 'Top 3', ov: 'Trùng tướng', lv: 'Cấp TB', cost: 'Giá TB', ni: 'Số món TB'};
 const SKUP = new Set(['avg', 'd']);
 const MINS = [[0, 'Không giới hạn'], [20, '20 trận'], [50, '50 trận'], [100, '100 trận'], [200, '200 trận']];
 const skOf = cols => Object.prototype.hasOwnProperty.call(cols, luSk) ? [luSk, luDir] : [Object.keys(cols)[0], SKUP.has(Object.keys(cols)[0]) ? 1 : -1];
@@ -1057,6 +1174,11 @@ function wire() {
     const k = e.target.closest('[data-kw]'); if (k) { kwOpen = kwOpen === k.dataset.kw ? '' : k.dataset.kw; const y = k.getBoundingClientRect().top; draw(); const k2 = $('wxView').querySelector(`[data-kw="${CSS.escape(k.dataset.kw)}"]`); if (k2) document.querySelector('main').scrollTop += k2.getBoundingClientRect().top - y; return; }
     const lt = e.target.closest('[data-lut]'); if (lt) { goTab(lt.dataset.lut, lt); return; }
     const la = e.target.closest('[data-luta]'); if (la) { const ts = [...$('wxView').querySelectorAll('[data-lut]')].map(b => b.dataset.lut), i = ts.indexOf(luTab) + +la.dataset.luta; if (ts[i]) goTab(ts[i], la); return; }
+    const tg = e.target.closest('[data-tiptag]'); if (tg) { tipTag = tg.dataset.tiptag; keep(`[data-tiptag="${tipTag}"]`, tg); return; }
+    if (e.target.closest('[data-tipsre]')) { e.preventDefault(); tipsRefresh(true); $('wxView').innerHTML = tipsView(); return; }
+    const rt = e.target.closest('[data-rkt]'); if (rt) { rkTab = rt.dataset.rkt; rkMore = 40; LS('wxRk', rkTab); keep(`[data-rkt="${rkTab}"]`, rt); return; }
+    const ra = e.target.closest('[data-rka]'); if (ra) { rkAu = +ra.dataset.rka; rkMore = 40; keep(`[data-rka="${rkAu}"]`, ra); return; }
+    const rm = e.target.closest('[data-rkmore]'); if (rm) { rkMore += 40; keep('[data-rkmore]', rm); return; }
     const lb = e.target.closest('[data-lusub]'); if (lb) { const [k, v] = lb.dataset.lusub.split(':'); luSub[k] = +v; keep(`[data-lusub="${lb.dataset.lusub}"]`, lb); return; }
     const ld = e.target.closest('[data-ludir]'); if (ld) { const sl = ld.parentElement.querySelector('select[data-lusk]'), k = sl ? sl.value : luSk, cur = k === luSk ? luDir : (SKUP.has(k) ? 1 : -1); luSk = k; luDir = -cur; keep('[data-ludir]', ld); return; }
     const lf = e.target.closest('[data-lutf]'); if (lf) { const [k, v] = lf.dataset.lutf.split(':'); luTf[k] = v; keep(`[data-lutf="${lf.dataset.lutf}"]`, lf); return; }
@@ -1090,7 +1212,8 @@ function wire() {
   };
   $('wxView').addEventListener('input', dzIn);
   $('wxView').addEventListener('change', e => { if (e.target.closest('select[data-dz]')) dzIn(e); });
-  $('wxView').addEventListener('input', e => { const q = e.target.closest('[data-luq]'); if (!q) return; luQ = q.value; $('wxView').querySelectorAll('.lusr[data-q]').forEach(r => { r.hidden = !!luQ && !qHit(r.dataset.q, luQ); }); });
+  $('wxView').addEventListener('input', e => { const q = e.target.closest('[data-luq]'); if (!q) return; luQ = q.value; $('wxView').querySelectorAll('.lusr[data-q],.rkr[data-q]').forEach(r => { r.hidden = !!luQ && !qHit(r.dataset.q, luQ); }); });
+  $('wxView').addEventListener('input', e => { const q = e.target.closest('[data-tipq]'); if (!q) return; tipQ = q.value; $('wxView').querySelectorAll('.tip[data-q]').forEach(r => { r.hidden = !!tipQ && !qHit(r.dataset.q, tipQ); }); });
   $('wxView').addEventListener('change', e => { const s = e.target.closest('[data-luf],[data-luk],[data-lun],[data-lub],[data-luh],select[data-lum]'); if (!s) return; const f = FL('D'); if (s.hasAttribute('data-lum')) f.m = s.value; else if (s.hasAttribute('data-luf')) f.a = s.value; else if (s.hasAttribute('data-luk')) f.k = s.value; else if (s.hasAttribute('data-lub')) f.b = s.value; else if (s.hasAttribute('data-luh')) { if (s.value) f.hs = luHs().concat(s.value); } else f.n = s.value; luMore = 24; save(); keep('#luList h3', $('wxView').querySelector('#luList h3')); drawTop(); });
   $('wxView').addEventListener('keydown', e => { const kp = e.target.closest('[role=button][data-pick]:not(button)'); if (kp && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); kp.click(); return; } const pt = e.target.closest('[data-lupt]'); if (pt && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); luSel = +pt.dataset.lupt; $('luScat').innerHTML = luScatter(luSel); const n = $('luScat').querySelector(`[data-lupt="${luSel}"]`); if (n) n.focus(); } });
   let sx = 0, sy = 0;
