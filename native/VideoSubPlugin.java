@@ -29,6 +29,11 @@ import android.os.StatFs;
 import android.database.Cursor;
 import android.provider.OpenableColumns;
 import android.provider.MediaStore;
+import android.content.ComponentName;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
+import android.speech.RecognitionService;
+import android.system.Os;
 import android.speech.RecognitionListener;
 import android.speech.RecognitionSupport;
 import android.speech.RecognitionSupportCallback;
@@ -462,35 +467,52 @@ public class VideoSubPlugin extends Plugin {
             return false;
         }
 
+        /* the recognizers to try, in order: Google's own services first (they read the sound handed to them), then the
+           phone's on-device one and the default. A recognizer that opens the microphone instead of reading the sound is
+           noticed after a few seconds and the next one is tried. */
+        final List<String[]> engines = new ArrayList<>();   // {label, package, class} ; class "ondevice" or "" (default)
+        int ei = -1; String label = "";
+
         void begin() {
-            if (!SpeechRecognizer.isRecognitionAvailable(getContext()) && !SpeechRecognizer.isOnDeviceRecognitionAvailable(getContext())) { fail("Máy chưa có bộ nhận giọng nói (cần ứng dụng Google)."); return; }
-            if (SpeechRecognizer.isOnDeviceRecognitionAvailable(getContext())) {
-                SpeechRecognizer probe = SpeechRecognizer.createOnDeviceSpeechRecognizer(getContext());
-                probe.checkRecognitionSupport(baseIntent(), Runnable::run, new RecognitionSupportCallback() {
-                    @Override public void onSupportResult(@NonNull RecognitionSupport s) {
-                        main.post(() -> {
-                            probe.destroy();
-                            if (langMatch(s.getInstalledOnDeviceLanguages())) { useEngine(0); return; }
-                            if (langMatch(s.getSupportedOnDeviceLanguages()) || langMatch(s.getPendingOnDeviceLanguages())) {
-                                try { SpeechRecognizer d = SpeechRecognizer.createOnDeviceSpeechRecognizer(getContext()); d.triggerModelDownload(baseIntent()); main.postDelayed(d::destroy, 3000); } catch (Exception ignored) {}
-                                notes.add("Máy đang tải gói nghe ngoại tuyến cho ngôn ngữ này; lần này dùng bộ nhận giọng có mạng.");
-                            }
-                            useEngine(1);
-                        });
-                    }
-                    @Override public void onError(int error) { main.post(() -> { probe.destroy(); useEngine(1); }); }
-                });
-            } else useEngine(1);
+            PackageManager pm = getContext().getPackageManager();
+            List<String[]> found = new ArrayList<>();
+            try {
+                for (ResolveInfo ri : pm.queryIntentServices(new Intent(RecognitionService.SERVICE_INTERFACE), 0)) {
+                    if (ri.serviceInfo == null) continue;
+                    String pk = ri.serviceInfo.packageName, cl = ri.serviceInfo.name, lb;
+                    try { lb = String.valueOf(pm.getApplicationLabel(pm.getApplicationInfo(pk, 0))); } catch (Exception e) { lb = pk; }
+                    found.add(new String[]{lb, pk, cl});
+                }
+            } catch (Exception ignored) { }
+            for (String pk : new String[]{"com.google.android.googlequicksearchbox", "com.google.android.tts"})
+                for (String[] f : found) if (f[1].equals(pk)) engines.add(f);
+            if (SpeechRecognizer.isOnDeviceRecognitionAvailable(getContext())) engines.add(new String[]{"nhận giọng trên máy", "", "ondevice"});
+            for (String[] f : found) if (!f[1].startsWith("com.google.android.googlequicksearchbox") && !f[1].equals("com.google.android.tts")) engines.add(f);
+            if (engines.isEmpty() && SpeechRecognizer.isRecognitionAvailable(getContext())) engines.add(new String[]{"mặc định", "", ""});
+            StringBuilder l = new StringBuilder(); for (String[] e : engines) l.append(e[0]).append(" (").append(e[1]).append('/').append(e[2]).append(") ");
+            Log.i("VSUB", "recognizers: " + l);
+            if (engines.isEmpty()) { fail("Máy chưa có bộ nhận giọng nói. Cài ứng dụng Google rồi thử lại."); return; }
+            useEngine(0);
         }
 
-        void useEngine(int e) {
+        void useEngine(int i) {
             if (sr != null) { try { sr.destroy(); } catch (Exception ignored) {} sr = null; }
-            engine = e;
-            Log.i("VSUB", "engine " + e);
-            if (e == 0) sr = SpeechRecognizer.createOnDeviceSpeechRecognizer(getContext());
-            else if (SpeechRecognizer.isRecognitionAvailable(getContext())) sr = SpeechRecognizer.createSpeechRecognizer(getContext());
-            if (sr == null) { fail("Máy chưa có bộ nhận giọng nói dùng được."); return; }
+            if (i >= engines.size()) {
+                fail("Bộ nhận giọng trên máy này chỉ nghe micro, không đọc được tiếng trong file video. Cài hoặc cập nhật ứng dụng Google rồi thử lại; phần chữ trên màn hình vẫn làm được.");
+                return;
+            }
+            ei = i; engine = i;
+            String[] e = engines.get(i); label = e[0];
+            Log.i("VSUB", "engine " + i + ": " + e[0] + " " + e[1] + "/" + e[2]);
+            try { sr = makeSr(e); } catch (Exception ex) { sr = null; }
+            if (sr == null) { useEngine(i + 1); return; }
             next();
+        }
+
+        SpeechRecognizer makeSr(String[] e) {
+            if (e[2].equals("ondevice")) return SpeechRecognizer.createOnDeviceSpeechRecognizer(getContext());
+            if (e[1].isEmpty()) return SpeechRecognizer.createSpeechRecognizer(getContext());
+            return SpeechRecognizer.createSpeechRecognizer(getContext(), new ComponentName(e[1], e[2]));
         }
 
         void next() {
@@ -517,7 +539,7 @@ public class VideoSubPlugin extends Plugin {
             s.put("s", r[0] / 16); s.put("e", end / 16); s.put("text", text == null ? "" : text.trim());
             if (err != null) s.put("err", err);
             segs.put(s);
-            JSObject o = new JSObject(); o.put("i", idx + 1); o.put("n", ps.size()); o.put("text", text == null ? "" : text); o.put("engine", engine == 0 ? "ondevice" : "online");
+            JSObject o = new JSObject(); o.put("i", idx + 1); o.put("n", ps.size()); o.put("text", text == null ? "" : text); o.put("engine", label);
             progress("listen", o);
             idx++; retries = 0;
             main.postDelayed(this::next, 120);
@@ -528,7 +550,7 @@ public class VideoSubPlugin extends Plugin {
         void finish() {
             if (over) return; over = true;
             if (sr != null) { try { sr.destroy(); } catch (Exception ignored) {} }
-            JSObject r = new JSObject(); r.put("segments", segs); r.put("engine", engine == 0 ? "ondevice" : "online"); r.put("note", String.join(" ", notes));
+            JSObject r = new JSObject(); r.put("segments", segs); r.put("engine", label); r.put("note", String.join(" ", notes));
             listen = null;
             call.ok(r);
         }
@@ -551,10 +573,22 @@ public class VideoSubPlugin extends Plugin {
             final int from, to; ParcelFileDescriptor[] pipe; final StringBuilder text = new StringBuilder(); volatile boolean done = false; volatile int written;
             String partial = "";   // words heard but not yet given as a final result: kept if the session ends first
             final Runnable timeout = () -> { if (!done) { try { sr.cancel(); } catch (Exception ignored) {} partDone(this, all(), "hết giờ"); } };
+            // 6 s in, a recognizer that reads the sound has taken at least 3 s of it; one that took almost none is
+            // listening to the microphone instead: the next recognizer gets this part
+            final Runnable stall = () -> {
+                if (done) return;
+                int need = Math.min(to - from, 16000 * 3) - 3200;
+                if (written - from < need) {
+                    Log.i("VSUB", "recognizer " + label + " does not read the sound (" + (written - from) / 16 + " ms taken), trying the next one");
+                    done = true; close(); try { sr.cancel(); } catch (Exception ignored) {}
+                    useEngine(ei + 1);
+                }
+            };
             Part(int[] r) { from = r[0]; to = r[1]; written = r[0]; }
 
             void start() {
                 try { pipe = ParcelFileDescriptor.createPipe(); } catch (IOException e) { partDone(this, "", "pipe"); return; }
+                try { Os.fcntlInt(pipe[1].getFileDescriptor(), 1031 /* F_SETPIPE_SZ */, 4096); } catch (Throwable ignored) { }   // a small pipe: what is written is what was read
                 Intent it = baseIntent();
                 it.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE, pipe[0]);
                 it.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, 1);
@@ -577,8 +611,8 @@ public class VideoSubPlugin extends Plugin {
                             os.write(b, 0, 2 * k);
                             written = i;
                             if (done || cancelled) return;
-                            // about as fast as speech (1.25x), so where the writer is says where the recognizer is
-                            long due = t0 + (long) ((i - from) / 16000.0 / 1.25 * 1e9), now = System.nanoTime();
+                            // at most 3x as fast as speech; the small pipe holds the writer back to what the recognizer has read
+                            long due = t0 + (long) ((i - from) / 16000.0 / 3.0 * 1e9), now = System.nanoTime();
                             if (due > now) { try { Thread.sleep((due - now) / 1000000, (int) ((due - now) % 1000000)); } catch (InterruptedException e) { return; } }
                         }
                         Arrays.fill(b, (byte) 0);
@@ -586,10 +620,11 @@ public class VideoSubPlugin extends Plugin {
                     } catch (IOException ignored) { }
                 });
                 main.postDelayed(timeout, (to - from) / 16 * 2L + 18000);
+                main.postDelayed(stall, 6000);
             }
 
             void close() {
-                main.removeCallbacks(timeout);
+                main.removeCallbacks(timeout); main.removeCallbacks(stall);
                 if (pipe != null) for (ParcelFileDescriptor p : pipe) { try { p.close(); } catch (Exception ignored) {} }
             }
 
@@ -610,7 +645,7 @@ public class VideoSubPlugin extends Plugin {
             @Override public void onError(int e) {
                 log("error " + e);
                 if (done) return;
-                if ((e == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED || e == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE) && engine == 0) { done = true; close(); useEngine(1); return; }
+                if (e == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED || e == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE) { done = true; close(); useEngine(ei + 1); return; }
                 if (e == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) { close(); fail("Bộ nhận giọng cần quyền micro."); return; }
                 if ((e == SpeechRecognizer.ERROR_RECOGNIZER_BUSY || e == SpeechRecognizer.ERROR_SERVER_DISCONNECTED || e == SpeechRecognizer.ERROR_NETWORK || e == SpeechRecognizer.ERROR_TOO_MANY_REQUESTS || e == SpeechRecognizer.ERROR_SERVER) && retries < 2) {
                     if (e == SpeechRecognizer.ERROR_SERVER_DISCONNECTED || e == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) { try { useEngineQuiet(); } catch (Exception ignored) {} }
@@ -633,7 +668,7 @@ public class VideoSubPlugin extends Plugin {
 
         void useEngineQuiet() {
             if (sr != null) { try { sr.destroy(); } catch (Exception ignored) {} }
-            sr = engine == 0 ? SpeechRecognizer.createOnDeviceSpeechRecognizer(getContext()) : SpeechRecognizer.createSpeechRecognizer(getContext());
+            try { sr = makeSr(engines.get(ei)); } catch (Exception e) { sr = null; }
         }
     }
 
