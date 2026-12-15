@@ -688,6 +688,7 @@
     if (row.dataset.k === 'b') for (const y of V.boxes) if (y !== x && y.src === x.src && y.ed !== true) y.vi = ta.value;
     drawLayer(true); keepSoon();
   });
+  $('vsReview').addEventListener('change', e => { const ta = e.target.closest('[data-vi]'); if (ta && ta.closest('.vsrow').dataset.k === 'b') drawRows(); });
   $('vsReview').addEventListener('click', e => {
     const sk = e.target.closest('[data-seek]'); if (sk) { $('vsVideo').currentTime = +sk.dataset.seek / 1000 + 0.05; drawLayer(true); return; }
     const del = e.target.closest('[data-del]'); if (del) { const row = del.closest('.vsrow'); list(row.dataset.k).splice(+row.dataset.i, 1); keepSoon(); drawRows(); drawLayer(true); drawCounts(); V.ai = null; drawAi(); return; }
