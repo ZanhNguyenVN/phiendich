@@ -172,6 +172,8 @@ const VSUB = window.VSUB;
   const tr = VSUB.tracks(fr, 1000, {lang: 'zh'});
   eq('text seen in 4 frames is one item from 0 s to 4 s', tr.map(x => [x.src, x.s, x.e]), [['王者万象棋新赛季', 0, 4000]]);
   eq('small text, numbers and one-frame flashes are left out', tr.length, 1);
+  const mis = VSUB.tracks([0, 1, 2, 3, 4].map(i => ({t: i * 1000 + 500, l: [[0.3, 0.46, 0.4, 0.045, i === 3 ? '周喻阵客推荐' : i === 1 ? '周瑜陈客推荐' : '周瑜阵容推荐']]})), 1000, {lang: 'zh'});
+  eq('a line misread in some frames stays one item, with the reading seen most often', mis.map(x => [x.src, x.s, x.e]), [['周瑜阵容推荐', 0, 5000]]);
   const en = VSUB.tracks([{t: 500, l: [[0.1, 0.4, 0.6, 0.06, 'NEW SEASON']]}, {t: 1500, l: [[0.1, 0.4, 0.6, 0.06, 'NEW SEASON']]}], 1000, {lang: 'en'});
   eq('English text kept', en.map(x => x.src), ['NEW SEASON']);
   const sp = VSUB.splitSegs([{s: 0, e: 6000, text: '大家好，今天我们来看一下新赛季的阵容，周瑜这套阵容非常强势，大家一定要试一试。'}, {s: 7000, e: 7300, text: '好'}, {s: 8000, e: 9000, text: ''}], 'zh-CN');

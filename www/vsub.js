@@ -41,19 +41,21 @@
         for (const tr of open) {
           if (tr.last === t) continue;
           const s = sim(n, tr.n), o = iou(box, tr.box);
-          if (s >= 0.8 && o > 0.15 && s + o > bs) { best = tr; bs = s + o; }
+          // the same words, or nearly the same words in the same place (the reader misread a letter or two)
+          if (((s >= 0.8 && o > 0.15) || (s >= 0.5 && o > 0.6)) && s + o > bs) { best = tr; bs = s + o; }
         }
         if (best) {
           best.last = t; best.count++;
           const b = best.box, nx = Math.min(b.x, x), ny = Math.min(b.y, y);
           best.box = {x: nx, y: ny, w: Math.max(b.x + b.w, x + w) - nx, h: Math.max(b.y + b.h, y + h) - ny};
-          if (text.length > best.text.length) { best.text = text; best.n = n; }
-        } else open.push({first: t, last: t, count: 1, box, text, n});
+          best.v[text] = (best.v[text] || 0) + 1;
+        } else open.push({first: t, last: t, count: 1, box, text, n, v: {[text]: 1}});
       }
     }
     done.push(...open);
     const out = done.filter(tr => tr.count >= 2 || tr.box.h >= 0.05)
-      .map(tr => ({s: Math.max(0, tr.first - every / 2), e: tr.last + every / 2, x: tr.box.x, y: tr.box.y, w: tr.box.w, h: tr.box.h, src: tr.text}))
+      .map(tr => ({s: Math.max(0, tr.first - every / 2), e: tr.last + every / 2, x: tr.box.x, y: tr.box.y, w: tr.box.w, h: tr.box.h,
+        src: Object.entries(tr.v).sort((a, b) => b[1] - a[1] || b[0].length - a[0].length)[0][0]}))   // the reading seen most often
       .sort((a, b) => a.s - b.s || a.y - b.y);
     return out.slice(0, 300);
   }
