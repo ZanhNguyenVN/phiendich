@@ -975,8 +975,7 @@
     if (widest > bw - 2 * pad && widest > 0) { fs *= (bw - 2 * pad) / widest; c.font = FONT(fs); }
     const co = colorsOf(x);
     c.fillStyle = f.cover ? co.bg : 'rgba(12,14,22,.86)';
-    // a box in the label's own colour gets a soft edge, so a slightly different shade does not draw a frame
-    if (f.cover && !x.sub) { const e = Math.max(0.5, fs * 0.06); c.save(); c.globalAlpha = 90 / 255; rr(c, bx - 2 * e, by - 1.2 * e, bw + 4 * e, bh + 2.4 * e, fs * 0.2); c.globalAlpha = 160 / 255; rr(c, bx - e, by - 0.6 * e, bw + 2 * e, bh + 1.2 * e, fs * 0.17); c.restore(); rr(c, bx, by, bw, bh, fs * 0.14); }
+    if (f.cover) c.fillRect(Math.round(bx), Math.round(by), Math.round(bx + bw) - Math.round(bx), Math.round(by + bh) - Math.round(by));   // as the video gets it: hard edges
     else rr(c, bx, by, bw, bh, fs * 0.14);
     c.fillStyle = f.cover ? co.fg : '#ffffff';
     c.textAlign = 'center'; c.textBaseline = 'alphabetic';

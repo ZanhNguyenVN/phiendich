@@ -1067,16 +1067,12 @@ public class VideoSubPlugin extends Plugin {
                 float widest = 0; for (String l : x.lines) widest = Math.max(widest, boxFill.measureText(l));
                 if (widest > r.width() - 2 * pad && widest > 0) { ts *= (r.width() - 2 * pad) / widest; boxFill.setTextSize(ts); }
                 Paint bp = bgPaint;
-                if (x.cover) { bp = new Paint(Paint.ANTI_ALIAS_FLAG); bp.setColor(0xff000000 | x.bg); boxFill.setColor(0xff000000 | x.fg); }
+                // a box in the label's own colour is drawn with hard edges: the overlay is laid on the video with its
+                // see-through edge pixels darkened, which drew a dark frame round soft (anti-aliased) edges
+                if (x.cover) { bp = new Paint(); bp.setAntiAlias(false); bp.setColor(0xff000000 | x.bg); boxFill.setColor(0xff000000 | x.fg); }
                 else boxFill.setColor(Color.WHITE);
-                if (x.cover && !x.sub) {
-                    // the label's own colour, its edge faded in two steps: a slightly different shade draws no frame
-                    float e = Math.max(1f, ts * 0.06f);
-                    Paint soft = new Paint(bp);
-                    RectF o = new RectF(r); o.inset(-2 * e, -1.2f * e); soft.setAlpha(90); c.drawRoundRect(o, ts * 0.2f, ts * 0.2f, soft);
-                    RectF m = new RectF(r); m.inset(-e, -0.6f * e); soft.setAlpha(160); c.drawRoundRect(m, ts * 0.17f, ts * 0.17f, soft);
-                    c.drawRoundRect(r, ts * 0.14f, ts * 0.14f, bp);
-                } else c.drawRoundRect(r, ts * 0.14f, ts * 0.14f, bp);
+                if (x.cover) c.drawRect(new RectF(Math.round(r.left), Math.round(r.top), Math.round(r.right), Math.round(r.bottom)), bp);
+                else c.drawRoundRect(r, ts * 0.14f, ts * 0.14f, bp);
                 Paint.FontMetrics fm = boxFill.getFontMetrics();
                 float lh = ts * 1.15f, top = r.top + (r.height() - lh * x.lines.length) / 2f;
                 boxFill.setTextAlign(Paint.Align.CENTER);
