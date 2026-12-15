@@ -109,6 +109,16 @@
     }
     return t.replace(/\s{2,}/g, ' ').trim();
   }
+  const fmtB = b => b >= 1073741824 ? (b / 1073741824).toFixed(1).replace('.', ',') + ' GB' : b >= 1048576 ? Math.round(b / 1048576) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
+  const fmtMin = s => s < 90 ? 'dưới 2 phút' : s < 3600 ? 'khoảng ' + Math.round(s / 60) + ' phút' : 'khoảng ' + (s / 3600).toFixed(1).replace('.', ',') + ' giờ';
+  /* how long each step takes, roughly, and the room it needs: listening runs a little faster than the video plays,
+     a frame is read every 1-3 s, the export writes a file about as big as the original */
+  const everyFor = ms => ms > 1800000 ? 3000 : ms > 600000 ? 2000 : ms > 180000 ? 1500 : 1000;
+  function estimate(info, doS, doT) {
+    const sec = info.duration / 1000, listen = doS && info.audio ? sec / 1.25 : 0, read = doT ? sec * 1000 / everyFor(info.duration) * 0.6 : 0, make = sec * 0.5;
+    const need = (info.bytes || sec * 1.2e6) * 1.05 + (doS ? sec * 32000 : 0);
+    return {listen, read, make, need};
+  }
   const fmtT = ms => { const s = Math.max(0, Math.round(ms / 100) / 10), m = Math.floor(s / 60), r = (s - m * 60).toFixed(1).padStart(4, '0'); return m + ':' + r; };
   /* many short lines translated in a few requests: joined by new lines, split back; a batch that comes back
      with another number of lines is translated line by line */
@@ -158,7 +168,7 @@
     const x = Math.min(Math.max(cx - w / 2, 0.02 * W), 0.98 * W - w), y = Math.min(Math.max(cy - h / 2, 0.01 * H), 0.99 * H - h);
     return {x: x / W, y: y / H, w: w / W, h: h / H, fs: fs / H, lines: lines.length};
   }
-  window.VSUB = {tracks, splitSegs, parseRules, safeText, DEFAULT_RULES, fmtT, trAll, normTxt, keepLine, glossary, withNames, fitBox};
+  window.VSUB = {tracks, splitSegs, parseRules, safeText, DEFAULT_RULES, fmtT, trAll, normTxt, keepLine, glossary, withNames, fitBox, estimate, everyFor, fmtB, fmtMin};
 
   /* ---------- screen ---------- */
   const $ = id => document.getElementById(id);
@@ -170,20 +180,50 @@
   const LSG = k => { try { return localStorage.getItem('pd_vs_' + k); } catch (e) { return null; } };
   const LSS = (k, v) => { try { localStorage.setItem('pd_vs_' + k, v); } catch (e) { } };
   const H = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
-  const V = {info: null, subs: [], boxes: [], out: null, busy: false, size: +(LSG('size') || 1), pos: +(LSG('pos') || 0.72)};
+  const V = {info: null, subs: [], boxes: [], out: null, busy: false, size: +(LSG('size') || 1), pos: +(LSG('pos') || 0.72), more: {s: 60, b: 60}, q: ''};
+  /* the job in hand is kept on the phone: closing the app does not lose the listening, the translation or the edits */
+  const keepJob = stage => { try { localStorage.setItem('pd_vs_job', JSON.stringify({stage, info: V.info, lang: $('vsLang').value, subs: V.subs.map(({s, e, src, vi}) => ({s, e, src, vi})), boxes: V.boxes.map(({s, e, x, y, w, h, src, vi}) => ({s, e, x, y, w, h, src, vi})), at: Date.now()})); } catch (e) { } };
+  let saveT = 0; const keepSoon = () => { clearTimeout(saveT); saveT = setTimeout(() => keepJob('review'), 800); };
+  const job = () => { try { return JSON.parse(localStorage.getItem('pd_vs_job') || 'null'); } catch (e) { return null; } };
   window.__vs = V;
 
   $('vsLang').value = LSG('lang') || 'zh-CN';
   $('vsLang').onchange = () => LSS('lang', $('vsLang').value);
   $('vsRules').value = LSG('rules') || DEFAULT_RULES;
   $('vsRules').oninput = () => { LSS('rules', $('vsRules').value); drawLayer(true); };
-  for (const id of ['vsDoSpeech', 'vsDoText', 'vsSafe']) { const v = LSG(id); if (v != null) $(id).checked = v === '1'; $(id).onchange = () => { LSS(id, $(id).checked ? '1' : '0'); if (id === 'vsSafe') drawLayer(true); }; }
+  for (const id of ['vsDoSpeech', 'vsDoText', 'vsSafe']) { const v = LSG(id); if (v != null) $(id).checked = v === '1'; $(id).onchange = () => { LSS(id, $(id).checked ? '1' : '0'); if (id === 'vsSafe') drawLayer(true); else drawEstimate(); }; }
+  $('vsQuality').value = LSG('quality') || 'high';
+  $('vsQuality').onchange = () => LSS('quality', $('vsQuality').value);
   const rules = () => $('vsSafe').checked ? parseRules($('vsRules').value) : [];
   const show = (id, on) => { $(id).hidden = !on; };
   const say = (t, err) => { $('vsInfo').textContent = t; $('vsInfo').className = 'note' + (err ? ' err' : ''); };
   const stage = (t, p) => { $('vsStage').textContent = t; $('vsBar').style.width = Math.round(Math.max(0, Math.min(1, p || 0)) * 100) + '%'; };
 
   if (!VS) say('Dịch video chỉ dùng được trong app Android (Android 13 trở lên).', true);
+  /* a job left from last time: offer to go on with it */
+  function showResume() {
+    const j = job();
+    if (!VS || !j || !j.info || V.info) { show('vsResume', false); return; }
+    const sec = Math.round(j.info.duration / 1000);
+    $('vsResumeTx').textContent = `Video ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')} đang làm dở` + (j.stage === 'analyze' ? ' (đang nghe và đọc).' : `: ${j.subs.length} câu phụ đề, ${j.boxes.length} chữ trên màn hình đã dịch.`);
+    show('vsResume', true);
+  }
+  showResume();
+  $('vsResumeNo').onclick = () => { try { localStorage.removeItem('pd_vs_job'); } catch (e) { } show('vsResume', false); };
+  $('vsResumeGo').onclick = async () => {
+    const j = job(); if (!j || V.busy) return;
+    try { setInfo(await VS.open({path: j.info.path})); } catch (e) { say('Không mở lại được video cũ (có thể đã bị xoá hoặc chuyển chỗ). Chọn lại video.', true); show('vsResume', false); return; }
+    $('vsLang').value = j.lang || 'zh-CN';
+    show('vsResume', false);
+    if (j.stage === 'analyze') {
+      const r = await VS.last({path: j.info.path}).catch(() => ({}));
+      if (r && (r.segments || r.frames)) { await finishRun(r, j.lang || 'zh-CN', []); return; }
+      say('Lần trước chưa nghe và đọc xong. Bấm "Bắt đầu nghe và đọc" để làm lại.'); return;
+    }
+    V.subs = j.subs || []; V.boxes = j.boxes || [];
+    say(`Mở lại: ${V.subs.length} câu phụ đề, ${V.boxes.length} chữ trên màn hình.`);
+    review();
+  };
   if (VS) VS.addListener('progress', e => {
     if (!V.busy) return;
     if (e.stage === 'listen') stage(`Đang nghe lời nói: ${e.i || 0}/${e.n || '?'} đoạn${e.text ? ' · ' + e.text.slice(0, 40) : ''}`, e.n ? e.i / e.n : 0);
@@ -192,15 +232,24 @@
   });
 
   function setInfo(info) {
-    V.info = info; V.subs = []; V.boxes = []; V.out = null;
-    const sec = Math.round(info.duration / 1000), sz = info.bytes >= 1048576 ? (info.bytes / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(info.bytes / 1024)) + ' KB';
-    say(`Video ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')} · ${info.width}×${info.height} · ${sz}${info.audio ? '' : ' · không có tiếng'}`);
+    V.info = info; V.subs = []; V.boxes = []; V.out = null; V.more = {s: 60, b: 60}; V.q = '';
+    const sec = Math.round(info.duration / 1000);
+    const len = sec >= 3600 ? `${Math.floor(sec / 3600)}:${String(Math.floor(sec % 3600 / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}` : `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+    say(`Video ${len} · ${info.width}×${info.height} · ${fmtB(info.bytes || 0)}${info.audio ? '' : ' · không có tiếng'}`);
     if (info.sdk && info.sdk < 33) say('Máy này chạy Android cũ hơn 13 nên chưa nghe được tiếng trong video; vẫn đọc được chữ trên màn hình.', true);
-    if (sec > 900) say('Video dài hơn 15 phút: app chỉ nghe 15 phút đầu.', true);
-    show('vsOpts', true); show('vsReview', false); show('vsDone', false);
+    show('vsOpts', true); show('vsReview', false); show('vsDone', false); show('vsResume', false);
+    drawEstimate();
+  }
+  function drawEstimate() {
+    if (!V.info) return;
+    const e = estimate(V.info, $('vsDoSpeech').checked, $('vsDoText').checked), free = V.info.free || 0;
+    const parts = [e.listen ? 'nghe ' + fmtMin(e.listen) : '', e.read ? 'đọc chữ ' + fmtMin(e.read) : '', 'xuất video ' + fmtMin(e.make)].filter(Boolean);
+    $('vsEst').textContent = `Ước tính: ${parts.join(', ')}. Cần trống khoảng ${fmtB(e.need)}${free ? ` (máy còn ${fmtB(free)})` : ''}. Trong lúc làm có thông báo trên điện thoại, tắt màn hình vẫn chạy tiếp.`;
+    $('vsEst').className = 'note' + (free && free < e.need * 1.2 ? ' err' : '');
   }
   $('vsPick').onclick = async () => {
     if (!VS || V.busy) return;
+    say('Đang mở video…');
     try { setInfo(await VS.pick()); } catch (e) { if (!/CANCEL|Chưa chọn/.test(String(e && (e.code || e.message)))) say(String(e && e.message || e), true); }
   };
   window.__vsOpen = async path => { setInfo(await VS.open({path})); return V.info; };
@@ -218,26 +267,23 @@
     const lang = $('vsLang').value, doS = $('vsDoSpeech').checked && V.info.audio, doT = $('vsDoText').checked;
     if (!doS && !doT) { say('Chọn ít nhất một việc: nghe lời nói hoặc đọc chữ trên màn hình.', true); return; }
     V.busy = true; show('vsBusy', true); show('vsOpts', false); show('vsReview', false);
-    const notes = [];
+    keepJob('analyze');
+    stage(doS ? 'Đang tách tiếng…' : 'Đang đọc chữ trên màn hình…', 0);
+    let r;
+    try { r = await VS.analyze({path: V.info.path, lang, speech: doS, text: doT, script: lang.startsWith('zh') ? 'zh' : 'latin', every: everyFor(V.info.duration)}); }
+    catch (e) { V.busy = false; show('vsBusy', false); show('vsOpts', true); say(/CANCEL|huỷ/.test(String(e && (e.code || e.message))) ? 'Đã huỷ.' : String(e && e.message || e), true); return; }
+    await finishRun(r, lang, []);
+  }
+  /* what the phone heard and read, made into lines, translated, then shown for checking */
+  async function finishRun(r, lang, notes) {
+    V.busy = true; show('vsBusy', true); show('vsOpts', false);
     try {
-      if (doS) {
-        stage('Đang tách tiếng…', 0);
-        try {
-          const r = await VS.listen({path: V.info.path, lang});
-          V.subs = splitSegs(r.segments, lang);
-          if (r.note) notes.push(r.note);
-          if (!V.subs.length) notes.push('Không nghe ra lời nói nào trong video.');
-        } catch (e) { notes.push('Không nghe được: ' + (e && e.message || e)); }
-      }
-      if (doT && V.busy) {
-        stage('Đang đọc chữ trên màn hình…', 0);
-        const every = V.info.duration > 600000 ? 2000 : V.info.duration > 180000 ? 1500 : 1000;
-        try {
-          const r = await VS.frames({path: V.info.path, script: lang.startsWith('zh') ? 'zh' : 'latin', every});
-          V.boxes = tracks(r.frames, r.every, {lang: lang.startsWith('zh') ? 'zh' : 'en'});
-        } catch (e) { notes.push('Không đọc được chữ: ' + (e && e.message || e)); }
-      }
-      if (!V.busy) return;
+      if (r.listenError) notes.push('Không nghe được: ' + r.listenError);
+      if (r.framesError) notes.push(r.framesError);
+      if (r.note) notes.push(r.note);
+      V.subs = splitSegs(r.segments || [], lang);
+      if (r.segments && !V.subs.length && !r.listenError) notes.push('Không nghe ra lời nói nào trong video.');
+      V.boxes = r.frames ? tracks(r.frames, r.every, {lang: lang.startsWith('zh') ? 'zh' : 'en'}) : [];
       const all = V.subs.map(x => x.src).concat(V.boxes.map(x => x.src));
       if (all.length) {
         stage('Đang dịch sang tiếng Việt…', 0);
@@ -245,13 +291,14 @@
         V.subs.forEach((x, i) => { x.vi = vi[i] || ''; });
         V.boxes.forEach((x, i) => { x.vi = vi[V.subs.length + i] || ''; });
       }
+      keepJob('review');
       say(notes.join(' ') || `Xong: ${V.subs.length} câu phụ đề, ${V.boxes.length} chữ trên màn hình. Sửa lại nếu cần rồi bấm Xuất video.`, notes.length && !V.subs.length && !V.boxes.length);
       review();
-    } finally { V.busy = false; show('vsBusy', false); if (!V.subs.length && !V.boxes.length) show('vsOpts', true); }
+    } finally { V.busy = false; show('vsBusy', false); show('vsOpts', true); }
   }
   $('vsGo').onclick = run;
   window.__vsRun = run;
-  $('vsStop').onclick = async () => { V.busy = false; try { await VS.cancel(); } catch (e) { } show('vsBusy', false); show('vsOpts', true); say('Đã huỷ.'); };
+  $('vsStop').onclick = async () => { try { await VS.cancel(); } catch (e) { } };
 
   function rowHtml(x, i, kind) {
     return `<div class="vsrow" data-k="${kind}" data-i="${i}"><div class="vsrow-h"><button class="vst" data-seek="${x.s}">${fmtT(x.s)} – ${fmtT(x.e)}</button><span class="vsrc">${H(x.src)}</span><button class="vsdel" data-del aria-label="Bỏ dòng này">×</button></div><textarea rows="2" data-vi aria-label="Bản dịch">${H(x.vi || '')}</textarea></div>`;
@@ -264,19 +311,31 @@
     $('vsPlay').style.maxWidth = r < 1 ? `calc(62vh * ${r.toFixed(4)})` : '100%';
     $('vsSubsH').textContent = `Phụ đề lời nói (${V.subs.length})`;
     $('vsBoxesH').textContent = `Chữ trên màn hình (${V.boxes.length})`;
-    $('vsSubs').innerHTML = V.subs.map((x, i) => rowHtml(x, i, 's')).join('') || '<div class="note">Không có câu nào.</div>';
-    $('vsBoxes').innerHTML = V.boxes.map((x, i) => rowHtml(x, i, 'b')).join('') || '<div class="note">Không có chữ nào đủ lớn để dịch.</div>';
+    drawRows();
     $('vsSize').value = String(V.size); $('vsPos').value = String(V.pos);
     drawLayer(true);
   }
   const list = k => k === 's' ? V.subs : V.boxes;
+  /* a long video has hundreds of lines: 60 at a time, more on request, and a search over both lists */
+  function drawRows() {
+    const q = V.q.trim().toLowerCase();
+    for (const [k, id, empty] of [['s', 'vsSubs', 'Không có câu nào.'], ['b', 'vsBoxes', 'Không có chữ nào đủ lớn để dịch.']]) {
+      const all = list(k).map((x, i) => [x, i]).filter(([x]) => !q || (x.src + ' ' + (x.vi || '')).toLowerCase().includes(q));
+      const n = V.more[k], left = all.length - n;
+      $(id).innerHTML = (all.slice(0, n).map(([x, i]) => rowHtml(x, i, k)).join('') || `<div class="note">${q ? 'Không có dòng nào khớp.' : empty}</div>`)
+        + (left > 0 ? `<button class="btn btns vsmore" data-more="${k}">Hiện thêm ${Math.min(60, left)} dòng (còn ${left})</button>` : '');
+    }
+    show('vsFind', V.subs.length + V.boxes.length > 30);
+  }
+  $('vsFind').oninput = () => { V.q = $('vsFind').value; V.more = {s: 60, b: 60}; drawRows(); };
   $('vsReview').addEventListener('input', e => {
     const ta = e.target.closest('[data-vi]'); if (!ta) return;
-    const row = ta.closest('.vsrow'); list(row.dataset.k)[+row.dataset.i].vi = ta.value; drawLayer(true);
+    const row = ta.closest('.vsrow'); list(row.dataset.k)[+row.dataset.i].vi = ta.value; drawLayer(true); keepSoon();
   });
   $('vsReview').addEventListener('click', e => {
     const sk = e.target.closest('[data-seek]'); if (sk) { $('vsVideo').currentTime = +sk.dataset.seek / 1000 + 0.05; drawLayer(true); return; }
-    const del = e.target.closest('[data-del]'); if (del) { const row = del.closest('.vsrow'); list(row.dataset.k).splice(+row.dataset.i, 1); review(); }
+    const del = e.target.closest('[data-del]'); if (del) { const row = del.closest('.vsrow'); list(row.dataset.k).splice(+row.dataset.i, 1); keepSoon(); drawRows(); drawLayer(true); $('vsSubsH').textContent = `Phụ đề lời nói (${V.subs.length})`; $('vsBoxesH').textContent = `Chữ trên màn hình (${V.boxes.length})`; return; }
+    const mo = e.target.closest('[data-more]'); if (mo) { V.more[mo.dataset.more] += 60; drawRows(); }
   });
   $('vsSize').onchange = () => { V.size = +$('vsSize').value; LSS('size', V.size); drawLayer(true); };
   $('vsPos').oninput = () => { V.pos = +$('vsPos').value; LSS('pos', V.pos); drawLayer(true); };
@@ -309,11 +368,11 @@
     V.busy = true; show('vsBusy', true); show('vsDone', false); stage('Đang làm video…', 0);
     try { $('vsVideo').pause(); } catch (e) { }
     try {
-      V.out = await VS.render({path: V.info.path, subs, boxes, style: {size: V.size, pos: V.pos, alpha: 0.94}});
+      V.out = await VS.render({path: V.info.path, subs, boxes, style: {size: V.size, pos: V.pos, alpha: 0.94, quality: $('vsQuality').value}});
       $('vsDoneTx').textContent = `Đã lưu video mới vào thư viện của máy (${V.out.where}), tên ${V.out.name}. Mở TikTok rồi chọn video này để đăng.`;
       show('vsDone', true);
       $('vsDone').scrollIntoView({block: 'nearest'});
-    } catch (e) { say(String(e && e.message || e), true); }
+    } catch (e) { say(/huỷ/.test(String(e && e.message)) ? 'Đã huỷ xuất video.' : String(e && e.message || e), true); }
     finally { V.busy = false; show('vsBusy', false); }
   }
   $('vsMake').onclick = make;

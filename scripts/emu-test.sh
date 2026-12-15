@@ -19,9 +19,9 @@ if [ -n "$SOCK" ]; then
   node scripts/cdp-test.js | tee cdp.txt
 fi
 # the video made by "Dịch video": one frame of it as a screenshot
-OUT=$(adb shell run-as vn.zanh.phiendich ls cache/vsub 2>/dev/null | tr -d '\r' | grep '^out-' | tail -1)
+OUT=$(adb shell ls /sdcard/Movies/PhienDich/ 2>/dev/null | tr -d '\r' | grep '\.mp4$' | tail -1)
 if [ -n "$OUT" ]; then
-  adb exec-out run-as vn.zanh.phiendich cat cache/vsub/$OUT > vs-out.mp4
+  adb pull "/sdcard/Movies/PhienDich/$OUT" vs-out.mp4
   ffprobe -v error -show_entries stream=codec_name,width,height,duration -of compact vs-out.mp4 | sed 's/^/VS-OUT /'
   mkdir -p shots
   ffmpeg -y -loglevel error -ss 2 -i vs-out.mp4 -frames:v 1 shots/09d-video-moi-2s.png
@@ -45,6 +45,8 @@ grep -iE "recognition service|phiendich|AndroidRuntime|FATAL|Capacitor/Console|c
 grep "VS-OUT" -r . --include=*.txt 2>/dev/null | head -3
 echo "===== VIDEO ====="
 grep -E " VSUB" emu-full.txt | tail -40
+adb shell dumpsys notification --noredact 2>/dev/null | grep -A3 "vsub" | head -20
+adb shell dumpsys activity services vn.zanh.phiendich 2>/dev/null | grep -iE "VideoSubService|isForeground|foregroundServiceType" | head -10
 grep -iE "Transformer|media3|SpeechRecognizer|RecognitionService" emu-full.txt | grep -v "Notifying listeners" | tail -20
 echo "===== CRASHES ====="
 if grep -q "FATAL EXCEPTION" emu-full.txt; then echo "APP-CRASH: FOUND"; grep -A 30 "FATAL EXCEPTION" emu-full.txt | grep "AndroidRuntime" | head -40; else echo "APP-CRASH: none"; fi
