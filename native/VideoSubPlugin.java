@@ -277,7 +277,7 @@ public class VideoSubPlugin extends Plugin {
         for (int f = 0; f < nf; ) { // close gaps up to 0.4 s
             if (on[f]) { f++; continue; }
             int g = f; while (g < nf && !on[g]) g++;
-            if (f > 0 && g < nf && g - f <= 20) for (int k = f; k < g; k++) on[k] = true;
+            if (f > 0 && g < nf && g - f <= 12) for (int k = f; k < g; k++) on[k] = true;
             f = g;
         }
         List<int[]> runs = new ArrayList<>();
@@ -287,7 +287,7 @@ public class VideoSubPlugin extends Plugin {
             if (g - f >= 12) runs.add(new int[]{Math.max(0, f - 8), Math.min(nf, g + 8)});
             f = g;
         }
-        int maxLen = 600, cutFrom = 300; // 12 s, cut after 6 s
+        int maxLen = 500, cutFrom = 250; // 10 s, cut after 5 s
         boolean plain = onCount > nf * 0.85;
         if (plain) { maxLen = 300; cutFrom = 200; }
         for (int[] r : runs) {
@@ -327,7 +327,7 @@ public class VideoSubPlugin extends Plugin {
             try {
                 short[] pcm = decode(path, maxSec);
                 if (pcm.length < 16000 / 2) { JSObject r = new JSObject(); r.put("segments", new JSArray()); r.put("note", "Video không có tiếng."); call.resolve(r); return; }
-                List<int[]> ps = parts(pcm);
+                List<int[]> ps = new ArrayList<>(parts(pcm));
                 JSObject o = new JSObject(); o.put("i", 0); o.put("n", ps.size()); o.put("sec", pcm.length / 16000.0);
                 progress("listen", o);
                 main.post(() -> { listen = new Listen(call, pcm, ps, lang); listen.begin(); });
@@ -401,8 +401,16 @@ public class VideoSubPlugin extends Plugin {
             if (over || p != cur || p.done) return;
             p.done = true; p.close();
             int[] r = ps.get(idx);
+            int end = r[1];
+            // the recognizer stopped early (at a pause): the rest of the part is listened to as a new part
+            int gen = r.length > 2 ? r[2] : 0, w = p.written;
+            if (err == null && !cancelled && gen < 6 && w < r[1] - 12800 && w > r[0] + 8000) {
+                int from = Math.max(r[0], w - 4800);
+                ps.add(idx + 1, new int[]{from, r[1], gen + 1});
+                end = w;
+            }
             JSObject s = new JSObject();
-            s.put("s", r[0] / 16); s.put("e", r[1] / 16); s.put("text", text == null ? "" : text.trim());
+            s.put("s", r[0] / 16); s.put("e", end / 16); s.put("text", text == null ? "" : text.trim());
             if (err != null) s.put("err", err);
             segs.put(s);
             JSObject o = new JSObject(); o.put("i", idx + 1); o.put("n", ps.size()); o.put("text", text == null ? "" : text); o.put("engine", engine == 0 ? "ondevice" : "online");
@@ -436,9 +444,9 @@ public class VideoSubPlugin extends Plugin {
 
         /** One spoken part: a pipe carries its samples to the recognizer. */
         private class Part implements RecognitionListener {
-            final int from, to; ParcelFileDescriptor[] pipe; final StringBuilder text = new StringBuilder(); boolean done = false;
+            final int from, to; ParcelFileDescriptor[] pipe; final StringBuilder text = new StringBuilder(); volatile boolean done = false; volatile int written;
             final Runnable timeout = () -> { if (!done) { try { sr.cancel(); } catch (Exception ignored) {} partDone(this, text.toString(), "hết giờ"); } };
-            Part(int[] r) { from = r[0]; to = r[1]; }
+            Part(int[] r) { from = r[0]; to = r[1]; written = r[0]; }
 
             void start() {
                 try { pipe = ParcelFileDescriptor.createPipe(); } catch (IOException e) { partDone(this, "", "pipe"); return; }
@@ -453,18 +461,23 @@ public class VideoSubPlugin extends Plugin {
                 final ParcelFileDescriptor w = pipe[1];
                 io.execute(() -> {
                     byte[] b = new byte[3200];
+                    long t0 = System.nanoTime();
                     try (OutputStream os = new ParcelFileDescriptor.AutoCloseOutputStream(w)) {
                         for (int i = from; i < to; ) {
                             int k = 0;
                             for (; k < 1600 && i < to; k++, i++) { b[2 * k] = (byte) pcm[i]; b[2 * k + 1] = (byte) (pcm[i] >> 8); }
                             os.write(b, 0, 2 * k);
+                            written = i;
                             if (done || cancelled) return;
+                            // about as fast as speech (1.25x), so where the writer is says where the recognizer is
+                            long due = t0 + (long) ((i - from) / 16000.0 / 1.25 * 1e9), now = System.nanoTime();
+                            if (due > now) { try { Thread.sleep((due - now) / 1000000, (int) ((due - now) % 1000000)); } catch (InterruptedException e) { return; } }
                         }
                         Arrays.fill(b, (byte) 0);
                         for (int k = 0; k < 8; k++) os.write(b); // 0.8 s of quiet so the last word is heard
                     } catch (IOException ignored) { }
                 });
-                main.postDelayed(timeout, (to - from) / 16 * 3L + 15000);
+                main.postDelayed(timeout, (to - from) / 16 * 2L + 15000);
             }
 
             void close() {
@@ -565,7 +578,7 @@ public class VideoSubPlugin extends Plugin {
     /* ---------------- make the new video ---------------- */
 
     static class Sub { long s, e; String text; }
-    static class Box { long s, e; float x, y, w, h; String text; }
+    static class Box { long s, e; float x, y, w, h, fs; String text; }
 
     /** Draws the subtitles and the covered text boxes for each frame; one bitmap kept until what is shown changes. */
     static class SubOverlay extends BitmapOverlay {
@@ -628,6 +641,16 @@ public class VideoSubPlugin extends Plugin {
 
         private void drawBox(Canvas c, Box x) {
             if (x.text == null || x.text.trim().isEmpty()) return;
+            if (x.fs > 0) {
+                RectF r = new RectF(x.x * W, x.y * H, (x.x + x.w) * W, (x.y + x.h) * H);
+                float ts = x.fs * H, pad = ts * 0.3f;
+                boxFill.setTextSize(ts);
+                StaticLayout l = lay(x.text, boxFill, Math.round(r.width() - 2 * pad));
+                if (l.getHeight() > r.height()) r.bottom = r.top + l.getHeight() + pad;
+                c.drawRoundRect(r, ts * 0.18f, ts * 0.18f, bgPaint);
+                c.save(); c.translate(r.left + pad, r.top + (r.height() - l.getHeight()) / 2f); l.draw(c); c.restore();
+                return;
+            }
             RectF r = new RectF(x.x * W, x.y * H, (x.x + x.w) * W, (x.y + x.h) * H);
             float pad = r.height() * 0.12f;
             r.inset(-pad, -pad);
@@ -647,13 +670,13 @@ public class VideoSubPlugin extends Plugin {
         cancelled = false;
         String path = call.getString("path", "");
         JSObject st = call.getObject("style", new JSObject());
-        float size = (float) st.optDouble("size", 1.0), pos = (float) st.optDouble("pos", 0.72), alpha = (float) st.optDouble("alpha", 0.8);
+        float size = (float) st.optDouble("size", 1.0), pos = (float) st.optDouble("pos", 0.72), alpha = (float) st.optDouble("alpha", 0.94);
         List<Sub> subs = new ArrayList<>(); List<Box> boxes = new ArrayList<>();
         try {
             JSONArray sa = call.getArray("subs", new JSArray());
             for (int i = 0; i < sa.length(); i++) { JSONObject o = sa.getJSONObject(i); Sub s = new Sub(); s.s = o.getLong("s"); s.e = o.getLong("e"); s.text = o.optString("text", ""); subs.add(s); }
             JSONArray ba = call.getArray("boxes", new JSArray());
-            for (int i = 0; i < ba.length(); i++) { JSONObject o = ba.getJSONObject(i); Box b = new Box(); b.s = o.getLong("s"); b.e = o.getLong("e"); b.x = (float) o.getDouble("x"); b.y = (float) o.getDouble("y"); b.w = (float) o.getDouble("w"); b.h = (float) o.getDouble("h"); b.text = o.optString("text", ""); boxes.add(b); }
+            for (int i = 0; i < ba.length(); i++) { JSONObject o = ba.getJSONObject(i); Box b = new Box(); b.s = o.getLong("s"); b.e = o.getLong("e"); b.x = (float) o.getDouble("x"); b.y = (float) o.getDouble("y"); b.w = (float) o.getDouble("w"); b.h = (float) o.getDouble("h"); b.fs = (float) o.optDouble("fs", 0); b.text = o.optString("text", ""); boxes.add(b); }
         } catch (Exception e) { call.reject("Dữ liệu chữ không đúng: " + e.getMessage()); return; }
         File out = new File(workDir(), "out-" + System.currentTimeMillis() + ".mp4");
         main.post(() -> {

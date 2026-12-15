@@ -130,7 +130,33 @@
     }
     return out;
   }
-  window.VSUB = {tracks, splitSegs, parseRules, safeText, DEFAULT_RULES, fmtT, trAll, normTxt, keepLine};
+  /* names from the game (heroes, lords, items) put in as the app writes them in Vietnamese before translating, so
+     the translator does not turn them into ordinary words */
+  const FIXED = [['王者万象棋', 'Vương Giả Vạn Tượng Kỳ'], ['万象棋', 'Vạn Tượng Kỳ']];
+  function glossary(names) {
+    const g = FIXED.slice();
+    for (const [zh, vi] of Object.entries(names || {})) if (zh.length >= 2 && vi && /[\u3400-\u9fff]/.test(zh) && !/[\u3400-\u9fff]/.test(vi) && !/[0-9]/.test(zh)) g.push([zh, vi]);
+    return g.sort((a, b) => b[0].length - a[0].length);
+  }
+  function withNames(text, g) {
+    let t = String(text || '');
+    for (const [zh, vi] of g || []) if (t.includes(zh)) t = t.split(zh).join(' ' + vi + ' ');
+    return t.replace(/\s{2,}/g, ' ').trim();
+  }
+  /* where the translated text goes on screen: the original box, widened (up to 92 % of the width, same centre) and
+     then wrapped on 2 lines so the Vietnamese, usually longer, stays readable; sizes are fractions of the frame */
+  function fitBox(b, text, W, H, measure) {
+    const minFs = 0.018 * H, pad = f => f * 0.3, maxW = 0.92 * W, cx = (b.x + b.w / 2) * W, cy = (b.y + b.h / 2) * H;
+    const wrap = (t, fs, mw) => { const ws = String(t).split(/\s+/).filter(Boolean), ls = []; let cur = ''; for (const w of ws) { const n = cur ? cur + ' ' + w : w; if (!cur || measure(n, fs) <= mw) cur = n; else { ls.push(cur); cur = w; } } if (cur) ls.push(cur); return ls.length ? ls : ['']; };
+    let fs = Math.max(minFs, b.h * H * 0.68), w, lines;
+    const at = f => { w = Math.max(b.w * W, Math.min(maxW, measure(text, f) + 2 * pad(f))); lines = wrap(text, f, w - 2 * pad(f)); };
+    at(fs);
+    while (lines.length > 2 && fs > minFs) { fs = Math.max(minFs, fs * 0.9); at(fs); }
+    const h = Math.max(b.h * H, lines.length * fs * 1.12 + pad(fs) * 1.2);
+    const x = Math.min(Math.max(cx - w / 2, 0.02 * W), 0.98 * W - w), y = Math.min(Math.max(cy - h / 2, 0.01 * H), 0.99 * H - h);
+    return {x: x / W, y: y / H, w: w / W, h: h / H, fs: fs / H, lines: lines.length};
+  }
+  window.VSUB = {tracks, splitSegs, parseRules, safeText, DEFAULT_RULES, fmtT, trAll, normTxt, keepLine, glossary, withNames, fitBox};
 
   /* ---------- screen ---------- */
   const $ = id => document.getElementById(id);
@@ -177,7 +203,14 @@
   };
   window.__vsOpen = async path => { setInfo(await VS.open({path})); return V.info; };
 
-  const trFn = lang => t => window.PDTr(t, lang.startsWith('zh') ? 'zh-CN' : 'en', 'vi');
+  const trFn = lang => {
+    const g = lang.startsWith('zh') ? glossary(window.WXQ_LU && window.WXQ_LU.VN) : [];
+    return t => window.PDTr(withNames(t, g), lang.startsWith('zh') ? 'zh-CN' : 'en', 'vi');
+  };
+  /* text width in the same bold face the video gets (Android draws with its own sans-serif, Roboto) */
+  const mctx = document.createElement('canvas').getContext('2d');
+  const measure = (t, px) => { mctx.font = `800 ${px}px Roboto, "Noto Sans", sans-serif`; return mctx.measureText(t).width; };
+  const boxAt = x => { const R = rules(), t = safeText(x.vi, R), k = t + '|' + x.x + x.y + x.w + x.h; if (x._k !== k) { x._k = k; x._t = t; x._f = fitBox(x, t, V.info.width, V.info.height, measure); } return x._f; };
   async function run() {
     if (!V.info || V.busy) return;
     const lang = $('vsLang').value, doS = $('vsDoSpeech').checked && V.info.audio, doT = $('vsDoText').checked;
@@ -219,7 +252,7 @@
   $('vsStop').onclick = async () => { V.busy = false; try { await VS.cancel(); } catch (e) { } show('vsBusy', false); show('vsOpts', true); say('Đã huỷ.'); };
 
   function rowHtml(x, i, kind) {
-    return `<div class="vsrow" data-k="${kind}" data-i="${i}"><div class="vsrow-h"><button class="vst" data-seek="${x.s}">${fmtT(x.s)} – ${fmtT(x.e)}</button><span class="vsrc">${H(x.src)}</span><button class="vsdel" data-del aria-label="Bỏ dòng này">×</button></div><textarea rows="${kind === 's' ? 2 : 1}" data-vi aria-label="Bản dịch">${H(x.vi || '')}</textarea></div>`;
+    return `<div class="vsrow" data-k="${kind}" data-i="${i}"><div class="vsrow-h"><button class="vst" data-seek="${x.s}">${fmtT(x.s)} – ${fmtT(x.e)}</button><span class="vsrc">${H(x.src)}</span><button class="vsdel" data-del aria-label="Bỏ dòng này">×</button></div><textarea rows="2" data-vi aria-label="Bản dịch">${H(x.vi || '')}</textarea></div>`;
   }
   function review() {
     show('vsReview', true); show('vsOpts', true);
@@ -257,7 +290,7 @@
     if (!force && key === lastKey) return;
     lastKey = key;
     const W = box.clientWidth, Hh = box.clientHeight, side = Math.min(W, Hh);
-    L.innerHTML = bx.map(x => `<div class="vsbx" style="left:${x.x * 100}%;top:${x.y * 100}%;width:${x.w * 100}%;min-height:${x.h * 100}%;font-size:${Math.max(7, x.h * Hh * 0.62)}px">${H(safeText(x.vi, R))}</div>`).join('')
+    L.innerHTML = bx.map(x => { const f = boxAt(x), px = f.fs * Hh; return `<div class="vsbx" style="left:${f.x * 100}%;top:${f.y * 100}%;width:${f.w * 100}%;height:${f.h * 100}%;font-size:${px.toFixed(1)}px;padding:0 ${(px * 0.3).toFixed(1)}px;border-radius:${(px * 0.18).toFixed(1)}px">${H(x._t)}</div>`; }).join('')
       + subs.map(x => `<div class="vssb" style="top:${V.pos * 100}%;font-size:${(side * 0.052 * V.size).toFixed(1)}px">${H(safeText(x.vi, R))}</div>`).join('');
   }
   const tick = () => { drawLayer(); raf = $('vsVideo').paused ? 0 : requestAnimationFrame(tick); };
@@ -269,12 +302,12 @@
     if (!V.info || V.busy) return;
     const R = rules();
     const subs = V.subs.filter(x => (x.vi || '').trim()).map(x => ({s: x.s, e: x.e, text: safeText(x.vi, R)}));
-    const boxes = V.boxes.filter(x => (x.vi || '').trim()).map(x => ({s: x.s, e: x.e, x: x.x, y: x.y, w: x.w, h: x.h, text: safeText(x.vi, R)}));
+    const boxes = V.boxes.filter(x => (x.vi || '').trim()).map(x => { const f = boxAt(x); return {s: x.s, e: x.e, x: f.x, y: f.y, w: f.w, h: f.h, fs: f.fs, text: x._t}; });
     if (!subs.length && !boxes.length) { say('Chưa có chữ Việt nào để gắn vào video.', true); return; }
     V.busy = true; show('vsBusy', true); show('vsDone', false); stage('Đang làm video…', 0);
     try { $('vsVideo').pause(); } catch (e) { }
     try {
-      V.out = await VS.render({path: V.info.path, subs, boxes, style: {size: V.size, pos: V.pos, alpha: 0.82}});
+      V.out = await VS.render({path: V.info.path, subs, boxes, style: {size: V.size, pos: V.pos, alpha: 0.94}});
       $('vsDoneTx').textContent = `Đã lưu video mới vào thư viện của máy (${V.out.where}), tên ${V.out.name}. Mở TikTok rồi chọn video này để đăng.`;
       show('vsDone', true);
       $('vsDone').scrollIntoView({block: 'nearest'});

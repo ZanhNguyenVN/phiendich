@@ -181,6 +181,13 @@ const VSUB = window.VSUB;
   eq('TikTok words swapped, whole words only, capital kept', VSUB.safeText('Giết hắn đi, máu còn ít. Chết rồi! Giết chết boss. Cái máuu', R), 'Hạ hắn đi, HP còn ít. Gục rồi! Hạ gục boss. Cái máuu');
   eq('rules read from "a = b" and "a -> b" lines', VSUB.parseRules('a = b\nc -> d\n\nbad'), [['a', 'b'], ['c', 'd']]);
   eq('time shown as m:ss.s', [VSUB.fmtT(0), VSUB.fmtT(65400)], ['0:00.0', '1:05.4']);
+  const g = VSUB.glossary({'周瑜': 'Chu Du', '瑶': 'Dao', '暴风大剑': 'Đại Kiếm Bão Táp', '1阶': 'Bậc 1'});
+  eq('game names put in before translating, longest first, one-letter names left out', VSUB.withNames('王者万象棋里周瑜配暴风大剑，瑶也不错', g), '王者万象棋里 Chu Du 配 Đại Kiếm Bão Táp ，瑶也不错'.replace('王者万象棋', 'Vương Giả Vạn Tượng Kỳ ').replace('Vương Giả Vạn Tượng Kỳ 里', 'Vương Giả Vạn Tượng Kỳ 里'));
+  const m = (t, px) => t.length * px * 0.55;
+  const fb = VSUB.fitBox({x: 0.4, y: 0.5, w: 0.2, h: 0.04}, 'Đề xuất đội hình Chu Du', 720, 1280, m);
+  eq('a short box widens around its centre so the longer Vietnamese fits on one line', [fb.lines, fb.w > 0.2, Math.abs(fb.x + fb.w / 2 - 0.5) < 0.001, fb.fs > 0.02], [1, true, true, true]);
+  const fl = VSUB.fitBox({x: 0.05, y: 0.1, w: 0.9, h: 0.05}, 'Đây là một câu rất dài cần phải xuống dòng vì không thể nằm trên một dòng duy nhất được nữa đâu', 720, 1280, m);
+  eq('a long text wraps to at most 2 lines and stays inside the frame', [fl.lines <= 2, fl.x >= 0.019, fl.x + fl.w <= 0.981, fl.y + fl.h <= 0.991], [true, true, true, true]);
 }
 (async () => {
   let calls = 0;

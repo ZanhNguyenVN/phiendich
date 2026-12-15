@@ -270,7 +270,7 @@ async function main() {
   log('RESULT vs-make', await ev(`JSON.stringify({out: window.__vs.out, info: document.getElementById('vsInfo').textContent, done: document.getElementById('vsDoneTx').textContent})`));
   await ev(`(() => { document.getElementById('vsDone').scrollIntoView({block: 'center'}); return 1; })()`); await sleep(400); shot('09c-xong');
   // read the new video back: its frames should carry the Vietnamese
-  log('RESULT vs-check', await ev(`window.__vs.out ? window.__vsPlugin.frames({path: window.__vs.out.path, script: 'latin', every: 2000}).then(r => r.frames.map(f => f.t + ':' + f.l.map(l => l[4]).join(' / ')).join(' | ')).catch(e => 'ERR ' + e.message) : 'no video'`));
+  log('RESULT vs-check', await ev(`window.__vs.out ? window.__vsPlugin.frames({path: window.__vs.out.path, script: 'latin', every: 4000}).then(r => r.frames.map(f => f.t + ':' + f.l.map(l => l[4]).join(' / ')).join(' | ')).catch(e => 'ERR ' + e.message) : 'no video'`));
   ws.close();
 }
 main().catch(e => { console.log('CDP-TEST ERROR', e && e.message); }).finally(() => process.exit(0));
