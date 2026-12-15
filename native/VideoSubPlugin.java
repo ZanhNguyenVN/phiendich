@@ -575,7 +575,8 @@ public class VideoSubPlugin extends Plugin {
             final Runnable timeout = () -> { if (!done) { try { sr.cancel(); } catch (Exception ignored) {} partDone(this, all(), "hết giờ"); } };
             // 6 s in, a recognizer that reads the sound has taken at least 3 s of it; one that took almost none is
             // listening to the microphone instead: the next recognizer gets this part
-            final Runnable stall = () -> {
+            final Runnable stall = this::stallCheck;
+            void stallCheck() {
                 if (done) return;
                 int need = Math.min(to - from, 16000 * 3) - 3200;
                 if (written - from < need) {
@@ -583,7 +584,7 @@ public class VideoSubPlugin extends Plugin {
                     done = true; close(); try { sr.cancel(); } catch (Exception ignored) {}
                     useEngine(ei + 1);
                 }
-            };
+            }
             Part(int[] r) { from = r[0]; to = r[1]; written = r[0]; }
 
             void start() {
