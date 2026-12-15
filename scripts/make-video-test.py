@@ -1,0 +1,66 @@
+# Makes the test video for "Dịch video": 8 s, 720x1280, big Chinese text on screen and Chinese speech (espeak-ng).
+# Output: vs-test.mp4 in the current folder. Needs ffmpeg; espeak-ng is optional (silence-free tones otherwise).
+import glob, shutil, subprocess, sys, os, wave, struct, math
+from PIL import Image, ImageDraw, ImageFont
+
+W, H, FPS, SEC = 720, 1280, 30, 8
+
+def font(size):
+    for f in glob.glob('/usr/share/fonts/**/NotoSansCJK-Bold.ttc', recursive=True) + glob.glob('/usr/share/fonts/**/NotoSansCJK-Regular.ttc', recursive=True):
+        try:
+            return ImageFont.truetype(f, size, index=2)   # 2 = Simplified Chinese
+        except Exception:
+            pass
+    return ImageFont.load_default()
+
+big, mid, small = font(64), font(52), font(18)
+
+def frame(t):
+    im = Image.new('RGB', (W, H))
+    d = ImageDraw.Draw(im)
+    for y in range(0, H, 8):   # dark blue to purple, like a game screen
+        k = y / H
+        d.rectangle([0, y, W, y + 8], fill=(int(20 + 60 * k), int(24 + 10 * k), int(60 + 50 * k)))
+    d.rounded_rectangle([60, 150, 660, 260], 18, fill=(200, 60, 40))
+    d.text((360, 205), '王者万象棋新赛季', font=big, fill=(255, 240, 200), anchor='mm')
+    if t >= 3:
+        d.text((360, 620), '周瑜阵容推荐', font=mid, fill=(255, 255, 255), anchor='mm')
+    d.text((360, 1180), '本视频仅供测试 小字说明 不需要翻译', font=small, fill=(200, 200, 210), anchor='mm')
+    d.text((40, 40), '%02d' % int(t), font=small, fill=(255, 255, 255))
+    return im
+
+def speech(path):
+    lines = [(0.8, '大家好，今天我们来看新赛季的阵容。'), (4.6, '周瑜这套阵容非常强势。')]
+    es = shutil.which('espeak-ng') or shutil.which('espeak')
+    rate = 16000
+    out = [0] * (rate * SEC)
+    for start, text in lines:
+        if es:
+            tmp = 'vs-tmp.wav'
+            subprocess.run([es, '-v', 'cmn', '-s', '150', '-w', tmp, text], check=True)
+            with wave.open(tmp) as w:
+                sr, n, ch, sw = w.getframerate(), w.getnframes(), w.getnchannels(), w.getsampwidth()
+                raw = w.readframes(n)
+            os.remove(tmp)
+            samples = struct.unpack('<%dh' % (len(raw) // 2), raw)[::ch]
+            step = sr / rate
+            res = [samples[int(i * step)] for i in range(int(len(samples) / step))]
+        else:   # no speech engine here: short tones so the sound is not empty
+            res = [int(6000 * math.sin(2 * math.pi * 440 * i / rate)) for i in range(int(rate * 1.5))]
+        o = int(start * rate)
+        for i, v in enumerate(res):
+            if o + i < len(out):
+                out[o + i] = max(-32768, min(32767, out[o + i] + v))
+    with wave.open(path, 'w') as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(rate)
+        w.writeframes(struct.pack('<%dh' % len(out), *out))
+
+speech('vs-speech.wav')
+ff = subprocess.Popen(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', '%dx%d' % (W, H), '-r', str(FPS), '-i', '-',
+                       '-i', 'vs-speech.wav', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-preset', 'veryfast', '-c:a', 'aac', '-b:a', '96k', '-shortest', 'vs-test.mp4'], stdin=subprocess.PIPE)
+for i in range(FPS * SEC):
+    ff.stdin.write(frame(i / FPS).tobytes())
+ff.stdin.close()
+ff.wait()
+os.remove('vs-speech.wav')
+print('made vs-test.mp4', os.path.getsize('vs-test.mp4'), 'bytes', 'speech' if (shutil.which('espeak-ng') or shutil.which('espeak')) else 'tones')

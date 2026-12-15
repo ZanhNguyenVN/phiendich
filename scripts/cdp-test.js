@@ -253,6 +253,24 @@ async function main() {
   await ev(`window.__picView.open()`); await sleep(500); shot('07d-anh-toan-man-hinh');
   log('RESULT photo-view', await ev(`({open: !document.getElementById('picView').hidden, w: document.getElementById('picBig').width})`));
   await ev(`document.getElementById('picClose').click()`);
+
+  // 9) video translation: open the test video, listen and read, then make the new video
+  await ev(`(() => { window.__show('wk'); document.querySelector('#wkSeg [data-w=video]').click(); return 1; })()`); await sleep(500);
+  log('RESULT vs-open', await ev(`window.__vsOpen('/data/data/vn.zanh.phiendich/files/vs-test.mp4').then(i => JSON.stringify(i)).catch(e => 'ERR ' + e.message)`));
+  shot('09a-dich-video');
+  await ev(`(() => { window.__vsRun(); return 1; })()`);
+  for (let i = 0; i < 90 && (await ev(`window.__vs.busy`)); i++) await sleep(2000);
+  log('RESULT vs-result', await ev(`JSON.stringify({info: document.getElementById('vsInfo').textContent, subs: window.__vs.subs.map(x => [x.s, x.e, x.src, x.vi]), boxes: window.__vs.boxes.map(x => [x.s, x.e, x.src, x.vi])})`));
+  await ev(`(() => { const v = document.getElementById('vsVideo'); v.currentTime = 5; return 1; })()`); await sleep(1500);
+  await ev(`(() => { document.getElementById('vsReview').scrollIntoView({block: 'start'}); return 1; })()`); await sleep(500); shot('09b-xem-thu');
+  // if the emulator heard nothing, one line by hand so the subtitle drawing is tested too
+  await ev(`(() => { if (!window.__vs.subs.length) window.__vs.subs.push({s: 1000, e: 6000, src: '测试', vi: 'Giết địch xong thì máu còn ít, thử phụ đề tiếng Việt'}); return 1; })()`);
+  await ev(`(() => { window.__vsMake(); return 1; })()`);
+  for (let i = 0; i < 90 && (await ev(`window.__vs.busy`)); i++) await sleep(2000);
+  log('RESULT vs-make', await ev(`JSON.stringify({out: window.__vs.out, info: document.getElementById('vsInfo').textContent, done: document.getElementById('vsDoneTx').textContent})`));
+  await ev(`(() => { document.getElementById('vsDone').scrollIntoView({block: 'center'}); return 1; })()`); await sleep(400); shot('09c-xong');
+  // read the new video back: its frames should carry the Vietnamese
+  log('RESULT vs-check', await ev(`window.__vs.out ? window.__vsPlugin.frames({path: window.__vs.out.path, script: 'latin', every: 2000}).then(r => r.frames.map(f => f.t + ':' + f.l.map(l => l[4]).join(' / ')).join(' | ')).catch(e => 'ERR ' + e.message) : 'no video'`));
   ws.close();
 }
 main().catch(e => { console.log('CDP-TEST ERROR', e && e.message); }).finally(() => process.exit(0));

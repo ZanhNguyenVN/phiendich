@@ -866,6 +866,24 @@ main.wxmode .dsrc{color:var(--k-mute);background:none;border-color:var(--k-line)
 .lufm-t button.on .pc{color:var(--k-gold2)}
 .lufm-g{margin:7px 0 0;font-size:11.5px;color:var(--k-mute)}
 @media (max-width:370px){.lutc2 select{max-width:124px;font-size:12px}.lutc2 label{font-size:11.5px}.luta{width:24px}}
+/* Dịch video */
+@media (max-width:370px){#wkSeg{display:grid;grid-template-columns:1fr 1fr;border-radius:22px}#wkSeg button{padding:0 6px}}
+.bigacts.one{grid-template-columns:1fr}
+.vsbar{height:8px;border-radius:5px;background:var(--card2);overflow:hidden;margin:10px 0 4px}
+.vsbar i{display:block;height:100%;width:0;background:var(--jade);transition:width .3s}
+.vsrules summary{font-size:14px;color:var(--mute);min-height:40px;display:flex;align-items:center}
+.vsplay{position:relative;width:100%;margin:0 auto;border-radius:14px;overflow:hidden;background:#000}
+.vsplay video{display:block;width:100%;height:100%;object-fit:contain}
+#vsLayer{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#vsReview .panel .grid2{margin-bottom:6px}
+.vssb{position:absolute;left:6%;right:6%;transform:translateY(-50%);text-align:center;font-weight:800;line-height:1.12;color:#fff;-webkit-text-stroke:.12em #000;paint-order:stroke fill;text-shadow:0 0 .1em #000}
+.vsbx{position:absolute;display:flex;align-items:center;justify-content:center;text-align:center;font-weight:800;line-height:1.08;color:#fff;background:rgba(12,14,22,.82);border-radius:.25em;padding:.08em .15em;box-sizing:border-box;overflow:hidden}
+.vsrow{border:1px solid var(--line);border-radius:14px;background:var(--card);padding:8px 10px;margin-bottom:8px}
+.vsrow-h{display:flex;align-items:center;gap:8px;min-height:36px}
+.vst{flex:none;border:0;background:var(--card2);color:var(--ink);border-radius:8px;font:600 12px var(--fui, inherit);padding:6px 8px;font-variant-numeric:tabular-nums}
+.vsrc{flex:1;min-width:0;font-size:13px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vsdel{flex:none;width:36px;height:36px;border:0;background:none;color:var(--mute);font-size:22px;border-radius:10px}
+.vsrow textarea{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:500 15px/1.4 inherit;padding:8px 10px;margin-top:6px;resize:vertical}
 /* picker */
 .wxpick{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;background:#0a101d;color:var(--k-ink)}
 .wxpick[hidden]{display:none}
@@ -1044,7 +1062,7 @@ main.wxmode .dsrc{color:var(--k-mute);background:none;border-color:var(--k-line)
 <!-- WORK TOOLS -->
 <section class="view" id="v-wk">
   <div class="vh"><h1>Công việc</h1></div>
-  <div class="seg" id="wkSeg"><button data-w="scan" aria-pressed="true">Quét chữ</button><button data-w="clock" aria-pressed="false">Giờ thế giới</button><button data-w="voice" aria-pressed="false">Ghi chú nói</button></div>
+  <div class="seg" id="wkSeg"><button data-w="scan" aria-pressed="true">Quét chữ</button><button data-w="clock" aria-pressed="false">Giờ thế giới</button><button data-w="voice" aria-pressed="false">Ghi chú nói</button><button data-w="video" aria-pressed="false">Dịch video</button></div>
 
   <div id="wk-scan">
     <div class="bigacts">
@@ -1094,6 +1112,44 @@ main.wxmode .dsrc{color:var(--k-mute);background:none;border-color:var(--k-line)
       <div class="plan" id="wcPlan"></div>
       <div class="sugg" id="wcSuggest"></div>
       <div class="row"><button class="btn btnj" id="wcToCal" style="flex:1">Ghi giờ họp vào lịch</button></div>
+    </div>
+  </div>
+
+  <div id="wk-video" hidden>
+    <div class="bigacts one">
+      <button class="bigbtn" id="vsPick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5.5" width="13" height="13" rx="2.5"/><path d="M16 10.5l5-3v9l-5-3z"/></svg>Chọn video</button>
+    </div>
+    <div class="note" id="vsInfo">Chọn video tiếng Trung hoặc tiếng Anh. App nghe lời nói và đọc chữ trên màn hình ngay trên máy, dịch sang tiếng Việt, rồi làm video mới có chữ Việt để đăng TikTok.</div>
+    <div class="panel" id="vsOpts" hidden>
+      <label class="f">Tiếng trong video<select id="vsLang"><option value="zh-CN">Tiếng Trung</option><option value="en-US">Tiếng Anh</option></select></label>
+      <label class="chk"><input type="checkbox" id="vsDoSpeech" checked>Nghe lời nói, làm phụ đề</label>
+      <label class="chk"><input type="checkbox" id="vsDoText" checked>Đọc chữ trên màn hình, phủ bản dịch lên (bỏ chữ nhỏ)</label>
+      <label class="chk"><input type="checkbox" id="vsSafe" checked>Thay từ dễ bị TikTok chặn</label>
+      <details class="vsrules"><summary>Danh sách từ thay (mỗi dòng: từ = thay bằng)</summary><textarea class="ta" id="vsRules" rows="7" spellcheck="false"></textarea></details>
+      <div class="row"><button class="btn btnj" id="vsGo" style="flex:1">Bắt đầu nghe và đọc</button></div>
+    </div>
+    <div class="panel" id="vsBusy" hidden>
+      <div id="vsStage" role="status" aria-live="polite">Đang làm…</div>
+      <div class="vsbar"><i id="vsBar"></i></div>
+      <div class="note">Giữ app mở trong lúc làm. Video dài thì lâu hơn.</div>
+      <div class="row"><button class="btn btns" id="vsStop">Huỷ</button></div>
+    </div>
+    <div id="vsReview" hidden>
+      <h2>Xem thử</h2>
+      <div class="vsplay" id="vsPlay"><video id="vsVideo" controls playsinline preload="metadata"></video><div id="vsLayer" aria-hidden="true"></div></div>
+      <div class="panel"><div class="grid2"><label class="f">Cỡ chữ phụ đề<select id="vsSize"><option value="0.8">Nhỏ</option><option value="1">Vừa</option><option value="1.25">To</option><option value="1.5">Rất to</option></select></label>
+      <label class="f">Vị trí phụ đề<input type="range" id="vsPos" min="0.15" max="0.9" step="0.01"></label></div>
+      <div class="note" style="margin-top:0">Phụ đề mặc định ở khoảng 3/4 màn hình để không bị chữ và nút của TikTok che. Chạm vào giờ của một dòng để xem đúng đoạn đó.</div></div>
+      <h2 id="vsSubsH">Phụ đề lời nói</h2>
+      <div id="vsSubs"></div>
+      <h2 id="vsBoxesH">Chữ trên màn hình</h2>
+      <div id="vsBoxes"></div>
+      <div class="row"><button class="btn btnj" id="vsMake" style="flex:1">Xuất video</button></div>
+    </div>
+    <div class="panel" id="vsDone" hidden>
+      <h3>Xong rồi</h3>
+      <div class="note" id="vsDoneTx"></div>
+      <div class="row"><button class="btn btnj" id="vsShare" style="flex:1">Chia sẻ</button><button class="btn btns" id="vsView">Mở video</button></div>
     </div>
   </div>
 
@@ -1171,6 +1227,7 @@ main.wxmode .dsrc{color:var(--k-mute);background:none;border-color:var(--k-line)
 <script src="ocrpic.js"></script>
 <script src="wclock.js"></script>
 <script src="app.js"></script>
+<script src="vsub.js"></script>
 <script src="wxq/vi.js"></script>
 <script src="wxq/s2changes.js"></script>
 <script src="wxq/lineups.js"></script>
