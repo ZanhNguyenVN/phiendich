@@ -12,7 +12,7 @@ window.VSUB_ALIASES = {
 };
 window.VSUB_TERMS = [
   // the guide
-  ['阵容推荐', 'đội hình gợi ý'], ['阵容', 'đội hình'], ['运营思路', 'lối vận hành'], ['运营', 'vận hành'], ['思路', 'lối chơi'], ['玩法', 'lối chơi'],
+  ['阵容推荐', 'đội hình gợi ý'], ['阵容组成', 'đội hình'], ['前言', 'mở đầu'], ['成果', 'thành quả'], ['运营思路图', 'lối vận hành'], ['阵容', 'đội hình'], ['运营思路', 'lối vận hành'], ['运营', 'vận hành'], ['思路', 'lối chơi'], ['玩法', 'lối chơi'],
   ['攻略制作', 'hướng dẫn'], ['攻略', 'hướng dẫn'], ['小技巧', 'mẹo nhỏ'], ['站位参考', 'vị trí đứng tham khảo'], ['站位', 'vị trí đứng'],
   // board, shop, levels
   ['拍卖行', 'sàn đấu giá', 1], ['拍卖', 'đấu giá', 1], ['棋手经验', 'kinh nghiệm kỳ thủ', 1], ['棋手', 'kỳ thủ', 1], ['天赋', 'thiên phú', 1], ['装备', 'trang bị', 1],
