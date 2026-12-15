@@ -193,7 +193,7 @@ const VSUB = window.VSUB;
     eq('labels read as one line become the names side by side, a stray badge letter dropped', [P('云中君 瑶'), P('R 刘禅')], [{vi: 'Vân Trung Quân Dao'}, {vi: 'Lưu Thiện'}]);
     eq('the user\'s own words come first; "-" keeps a logo as it is', [P('周瑜'), P('暗藏玄G')], [{vi: 'Chu Du (C)'}, {skip: true}]);
     eq('rounds, levels and auctions with their numbers', [P('8-11回合'), P('12回合及以后'), P('棋手升至4级'), P('第1次拍卖')], [{vi: 'Vòng 8-11'}, {vi: 'Vòng 12 trở đi'}, {vi: 'Kỳ thủ lên cấp 4'}, {vi: 'Đấu giá lần 1'}]);
-    eq('in a sentence the game words go in Vietnamese and the rest is left to the translator', P('只要一张刘禅就能吃鸡'), {zh: '只要一张 Lưu Thiện 就能 ăn top 1'});
+    eq('in a sentence the names and the words the translator gets wrong go in, the rest is left to it', [P('只要一张刘禅就能吃鸡'), P('今天我们来看新赛季的阵容'), P('棋手升到5级以后')], [{zh: '只要一张 Lưu Thiện 就能 ăn top 1'}, {zh: '今天我们来看新赛季的阵容'}, {zh: 'kỳ thủ 升到 cấp 5 以后'}]);
     eq('several words that would keep the Chinese order: only the names go in', [P('刘禅阵容推荐'), P('王者万象棋新赛季')], [{zh: 'Lưu Thiện 阵容推荐'}, {zh: 'Vương Giả Vạn Tượng Kỳ 新赛季'}]);
     eq('one-letter names: 瑶 always, 镜 only standing alone', [P('刘禅和瑶的配合'), P('这个镜子'), P('镜和瑶')], [{zh: 'Lưu Thiện 和 Dao 的配合'}, {zh: '这个镜子'}, {zh: 'Kính 和 Dao'}]);
     eq('the user\'s Vietnamese fixes applied after translating', VSUB.fixVi('Yunzhongjun rất mạnh , đúng không ?', V), 'Vân Trung Quân rất mạnh, đúng không?');

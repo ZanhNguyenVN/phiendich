@@ -200,7 +200,7 @@
   function makeVocab(names, terms, user) {
     const u = parseVocab(user), map = new Map(), nm = new Set();
     for (const [zh, vi] of Object.entries(names || {})) if (zh && vi && CJK.test(zh) && !CJK.test(vi)) { map.set(zh, vi); nm.add(zh); }
-    for (const [zh, vi] of terms || []) { map.set(zh, vi); nm.delete(zh); }
+    for (const [zh, vi, inSentence] of terms || []) { map.set(zh, vi); if (inSentence) nm.add(zh); else nm.delete(zh); }
     for (const [zh, vi] of u.pre) { map.set(zh, vi); nm.add(zh); }
     const exact = new Map();
     for (const [zh, vi] of map) exact.set(normTxt(zh), vi);
@@ -232,22 +232,19 @@
       return c;
     }) : s;
     const tidy = s => s.replace(/\s{2,}/g, ' ').replace(/\s+([，。！？、,.!?])/g, '$1').trim();
-    let t = raw;
-    for (const [re, to] of PATTERNS()) t = t.replace(re, (...g) => { hits++; return to.replace(/\$(\d)/g, (_, k) => g[+k] || ''); });
-    t = tidy(ones(put(V.re, t)));
-    if (!CJK.test(t)) {
-      // one word or pattern made the whole line: done. Several pieces put together would keep the Chinese word order
-      // ("周瑜阵容推荐" → "Chu Du đội hình gợi ý"), so the translator gets the line with only the names put in.
-      if (hits <= 1) return {vi: cap1(t.replace(/[，。！？、]/g, m => ({'，': ',', '。': '.', '！': '!', '？': '?', '、': ','}[m])))};
-      return {zh: tidy(ones(put(V.reN, raw)))};
-    }
-    return {zh: t};
+    const pats = s => { for (const [re, to] of PATTERNS()) s = s.replace(re, (...g) => { hits++; return to.replace(/\$(\d)/g, (_, k) => g[+k] || ''); }); return s; };
+    const t = tidy(ones(put(V.re, pats(raw))));
+    // one word or pattern made the whole line: done
+    if (!CJK.test(t) && hits <= 1) return {vi: cap1(t.replace(/[，。！？、]/g, m => ({'，': ',', '。': '.', '！': '!', '？': '?', '、': ','}[m])))};
+    // a sentence, or several pieces that would keep the Chinese word order ("周瑜阵容推荐" → "Chu Du đội hình gợi ý"):
+    // the translator gets it with only the names and the words it gets wrong put in
+    return {zh: tidy(ones(put(V.reN, pats(raw))))};
   }
   /* after translating: the user's Vietnamese fixes, tidy spaces */
   function fixVi(text, V) {
     let t = String(text || '');
     if (V && V.post.length) t = safeText(t, V.post);
-    return t.replace(/\s+([,.!?;:])/g, '$1').replace(/\s{2,}/g, ' ').trim();
+    return cap1(t.replace(/\s+([,.!?;:])/g, '$1').replace(/\s{2,}/g, ' ').trim());
   }
 
   /* where the translated text goes on screen. A card label ("cover") stays where it was, in the card's colours: the

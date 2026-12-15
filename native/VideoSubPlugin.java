@@ -735,7 +735,7 @@ public class VideoSubPlugin extends Plugin {
                 JSObject f = new JSObject(); f.put("t", t);
                 if (bm != null) {
                     int[] th = thumb(bm);
-                    if (last != null && since < 10 && diff(th, last) < 2.2) { f.put("same", 1); same++; since++; }
+                    if (last != null && since < 10 && unchanged(th, last)) { f.put("same", 1); same++; since++; }
                     else {
                         JSArray ls = new JSArray();
                         try {
@@ -766,15 +766,23 @@ public class VideoSubPlugin extends Plugin {
         } finally { try { m.release(); } catch (Exception ignored) {} try { rec.close(); } catch (Exception ignored) {} }
     }
 
-    /** 32×18 grey picture of a frame, to tell a frame that did not change */
+    /** small grey picture of a frame (64 across), to tell a frame that did not change */
     private static int[] thumb(Bitmap bm) {
-        Bitmap t = Bitmap.createScaledBitmap(bm, 32, 18, true);
-        int[] p = new int[32 * 18]; t.getPixels(p, 0, 32, 0, 0, 32, 18);
+        int tw = 64, th = Math.max(8, Math.min(128, Math.round(64f * bm.getHeight() / Math.max(1, bm.getWidth()))));
+        Bitmap t = Bitmap.createScaledBitmap(bm, tw, th, true);
+        int[] p = new int[tw * th]; t.getPixels(p, 0, tw, 0, 0, tw, th);
         if (t != bm) t.recycle();
         for (int i = 0; i < p.length; i++) { int c = p[i]; p[i] = (((c >> 16) & 255) * 3 + ((c >> 8) & 255) * 6 + (c & 255)) / 10; }
         return p;
     }
-    private static double diff(int[] a, int[] b) { long s = 0; for (int i = 0; i < a.length; i++) s += Math.abs(a[i] - b[i]); return s / (double) a.length; }
+    /** the same picture: hardly any change overall, and no spot that changed clearly (new words in a subtitle line
+        change a few spots a lot while the rest stays) */
+    private static boolean unchanged(int[] a, int[] b) {
+        if (a.length != b.length) return false;
+        long s = 0; int spots = 0;
+        for (int i = 0; i < a.length; i++) { int d = Math.abs(a[i] - b[i]); s += d; if (d > 22) spots++; }
+        return s / (double) a.length < 3.0 && spots <= 2;
+    }
 
     private static java.lang.reflect.Method confM; private static boolean confTried;
     /** how sure the reader is of a line (0..1); 1 on versions of the reader that do not say */
