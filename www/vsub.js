@@ -683,7 +683,10 @@
   $('vsFind').oninput = () => { V.q = $('vsFind').value; V.more = {s: 60, b: 60}; drawRows(); };
   $('vsReview').addEventListener('input', e => {
     const ta = e.target.closest('[data-vi]'); if (!ta) return;
-    const row = ta.closest('.vsrow'), x = list(row.dataset.k)[+row.dataset.i]; x.vi = ta.value; x.ed = true; drawLayer(true); keepSoon();
+    const row = ta.closest('.vsrow'), x = list(row.dataset.k)[+row.dataset.i]; x.vi = ta.value; x.ed = true;
+    // the same words elsewhere on screen (a label shown many times) change with it, unless fixed by hand there
+    if (row.dataset.k === 'b') for (const y of V.boxes) if (y !== x && y.src === x.src && y.ed !== true) y.vi = ta.value;
+    drawLayer(true); keepSoon();
   });
   $('vsReview').addEventListener('click', e => {
     const sk = e.target.closest('[data-seek]'); if (sk) { $('vsVideo').currentTime = +sk.dataset.seek / 1000 + 0.05; drawLayer(true); return; }
