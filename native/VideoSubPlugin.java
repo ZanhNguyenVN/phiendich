@@ -982,7 +982,7 @@ public class VideoSubPlugin extends Plugin {
     /* ---------------- make the new video ---------------- */
 
     static class Sub { long s, e; String text; }
-    static class Box { long s, e; float x, y, w, h, fs; String text; String[] lines; int bg = 0x0c0e16, fg = 0xffffff; boolean cover; }
+    static class Box { long s, e; float x, y, w, h, fs; String text; String[] lines; int bg = 0x0c0e16, fg = 0xffffff; boolean cover, sub; }
 
     /** Draws the subtitles and the covered text boxes for each frame; one bitmap kept until what is shown changes.
         Subtitle looks: "yellow" yellow letters on a dark box (like the guide videos people post), "white" white with a
@@ -1069,7 +1069,13 @@ public class VideoSubPlugin extends Plugin {
                 Paint bp = bgPaint;
                 if (x.cover) { bp = new Paint(Paint.ANTI_ALIAS_FLAG); bp.setColor(0xff000000 | x.bg); boxFill.setColor(0xff000000 | x.fg); }
                 else boxFill.setColor(Color.WHITE);
-                c.drawRoundRect(r, ts * 0.14f, ts * 0.14f, bp);
+                if (x.cover && !x.sub) {
+                    // the label's own colour with a soft edge: a slightly different shade does not draw a frame
+                    Paint soft = new Paint(bp); soft.setMaskFilter(new android.graphics.BlurMaskFilter(Math.max(0.6f, ts * 0.08f), android.graphics.BlurMaskFilter.Blur.NORMAL));
+                    c.drawRoundRect(r, ts * 0.14f, ts * 0.14f, soft);
+                    RectF in = new RectF(r); in.inset(ts * 0.12f, ts * 0.08f);
+                    if (in.width() > 0 && in.height() > 0) c.drawRoundRect(in, ts * 0.1f, ts * 0.1f, bp);
+                } else c.drawRoundRect(r, ts * 0.14f, ts * 0.14f, bp);
                 Paint.FontMetrics fm = boxFill.getFontMetrics();
                 float lh = ts * 1.15f, top = r.top + (r.height() - lh * x.lines.length) / 2f;
                 boxFill.setTextAlign(Paint.Align.CENTER);
@@ -1110,7 +1116,7 @@ public class VideoSubPlugin extends Plugin {
             JSONArray ba = call.getArray("boxes", new JSArray());
             for (int i = 0; i < ba.length(); i++) { JSONObject o = ba.getJSONObject(i); Box b = new Box(); b.s = o.getLong("s"); b.e = o.getLong("e"); b.x = (float) o.getDouble("x"); b.y = (float) o.getDouble("y"); b.w = (float) o.getDouble("w"); b.h = (float) o.getDouble("h"); b.fs = (float) o.optDouble("fs", 0); b.text = o.optString("text", "");
                 JSONArray ln = o.optJSONArray("lines"); if (ln != null) { b.lines = new String[ln.length()]; for (int j = 0; j < ln.length(); j++) b.lines[j] = ln.optString(j, ""); }
-                b.cover = o.optBoolean("cover", false); b.bg = o.optInt("bg", 0x0c0e16); b.fg = o.optInt("fg", 0xffffff); boxes.add(b); }
+                b.cover = o.optBoolean("cover", false); b.sub = o.optBoolean("sub", false); b.bg = o.optInt("bg", 0x0c0e16); b.fg = o.optInt("fg", 0xffffff); boxes.add(b); }
         } catch (Exception e) { call.reject("Dữ liệu chữ không đúng: " + e.getMessage()); return; }
         File[] olds = workDir().listFiles();   // videos left by earlier exports are already in the gallery
         if (olds != null) for (File f : olds) if (f.getName().startsWith("out-")) f.delete();
