@@ -957,7 +957,7 @@ public class VideoSubPlugin extends Plugin {
         // the room: along three rows through the line, as far as the background colour goes (a gap of 2 pixels ends it)
         int roomL = bb.left, roomR = bb.right;
         if (flat && !vert) {
-            int lim = Math.max(bb.width() * 3, bb.height() * 4), x0 = Math.max(0, bb.left - lim), x1 = Math.min(W, bb.right + lim), rw = x1 - x0;
+            int lim = Math.max(Math.round(bb.width() * 1.2f), bb.height() * 2), x0 = Math.max(0, bb.left - lim), x1 = Math.min(W, bb.right + lim), rw = x1 - x0;
             if (rw > 0) {
                 int[] ys = {bb.top + bb.height() / 4, (bb.top + bb.bottom) / 2, bb.bottom - bb.height() / 4};
                 int[][] rows = new int[3][rw];
@@ -971,7 +971,7 @@ public class VideoSubPlugin extends Plugin {
         return new int[]{bgc, fg, flat ? 1 : 0, roomL, roomR};
     }
     private static boolean allBg(int[][] rows, int i, int r, int g, int b) {
-        for (int[] row : rows) { int c = row[i]; if (Math.abs(((c >> 16) & 255) - r) + Math.abs(((c >> 8) & 255) - g) + Math.abs((c & 255) - b) > 48) return false; }
+        for (int[] row : rows) { int c = row[i]; if (Math.abs(((c >> 16) & 255) - r) + Math.abs(((c >> 8) & 255) - g) + Math.abs((c & 255) - b) > 30) return false; }
         return true;
     }
     private static int med(int[] h, int n) { int acc = 0; for (int i = 0; i < 256; i++) { acc += h[i]; if (acc * 2 >= n) return i; } return 255; }
@@ -1070,11 +1070,12 @@ public class VideoSubPlugin extends Plugin {
                 if (x.cover) { bp = new Paint(Paint.ANTI_ALIAS_FLAG); bp.setColor(0xff000000 | x.bg); boxFill.setColor(0xff000000 | x.fg); }
                 else boxFill.setColor(Color.WHITE);
                 if (x.cover && !x.sub) {
-                    // the label's own colour with a soft edge: a slightly different shade does not draw a frame
-                    Paint soft = new Paint(bp); soft.setMaskFilter(new android.graphics.BlurMaskFilter(Math.max(0.6f, ts * 0.08f), android.graphics.BlurMaskFilter.Blur.NORMAL));
-                    c.drawRoundRect(r, ts * 0.14f, ts * 0.14f, soft);
-                    RectF in = new RectF(r); in.inset(ts * 0.12f, ts * 0.08f);
-                    if (in.width() > 0 && in.height() > 0) c.drawRoundRect(in, ts * 0.1f, ts * 0.1f, bp);
+                    // the label's own colour, its edge faded in two steps: a slightly different shade draws no frame
+                    float e = Math.max(1f, ts * 0.06f);
+                    Paint soft = new Paint(bp);
+                    RectF o = new RectF(r); o.inset(-2 * e, -1.2f * e); soft.setAlpha(90); c.drawRoundRect(o, ts * 0.2f, ts * 0.2f, soft);
+                    RectF m = new RectF(r); m.inset(-e, -0.6f * e); soft.setAlpha(160); c.drawRoundRect(m, ts * 0.17f, ts * 0.17f, soft);
+                    c.drawRoundRect(r, ts * 0.14f, ts * 0.14f, bp);
                 } else c.drawRoundRect(r, ts * 0.14f, ts * 0.14f, bp);
                 Paint.FontMetrics fm = boxFill.getFontMetrics();
                 float lh = ts * 1.15f, top = r.top + (r.height() - lh * x.lines.length) / 2f;

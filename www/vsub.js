@@ -486,7 +486,7 @@
     }
     const top = Math.max(minF, lh * 0.8);
     // a label on its own pill or band may use the whole of it (less a margin), like the guide video does
-    room = cover && b.rl != null && b.rr != null ? {l: Math.min(b.x * W, b.rl * W + 0.25 * lh), r: Math.max((b.x + b.w) * W, b.rr * W - 0.25 * lh)} : null;   // never less than the Chinese
+    room = cover && b.rl != null && b.rr != null ? {l: Math.min(b.x * W - 0.1 * lh, b.rl * W + 0.25 * lh), r: Math.max((b.x + b.w) * W + 0.1 * lh, b.rr * W - 0.25 * lh)} : null;   // never less than the Chinese and its edge
     let maxW = Math.min(0.96 * W, rows > 1 ? Math.max(bw * 1.06, bw + 0.4 * lh) : cover ? Math.max(bw * 1.15, bw + 1.2 * lh) : Math.max(bw * 1.3, bw + 1.5 * lh));
     if (room && room.r - room.l > maxW) maxW = Math.min(0.96 * W, room.r - room.l);
     const capH = rows > 1 ? bh * 1.12 : Math.max(bh, lh) * 1.25, maxLines = rows > 1 ? rows + 2 : 2;
@@ -976,7 +976,7 @@
     const co = colorsOf(x);
     c.fillStyle = f.cover ? co.bg : 'rgba(12,14,22,.86)';
     // a box in the label's own colour gets a soft edge, so a slightly different shade does not draw a frame
-    if (f.cover && !x.sub) { c.save(); c.filter = `blur(${Math.max(0.6, fs * 0.08)}px)`; rr(c, bx, by, bw, bh, fs * 0.14); c.restore(); rr(c, bx + fs * 0.12, by + fs * 0.08, bw - fs * 0.24, bh - fs * 0.16, fs * 0.1); }
+    if (f.cover && !x.sub) { const e = Math.max(0.5, fs * 0.06); c.save(); c.globalAlpha = 90 / 255; rr(c, bx - 2 * e, by - 1.2 * e, bw + 4 * e, bh + 2.4 * e, fs * 0.2); c.globalAlpha = 160 / 255; rr(c, bx - e, by - 0.6 * e, bw + 2 * e, bh + 1.2 * e, fs * 0.17); c.restore(); rr(c, bx, by, bw, bh, fs * 0.14); }
     else rr(c, bx, by, bw, bh, fs * 0.14);
     c.fillStyle = f.cover ? co.fg : '#ffffff';
     c.textAlign = 'center'; c.textBaseline = 'alphabetic';
