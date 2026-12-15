@@ -62,6 +62,7 @@ async function translate(text, sl, tl) {
   throw new Error(errs[errs.length - 1]);
 }
 window.PDTranslate = t => translate(t, 'zh-CN', 'vi').then(r => r.text);   // used by the card encyclopedia (wxq/cards.js)
+window.PDTr = (t, sl, tl) => translate(t, sl, tl).then(r => r.text);   // used by video translation (vsub.js)
 // run translations two at a time so Google does not block a burst of requests
 async function mapLimit(items, n, fn) {
   const out = new Array(items.length); let i = 0;
@@ -736,7 +737,7 @@ $('noteMic').onclick = () => dictate($('noteMic'), $('noteTx'), (t, err) => { $(
 let wkTab = S('wkTab') || 'scan';
 function showWork(t) {
   wkTab = t; W('wkTab', t);
-  for (const k of ['scan', 'clock', 'voice']) $('wk-' + k).hidden = k !== t;
+  for (const k of ['scan', 'clock', 'voice', 'video']) $('wk-' + k).hidden = k !== t;
   document.querySelectorAll('#wkSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.w === t));
   if (t === 'clock') { drawWc(); drawPlan(); startClockTick(); } else stopClockTick();
   if (t === 'voice') { vnInfo(); drawUpcoming('vnUpcoming'); }

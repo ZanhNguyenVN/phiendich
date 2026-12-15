@@ -162,8 +162,43 @@ eq('tilted sticker angle about -8 degrees', Math.round(B[2].a * 180 / Math.PI), 
   X.state.f.D = {};
   eq('lineup search finds a hero by its Vietnamese name', X.luList('cong ton ly').every(o => o.h.some(h => h[0] === '公孙离')) && X.luList('cong ton ly').length >= 2, true);
 }
+// video translation helpers (www/vsub.js): load in a stand-in window with no screen
+global.window = global.window || {}; global.document = global.document || {getElementById: () => null};
+require('../www/vsub.js');
+const VSUB = window.VSUB;
+{
+  const fr = [0, 1, 2, 3].map(i => ({t: i * 1000 + 500, l: [[0.1, 0.1 + i * 0.002, 0.5, 0.05, '王者万象棋新赛季'], [0.1, 0.9, 0.2, 0.012, '小字说明文字'], [0.7, 0.05, 0.1, 0.04, '123']]}));
+  fr.push({t: 4500, l: [[0.2, 0.5, 0.4, 0.04, '只出现一次的字']]});
+  const tr = VSUB.tracks(fr, 1000, {lang: 'zh'});
+  eq('text seen in 4 frames is one item from 0 s to 4 s', tr.map(x => [x.src, x.s, x.e]), [['王者万象棋新赛季', 0, 4000]]);
+  eq('small text, numbers and one-frame flashes are left out', tr.length, 1);
+  const mis = VSUB.tracks([0, 1, 2, 3, 4].map(i => ({t: i * 1000 + 500, l: [[0.3, 0.46, 0.4, 0.045, i === 3 ? '周喻阵客推荐' : i === 1 ? '周瑜陈客推荐' : '周瑜阵容推荐']]})), 1000, {lang: 'zh'});
+  eq('a line misread in some frames stays one item, with the reading seen most often', mis.map(x => [x.src, x.s, x.e]), [['周瑜阵容推荐', 0, 5000]]);
+  const en = VSUB.tracks([{t: 500, l: [[0.1, 0.4, 0.6, 0.06, 'NEW SEASON']]}, {t: 1500, l: [[0.1, 0.4, 0.6, 0.06, 'NEW SEASON']]}], 1000, {lang: 'en'});
+  eq('English text kept', en.map(x => x.src), ['NEW SEASON']);
+  const sp = VSUB.splitSegs([{s: 0, e: 6000, text: '大家好，今天我们来看一下新赛季的阵容，周瑜这套阵容非常强势，大家一定要试一试。'}, {s: 7000, e: 7300, text: '好'}, {s: 8000, e: 9000, text: ''}], 'zh-CN');
+  eq('a long spoken part is split at commas into readable lines', [sp.length > 1, sp.every(x => x.src.length <= 36), sp[0].s, sp[sp.length - 2].e], [true, true, 0, 6000]);
+  eq('a very short line stays 1.2 s on screen', [sp[sp.length - 1].s, sp[sp.length - 1].e], [7000, 8200]);
+  const R = VSUB.parseRules(VSUB.DEFAULT_RULES);
+  eq('TikTok words swapped, whole words only, capital kept', VSUB.safeText('Giết hắn đi, máu còn ít. Chết rồi! Giết chết boss. Cái máuu', R), 'Hạ hắn đi, HP còn ít. Gục rồi! Hạ gục boss. Cái máuu');
+  eq('rules read from "a = b" and "a -> b" lines', VSUB.parseRules('a = b\nc -> d\n\nbad'), [['a', 'b'], ['c', 'd']]);
+  eq('time shown as m:ss.s', [VSUB.fmtT(0), VSUB.fmtT(65400)], ['0:00.0', '1:05.4']);
+  const g = VSUB.glossary({'周瑜': 'Chu Du', '瑶': 'Dao', '暴风大剑': 'Đại Kiếm Bão Táp', '1阶': 'Bậc 1'});
+  eq('game names put in before translating, longest first, one-letter names left out', VSUB.withNames('王者万象棋里周瑜配暴风大剑，瑶也不错', g), '王者万象棋里 Chu Du 配 Đại Kiếm Bão Táp ，瑶也不错'.replace('王者万象棋', 'Vương Giả Vạn Tượng Kỳ ').replace('Vương Giả Vạn Tượng Kỳ 里', 'Vương Giả Vạn Tượng Kỳ 里'));
+  const m = (t, px) => t.length * px * 0.55;
+  const fb = VSUB.fitBox({x: 0.4, y: 0.5, w: 0.2, h: 0.04}, 'Đề xuất đội hình Chu Du', 720, 1280, m);
+  eq('a short box widens around its centre so the longer Vietnamese fits on one line', [fb.lines, fb.w > 0.2, Math.abs(fb.x + fb.w / 2 - 0.5) < 0.001, fb.fs > 0.02], [1, true, true, true]);
+  const fl = VSUB.fitBox({x: 0.05, y: 0.1, w: 0.9, h: 0.05}, 'Đây là một câu rất dài cần phải xuống dòng vì không thể nằm trên một dòng duy nhất được nữa đâu', 720, 1280, m);
+  eq('a long text wraps to at most 2 lines and stays inside the frame', [fl.lines <= 2, fl.x >= 0.019, fl.x + fl.w <= 0.981, fl.y + fl.h <= 0.991], [true, true, true, true]);
+}
 (async () => {
   let calls = 0;
+  const vt = await VSUB.trAll(['一', '', '二', '三'], async t => { calls++; return t.split('\n').map(x => 'vi-' + x).join('\n'); });
+  eq('video lines translated in one request, empty kept empty', [vt, calls], [['vi-一', '', 'vi-二', 'vi-三'], 1]);
+  calls = 0;
+  const vt2 = await VSUB.trAll(['一', '二'], async t => { calls++; return t.includes('\n') ? 'gộp' : 'vi-' + t; });
+  eq('video lines merged by the translator: one by one instead', [vt2, calls], [['vi-一', 'vi-二'], 3]);
+  calls = 0;
   const ok = await PIC.translateAll(['a', 'b', 'c'], async t => { calls++; return t.toUpperCase(); }, async (idx, fn) => { for (const i of idx) await fn(i); });
   eq('pieces translated in one request', [ok, calls], [['A', 'B', 'C'], 1]);
   calls = 0;
