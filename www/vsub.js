@@ -31,9 +31,91 @@
     return /[a-z]{3,}/i.test(n);
   }
   const hex = c => '#' + ((Number(c) || 0) & 0xffffff).toString(16).padStart(6, '0');
+  /* ---------- the lines of one frame, made ready to follow from frame to frame ---------- */
+  const unitW = c => CJK.test(c) ? 1 : /\s/.test(c) ? 0.35 : 0.55;
+  const isPunct = c => /[\s\p{P}\p{S}]/u.test(c);
+  /* a word kept as it is (a channel name or logo such as 暗藏玄G, "= -" in Từ vựng) read on the same line as other
+     text is cut off that line: the box loses the share of the line those letters take */
+  function cutKept(p, kept) {
+    const raw = String(p.text || '');
+    const idx = [], low = [];
+    for (let i = 0; i < raw.length; i++) if (!isPunct(raw[i])) { idx.push(i); low.push(raw[i].toLowerCase()); }
+    const n = low.join('');
+    for (const k of kept) {
+      if (!k || k.length < 2) continue;
+      const at = n.indexOf(k);
+      if (at < 0 || k === n) continue;
+      const rs = idx[at], re = idx[at + k.length - 1] + 1;
+      const units = [...raw].map(unitW), tot = units.reduce((a, b) => a + b, 0) || 1, u = (a, b) => units.slice(a, b).reduce((x, y) => x + y, 0);
+      const parts = [[0, rs], [re, raw.length]].map(([a, b]) => {
+        const t = raw.slice(a, b), lead = t.length - t.trimStart().length, trail = t.length - t.trimEnd().length;
+        return {a: a + lead, b: b - trail, t: t.trim()};
+      }).filter(q => q.t && (CJK.test(q.t) || /[a-z]{3,}/i.test(q.t)));
+      return parts.flatMap(q => cutKept(Object.assign({}, p, {text: q.t, x: p.x + p.w * u(0, q.a) / tot, w: p.w * u(q.a, q.b) / tot, rl: null, rr: null}), kept));
+    }
+    return [p];
+  }
+  /* lines stacked under each other, the same size and close together (a card's 2-line description) are one piece of
+     text: translated together and drawn over the same place, in as many lines. Subtitles at the bottom stay apart. */
+  function paragraphs(ps) {
+    const zhp = p => CJK.test(p.text) && !p.vert;
+    const subLike = p => p.y + p.h / 2 > 0.78 && Math.abs(p.x + p.w / 2 - 0.5) < 0.15 && p.h > 0.035;
+    const L = ps.slice().sort((a, b) => a.y - b.y), used = new Set(), out = [];
+    for (let i = 0; i < L.length; i++) {
+      if (used.has(i)) continue;
+      used.add(i);
+      const g = Object.assign({}, L[i], {rows: 1, lhs: [L[i].h]});
+      if (zhp(g) && !subLike(g)) {
+        let last = L[i];
+        for (let j = i + 1; j < L.length && g.rows < 5; j++) {
+          const q = L[j];
+          if (q.y > last.y + last.h * 2.5) break;
+          if (used.has(j) || !zhp(q) || subLike(q)) continue;
+          const r = q.h / last.h, gap = q.y - (last.y + last.h), ov = Math.min(last.x + last.w, q.x + q.w) - Math.max(last.x, q.x);
+          if (r < 0.7 || r > 1.4 || gap < -0.35 * last.h || gap > 0.8 * last.h || ov < 0.6 * Math.min(last.w, q.w)) continue;
+          const x1 = Math.min(g.x, q.x), y1 = Math.min(g.y, q.y), x2 = Math.max(g.x + g.w, q.x + q.w), y2 = Math.max(g.y + g.h, q.y + q.h);
+          const sep = /[A-Za-z0-9]$/.test(g.text) && /^[A-Za-z0-9]/.test(q.text) ? ' ' : '';
+          Object.assign(g, {x: x1, y: y1, w: x2 - x1, h: y2 - y1, text: g.text + sep + q.text, rows: g.rows + 1, rl: g.rl != null && q.rl != null ? Math.min(g.rl, q.rl) : null, rr: g.rr != null && q.rr != null ? Math.max(g.rr, q.rr) : null});
+          g.lhs.push(q.h); used.add(j); last = q;
+        }
+      }
+      g.lh = g.lhs.reduce((a, b) => a + b, 0) / g.lhs.length; delete g.lhs;
+      out.push(g);
+    }
+    return out;
+  }
+  function framePieces(ls, opt) {
+    let P = (ls || []).map(l => ({x: l[0], y: l[1], w: l[2], h: l[3], text: String(l[4] || '').trim(), bg: l[5], fg: l[6], flat: l[7], conf: l[8], rl: l[9], rr: l[10]}));
+    if (opt.kept && opt.kept.length) P = P.flatMap(p => cutKept(p, opt.kept));
+    // a column of Chinese read top to bottom: much taller than wide
+    for (const p of P) if (p.h > 1.8 * p.w && (p.text.match(/[㐀-鿿]/g) || []).length >= 2) p.vert = true;
+    return opt.lang === 'zh' ? paragraphs(P) : P.map(p => Object.assign(p, {rows: 1, lh: p.h}));
+  }
+  const median = a => { const b = a.slice().sort((x, y) => x - y); return b.length ? b[b.length >> 1] : 0; };
+  /* two items on screen at the same time over the same place are one thing read two ways (a label as it lights up, a
+     part read alone and with its neighbour): the one seen more often stays */
+  function dedupe(items) {
+    const ord = items.map((b, i) => i).sort((a, c) => (items[c].n - items[a].n) || ((items[c].e - items[c].s) - (items[a].e - items[a].s)));
+    const keep = [];
+    for (const i of ord) {
+      const b = items[i];
+      const clash = keep.some(k => {
+        const tOv = Math.min(b.e, k.e) - Math.max(b.s, k.s);
+        if (tOv <= 0.5 * Math.min(b.e - b.s, k.e - k.s)) return false;
+        const ix = Math.max(0, Math.min(b.x + b.w, k.x + k.w) - Math.max(b.x, k.x)), iy = Math.max(0, Math.min(b.y + b.h, k.y + k.h) - Math.max(b.y, k.y));
+        if (ix * iy <= 0.4 * Math.min(b.w * b.h, k.w * k.h)) return false;
+        // only readings of the same words: one inside the other, or mostly the same letters
+        const p = normTxt(b.src), q = normTxt(k.src);
+        return p.includes(q) || q.includes(p) || sim(p, q) >= 0.5;
+      });
+      if (!clash) keep.push(b);
+    }
+    return items.filter(b => keep.includes(b));
+  }
   /* lines seen in frame after frame become one item with a start and an end time; a frame marked "same" (it did not
      change, so it was not read again) has the lines of the frame before. Lines cut by the edge of the picture and
-     lines the reader was unsure of are left out. */
+     lines the reader was unsure of are left out. Text that moves (a card flying in) is not followed: an item stays
+     where it was seen most, so its Vietnamese never floats over an empty place. */
   function tracks(frames, every, opt = {}) {
     const lang = opt.lang || 'zh', minH = opt.minH == null ? 0.03 : opt.minH, open = [], done = [];
     // some versions of the reader give every line a confidence of 0: the filter is used only when the values say something
@@ -41,30 +123,30 @@
     const useConf = top >= 0.5;
     let prev = [];
     for (const f of frames || []) {
-      const t = f.t, ls = f.same ? prev : (f.l || []);
+      const t = f.t, ls = f.same ? prev : framePieces(f.l || [], {lang, kept: opt.kept});
       prev = ls;
       for (const tr of open.splice(0)) (tr.last >= t - 2.5 * every ? open : done).push(tr);
-      for (const l of ls) {
-        const [x, y, w, h, text, bg, fg, flat, conf] = l;
+      for (const p of ls) {
+        const {x, y, w, h, text, bg, fg, flat, conf} = p;
         if (useConf && conf != null && conf < 0.3) continue;
         if ((x <= 0.002 || x + w >= 0.998) && w < 0.5) continue;
-        if (!keepLine(h, text, lang, minH, opt.known)) continue;
+        if (!keepLine(p.vert ? w : (p.lh || h), text, lang, minH, opt.known)) continue;
         const n = normTxt(text), box = {x, y, w, h};
         let best = null, bs = 0;
         for (const tr of open) {
           if (tr.last === t) continue;
           const s = sim(n, tr.n), o = iou(box, tr.box);
-          // the same words, or nearly the same words in the same place (the reader misread a letter or two)
-          if (((s >= 0.8 && o > 0.15) || (s >= 0.5 && o > 0.6)) && s + o > bs) { best = tr; bs = s + o; }
+          // the same words, or nearly the same words, in the same place (the reader misread a letter or two)
+          if (((s >= 0.8 && o > 0.35) || (s >= 0.5 && o > 0.6)) && s + o > bs) { best = tr; bs = s + o; }
         }
         const col = bg == null ? null : [bg, fg, flat ? 1 : 0];
         if (best) {
-          best.last = t; best.count++;
-          const b = best.box, nx = Math.min(b.x, x), ny = Math.min(b.y, y);
-          best.box = {x: nx, y: ny, w: Math.max(b.x + b.w, x + w) - nx, h: Math.max(b.y + b.h, y + h) - ny};
+          best.last = t; best.count++; best.box = box; best.boxes.push(box);
           best.v[text] = (best.v[text] || 0) + 1;
+          best.rows = Math.max(best.rows, p.rows || 1); best.lhs.push(p.lh || h); best.vert = best.vert && !!p.vert;
+          if (p.rl != null && p.rr != null) best.rooms.push([p.rl, p.rr]);
           if (col) best.cols.push(col);
-        } else open.push({first: t, last: t, count: 1, box, text, n, v: {[text]: 1}, cols: col ? [col] : []});
+        } else open.push({first: t, last: t, count: 1, box, boxes: [box], text, n, v: {[text]: 1}, cols: col ? [col] : [], rows: p.rows || 1, lhs: [p.lh || h], vert: !!p.vert, rooms: p.rl != null && p.rr != null ? [[p.rl, p.rr]] : []});
       }
     }
     done.push(...open);
@@ -72,8 +154,13 @@
     const lowMid = b => b.y + b.h / 2 > 0.55 && Math.abs(b.x + b.w / 2 - 0.5) < 0.14 && b.w > 0.15;
     const out = done.filter(tr => tr.count >= 2 || tr.box.h >= 0.05 || lowMid(tr.box))
       .map(tr => {
-        const o = {s: Math.max(0, tr.first - every / 2), e: tr.last + every / 2, x: tr.box.x, y: tr.box.y, w: tr.box.w, h: tr.box.h, n: tr.count,
+        const B = tr.boxes, x1 = median(B.map(b => b.x)), y1 = median(B.map(b => b.y)), x2 = median(B.map(b => b.x + b.w)), y2 = median(B.map(b => b.y + b.h));
+        const o = {s: Math.max(0, tr.first - every / 2), e: tr.last + every / 2, x: x1, y: y1, w: x2 - x1, h: y2 - y1, n: tr.count,
           src: Object.entries(tr.v).sort((a, b) => b[1] - a[1] || b[0].length - a[0].length)[0][0]};   // the reading seen most often
+        if (tr.rows > 1) Object.assign(o, {rows: tr.rows, lh: median(tr.lhs)});
+        if (tr.vert) o.vert = true;
+        // the free room around a label (its pill, its name band): kept only when it holds the label
+        if (tr.rooms.length) { const rl = median(tr.rooms.map(r => r[0])), rr = median(tr.rooms.map(r => r[1])); if (rl <= x1 + 0.002 && rr >= x2 - 0.002 && rr - rl > x2 - x1 + 0.004) Object.assign(o, {rl, rr}); }
         if (tr.cols.length) {
           const c = tr.cols[Math.floor(tr.cols.length / 2)], flat = tr.cols.filter(q => q[2]).length * 2 >= tr.cols.length;
           Object.assign(o, {bg: hex(c[0]), fg: hex(c[1]), cover: flat});
@@ -81,7 +168,7 @@
         return o;
       })
       .sort((a, b) => a.s - b.s || a.y - b.y);
-    return out.slice(0, 1500);
+    return dedupe(out).slice(0, 1500);
   }
   /* subtitles already burned into the video (many short lines, one after another, at the same height, low and
      centred): returns {y, h, idx} or null. Those lines are the words said, written exactly, so they are translated in
@@ -97,7 +184,10 @@
     }
     if (!best || best.length < 4) return null;
     const ys = best.map(x => x[1]).sort((a, b) => a - b), hs = best.map(x => x[2]).sort((a, b) => a - b);
-    return {y: ys[ys.length >> 1], h: hs[hs.length >> 1], idx: new Set(best.map(x => x[0]))};
+    const y = ys[ys.length >> 1], h = hs[hs.length >> 1], idx = new Set(best.map(x => x[0]));
+    // a subtitle read in two pieces, or a short one off the centre, at the same height and size, is one too
+    (boxes || []).forEach((b, i) => { const cy = b.y + b.h / 2; if (!idx.has(i) && !b.vert && Math.abs(cy - y) <= 0.03 && b.h > h * 0.7 && b.h < h * 1.4 && b.x > 0.03 && b.x + b.w < 0.97 && b.e - b.s <= 9000) idx.add(i); });
+    return {y, h, idx};
   }
   /* spoken lines that say what a burned-in subtitle already says (at the same time) are dropped. The others are shown
      only while no burned-in subtitle is on screen (they go at the same height, so both at once would overlap): a line
@@ -353,41 +443,71 @@
     return out;
   }
 
-  /* where the translated text goes on screen. A card label ("cover") stays where it was, in the card's colours: the
-     Vietnamese is shrunk to fit on one line in a box hardly wider than the Chinese, and only wraps when that would make
-     it too small. Other text gets a dark box, widened up to 92 % of the width and wrapped on 2 lines. Sizes are fractions
-     of the frame; lines are the lines as drawn (the preview and the video use the same). */
+  /* where the translated text goes on screen, like a card printed in Vietnamese: the letters about as tall as the
+     Chinese they replace, the box hardly bigger than the Chinese. A longer translation gets smaller letters (and a
+     second line only when the place is tall enough for two); small text is redone in its own colours, never in a dark
+     box; a paragraph keeps its place and wraps in it; a column of Chinese gets its words stacked. Text at the left or
+     right edge (a title) keeps that edge. Burned-in subtitles get the subtitle look, on one line when it fits. Sizes
+     are fractions of the frame; lines are the lines as drawn (the preview and the video use the same). */
   function fitBox(b, text, W, H, measure, opt = {}) {
+    const words = String(text).split(/\s+/).filter(Boolean);
+    const wrapAt = (f, mw) => { const ls = []; let cur = ''; for (const w of words) { const n = cur ? cur + ' ' + w : w; if (!cur || measure(n, f) <= mw) cur = n; else { ls.push(cur); cur = w; } } if (cur) ls.push(cur); return ls.length ? ls : ['']; };
+    const widest = (ls, f) => Math.max(...ls.map(l => measure(l, f)));
     if (b.sub) {
       const bw0 = b.w * W, bh0 = b.h * H, cx0 = (b.x + b.w / 2) * W, cy0 = (b.y + b.h / 2) * H, mW = 0.94 * W, pd = f => f * 0.35;
-      const wrap0 = (t, f, mw) => { const ws = String(t).split(/\s+/).filter(Boolean), ls = []; let cur = ''; for (const w of ws) { const n = cur ? cur + ' ' + w : w; if (!cur || measure(n, f) <= mw) cur = n; else { ls.push(cur); cur = w; } } if (cur) ls.push(cur); return ls.length ? ls : ['']; };
-      let f = Math.max(0.03 * H, Math.min(0.07 * H, bh0 * 0.82 * (opt.size || 1))), ls = wrap0(text, f, mW - 2 * pd(f));
-      while (ls.length > 2 && f > 0.022 * H) { f *= 0.9; ls = wrap0(text, f, mW - 2 * pd(f)); }
-      const w = Math.min(mW, Math.max(bw0 + 2 * pd(f), Math.max(...ls.map(l => measure(l, f))) + 2 * pd(f)));
-      const h = Math.max(bh0 * 1.45, ls.length * f * 1.15 + pd(f) * 0.9);
+      const f0 = Math.max(0.026 * H, Math.min(0.062 * H, bh0 * 0.78 * (opt.size || 1)));
+      let f = f0, ls = [String(text)];
+      if (measure(String(text), f0) + 2 * pd(f0) > mW) {
+        const fit1 = mW / (measure(String(text), 1) + 0.7);   // one line exactly as wide as allowed
+        if (fit1 >= f0 * 0.75) f = fit1 * 0.99;
+        else { f = f0 * 0.9; ls = wrapAt(f, mW - 2 * pd(f)); while (ls.length > 2 && f > 0.022 * H) { f *= 0.92; ls = wrapAt(f, mW - 2 * pd(f)); } }
+      }
+      const w = Math.min(mW, Math.max(bw0 + 2 * pd(f), widest(ls, f) + 2 * pd(f)));
+      const h = Math.max(bh0 * 1.3, ls.length * f * 1.15 + pd(f) * 0.9);
       const x = Math.min(Math.max(cx0 - w / 2, 0.01 * W), 0.99 * W - w), y = Math.min(Math.max(cy0 - h / 2, 0.005 * H), 0.995 * H - h);
       return {x: x / W, y: y / H, w: w / W, h: h / H, fs: f / H, lines: ls.length, ls, cover: true};
     }
-    // everything else stays the size of the Chinese it covers, like a card printed in Vietnamese: letters about as tall
-    // as the Chinese, one line, the box a little bigger than the Chinese and at most about 1.3 times as wide; a longer
-    // translation gets smaller letters, and only when they would get too small, a second line
-    const cover = !!(opt.cover != null ? opt.cover : b.cover), bw = b.w * W, bh = b.h * H, cx = (b.x + b.w / 2) * W, cy = (b.y + b.h / 2) * H;
-    const padX = f => f * 0.22, top = Math.max(0.011 * H, bh * 0.8), floor = Math.max(0.011 * H, top * (cover ? 0.45 : 0.55));
-    // a label on a card or a pill keeps to its own shape, like a card printed in Vietnamese; text over a picture may
-    // be a little wider than the Chinese it covers
-    const maxW = Math.min(0.96 * W, cover ? Math.max(bw * 1.15, bw + 1.2 * bh) : Math.max(bw * 1.3, bw + 1.5 * bh));
-    const wrap = (t, fs, mw) => { const ws = String(t).split(/\s+/).filter(Boolean), ls = []; let cur = ''; for (const w of ws) { const n = cur ? cur + ' ' + w : w; if (!cur || measure(n, fs) <= mw) cur = n; else { ls.push(cur); cur = w; } } if (cur) ls.push(cur); return ls.length ? ls : ['']; };
-    let fs = Math.min(top, (maxW - 2 * padX(top)) / Math.max(1, measure(text, 1))), lines = [String(text)];
-    if (fs < floor) {
-      fs = Math.max(floor, top * (cover ? 0.62 : 0.72));
-      lines = wrap(text, fs, maxW - 2 * padX(fs));
-      while (lines.length > 2 && fs > 0.011 * H) { fs = Math.max(0.011 * H, fs * 0.9); lines = wrap(text, fs, maxW - 2 * padX(fs)); }
+    const bw = b.w * W, bh = b.h * H, cx = (b.x + b.w / 2) * W, cy = (b.y + b.h / 2) * H, minF = 0.011 * H, padX = f => f * 0.22;
+    const rows = Math.max(1, b.rows || 1), lh = b.vert ? bw : (b.lh || b.h / rows) * H;
+    const cover = !!(opt.cover != null ? opt.cover : b.cover) || lh < 0.04 * H || !!b.vert;
+    let room = null;
+    const place = (w, h, ls, fs) => {
+      const left = !b.vert && b.x < 0.15 && b.x + b.w < 0.6, right = !b.vert && b.x + b.w > 0.85 && b.x > 0.4;
+      let x = left ? b.x * W - 0.1 * lh : right ? (b.x + b.w) * W + 0.1 * lh - w : cx - w / 2;
+      if (room && w <= room.r - room.l + 1) x = Math.min(Math.max(x, room.l), room.r - w);
+      x = Math.min(Math.max(x, 0.01 * W), 0.99 * W - w);
+      const y = Math.min(Math.max(cy - h / 2, 0.005 * H), 0.995 * H - h);
+      return {x: x / W, y: y / H, w: w / W, h: h / H, fs: fs / H, lines: ls.length, ls, cover};
+    };
+    if (b.vert) {
+      const ls = words.length ? words : [String(text)];
+      const fs = Math.max(minF, Math.min(bw * 0.8, (bw * 0.86) / Math.max(1, widest(ls, 1)), bh / (ls.length * 1.18 + 0.12)));
+      return place(Math.max(bw, widest(ls, fs) + 2 * padX(fs)), Math.max(bh, ls.length * fs * 1.18 + 0.12 * fs), ls, fs);
     }
-    const tw = Math.max(...lines.map(l => measure(l, fs)));
-    const w = Math.min(0.98 * W, Math.max(bw + 0.2 * bh, tw + 2 * padX(fs)));
-    const h = Math.max(bh * 1.15, lines.length * fs * 1.18 + 0.12 * fs);
-    const x = Math.min(Math.max(cx - w / 2, 0.01 * W), 0.99 * W - w), y = Math.min(Math.max(cy - h / 2, 0.005 * H), 0.995 * H - h);
-    return {x: x / W, y: y / H, w: w / W, h: h / H, fs: fs / H, lines: lines.length, ls: lines, cover};
+    const top = Math.max(minF, lh * 0.8);
+    // a label on its own pill or band may use the whole of it (less a margin), like the guide video does
+    room = cover && b.rl != null && b.rr != null ? {l: b.rl * W + 0.25 * lh, r: b.rr * W - 0.25 * lh} : null;
+    let maxW = Math.min(0.96 * W, rows > 1 ? Math.max(bw * 1.06, bw + 0.4 * lh) : cover ? Math.max(bw * 1.15, bw + 1.2 * lh) : Math.max(bw * 1.3, bw + 1.5 * lh));
+    if (room && room.r - room.l > maxW) maxW = Math.min(0.96 * W, room.r - room.l);
+    const capH = rows > 1 ? bh * 1.12 : Math.max(bh, lh) * 1.25, maxLines = rows > 1 ? rows + 2 : 2;
+    const fits = (n, fs) => {
+      const ls = n === 1 ? [String(text)] : wrapAt(fs, maxW - 2 * padX(fs));
+      return ls.length <= n && widest(ls, fs) + 2 * padX(fs) <= maxW + 0.5 && ls.length * fs * 1.18 + 0.12 * fs <= capH + 0.5 ? ls : null;
+    };
+    // for 1, 2, … lines: the biggest letters that fit the place
+    const cand = [];
+    for (let n = 1; n <= maxLines; n++) {
+      if (!fits(n, minF)) continue;
+      let lo = minF, hi = top;
+      if (fits(n, hi)) lo = hi; else for (let k = 0; k < 14; k++) { const m = (lo + hi) / 2; if (fits(n, m)) lo = m; else hi = m; }
+      cand.push({n, fs: lo, ls: fits(n, lo)});
+    }
+    // one line unless that makes the letters much smaller than two lines would
+    let best = cand.find(c => c.n === 1 && c.fs >= top * 0.42) || cand.sort((p, q) => q.fs - p.fs)[0];
+    if (!best) { const fs = Math.max(minF, top * 0.45); best = {fs, ls: wrapAt(fs, maxW - 2 * padX(fs))}; }
+    const w = Math.min(0.98 * W, Math.max(rows > 1 ? bw : bw + 0.2 * lh, widest(best.ls, best.fs) + 2 * padX(best.fs)));
+    const h = Math.max(rows > 1 ? bh : bh * 1.15, best.ls.length * best.fs * 1.18 + 0.12 * best.fs);
+    return place(w, h, best.ls, best.fs);
   }
 
   /* ---------- "Dịch bằng Claude": the lines and the house style in one request to paste into Claude ---------- */
@@ -463,7 +583,7 @@
     }
     return out;
   }
-  window.VSUB = {tracks, subBand, dropSpoken, splitSegs, fixHeard, cutAt, parseRules, safeText, DEFAULT_RULES, fmtT, trAll, normTxt, keepLine, parseVocab, makeVocab, prep, fixVi, fitBox, estimate, everyFor, fmtB, fmtMin, aiItems, aiParts, aiPrompt, parseReply, hex};
+  window.VSUB = {tracks, framePieces, cutKept, dedupe, subBand, dropSpoken, splitSegs, fixHeard, cutAt, parseRules, safeText, DEFAULT_RULES, fmtT, trAll, normTxt, keepLine, parseVocab, makeVocab, prep, fixVi, fitBox, estimate, everyFor, fmtB, fmtMin, aiItems, aiParts, aiPrompt, parseReply, hex};
 
   /* ---------- screen ---------- */
   const $ = id => document.getElementById(id);
@@ -638,7 +758,9 @@
     .catch(() => { }).then(() => { for (const x of V.boxes) x._k = null; drawLayer(true); });
   const mctx = document.createElement('canvas').getContext('2d');
   const measure = (t, px) => { mctx.font = FONT(px); return mctx.measureText(t).width; };
-  const boxAt = x => { const R = rules(), t = safeText(x.vi, R), k = t + '|' + x.x + x.y + x.w + x.h + x.cover + V.font + (x.sub ? '|' + V.size : ''); if (x._k !== k) { x._k = k; x._t = t; x._f = fitBox(x, t, V.info.width, V.info.height, measure, {size: V.size}); } return x._f; };
+  /* a section title at the top (big, short) in capitals, like the guide video's "ĐỘI HÌNH", "VÒNG 1-3" */
+  const heading = x => !x.sub && !x.vert && (x.rows || 1) === 1 && (x.lh || x.h) >= 0.055 && x.y < 0.2 && ((x.src || '').match(/[㐀-鿿]/g) || []).length <= 8;
+  const boxAt = x => { const R = rules(), t0 = safeText(x.vi, R), t = heading(x) ? t0.toLocaleUpperCase('vi') : t0, k = t + '|' + x.x + x.y + x.w + x.h + x.cover + V.font + (x.sub ? '|' + V.size : ''); if (x._k !== k) { x._k = k; x._t = t; x._f = fitBox(x, t, V.info.width, V.info.height, measure, {size: V.size}); } return x._f; };
   /* a burned-in subtitle gets the subtitle look: yellow (or white) letters on the dark box */
   const colorsOf = x => x.sub ? {bg: '#181012', fg: V.look === 'yellow' ? '#ffd638' : '#ffffff'} : {bg: x.bg || '#0c0e16', fg: x.fg || '#ffffff'};
   async function run() {
@@ -677,14 +799,15 @@
       V.subs = splitSegs(heard, lang, V0 && V0.re ? p => [...p.matchAll(V0.re)].map(m => [m.index, m.index + m[0].length]) : null);
       if (r.segments && !V.subs.length && !r.listenError) notes.push('Không nghe ra lời nói nào trong video.' + (r.engine !== 'Paraformer trên máy' && ASR.lib ? ' Thử chọn "Nghe bằng: Bộ nghe trên máy" rồi làm lại.' : ''));
       const zh = lang.startsWith('zh'), VV = zh ? vocab() : null;
-      V.boxes = r.frames ? tracks(r.frames, r.every, {lang: zh ? 'zh' : 'en', minH: +$('vsMinH').value || 0.03, known: VV ? n => VV.exact.has(n) : null}) : [];
+      V.boxes = r.frames ? tracks(r.frames, r.every, {lang: zh ? 'zh' : 'en', minH: +$('vsMinH').value || 0.03, known: VV ? n => VV.exact.has(n) : null, kept: VV ? [...VV.skip] : []}) : [];
       const band = subBand(V.boxes);
       if (band) V.boxes.forEach((b, i) => { if (band.idx.has(i)) Object.assign(b, {sub: true, cover: true}); });
       V.boxes = V.boxes.filter(b => b.sub || b.n >= 2 || b.h >= 0.05);
       if (band) {
-        const before = V.subs.length;
-        V.subs = dropSpoken(V.subs, V.boxes);
-        const nsub = V.boxes.filter(b => b.sub).length;
+        const before = V.subs.length, nsub = V.boxes.filter(b => b.sub).length;
+        // a video that writes what is said in its own subtitles needs no heard ones: the phone mishears names
+        // ("Ming Shigao" for 明世隐) where the subtitle has them right
+        V.subs = nsub >= 6 ? [] : dropSpoken(V.subs, V.boxes);
         V.pos = Math.max(0.15, Math.min(0.9, band.y));   // the other subtitles go where the video's own subtitles are
         notes.push(`Video có sẵn phụ đề tiếng Trung (${nsub} dòng): app dịch đúng phụ đề đó và phủ lên chỗ chữ Trung${before > V.subs.length ? `, bỏ ${before - V.subs.length} câu nghe được vì trùng với phụ đề có sẵn` : ''}.`);
       }
@@ -789,8 +912,16 @@
     const A = aiState(), n = A.items.length;
     show('vsAi', n > 0);
     if (!n) return;
-    $('vsAiParts').innerHTML = A.parts.map((p, i) => `<button class="btn ${i ? 'btns' : 'btnj'}" data-aicopy="${i}">${A.parts.length > 1 ? `Chép phần ${i + 1}/${A.parts.length} (dòng ${p[0] + 1}–${p[p.length - 1] + 1})` : `Chép yêu cầu dịch (${n} dòng)`}</button>`).join('');
+    $('vsAiParts').innerHTML = A.parts.map((p, i) => `<button class="btn ${i ? 'btns' : 'btnj'}" data-aicopy="${i}">${A.parts.length > 1 ? `Chép phần ${i + 1}/${A.parts.length} và mở Claude (dòng ${p[0] + 1}–${p[p.length - 1] + 1})` : `Chép yêu cầu và mở Claude (${n} dòng)`}</button>`).join('');
+    aiHint();
   }
+  /* the reminder in the bottom bar: shown while no line has Claude's translation */
+  function aiHint() {
+    const A = V.ai, any = (V.subs || []).concat(V.boxes || []).some(x => x.ed === 'ai');
+    show('vsDockAi', !!(A && A.items.length) && !any);
+  }
+  const openClaude = () => { if (VS && VS.openClaude) VS.openClaude().catch(() => window.open('https://claude.ai/new', '_blank')); else window.open('https://claude.ai/new', '_blank'); };
+  $('vsDockAiGo').onclick = () => { const p = $('vsAi'); if (p) p.scrollIntoView({behavior: 'smooth', block: 'start'}); };
   async function copyText(t) {
     if (VS && VS.copy) { await VS.copy({text: t}); return; }
     await navigator.clipboard.writeText(t);
@@ -800,10 +931,11 @@
     const A = aiState(), i = +b.dataset.aicopy, R = $('vsSafe').checked ? parseRules($('vsRules').value) : [];
     const text = aiPrompt(A.items, A.parts[i], i, A.parts.length, $('vsLang').value.startsWith('zh') ? vocab() : null, R);
     window.__vsLastPrompt = text;
-    try { await copyText(text); $('vsAiNote').textContent = `Đã chép ${A.parts.length > 1 ? 'phần ' + (i + 1) : 'yêu cầu'}. Bấm "Mở Claude", dán vào ô chat rồi gửi; Claude trả lời xong thì chép hết câu trả lời, quay lại đây bấm "Dán câu trả lời".`; }
-    catch (x) { $('vsAiNote').textContent = 'Không chép được vào bộ nhớ tạm: ' + (x && x.message || x); }
+    try { await copyText(text); $('vsAiNote').textContent = `Đã chép ${A.parts.length > 1 ? 'phần ' + (i + 1) : 'yêu cầu'}. Trong Claude: dán vào ô chat rồi gửi; trả lời xong thì chép hết câu trả lời, quay lại đây bấm "Dán câu trả lời".`; }
+    catch (x) { $('vsAiNote').textContent = 'Không chép được vào bộ nhớ tạm: ' + (x && x.message || x); return; }
+    if (!b.dataset.noopen) setTimeout(openClaude, 350);
   });
-  $('vsAiOpen').onclick = () => { if (VS && VS.openClaude) VS.openClaude().catch(() => window.open('https://claude.ai/new', '_blank')); else window.open('https://claude.ai/new', '_blank'); };
+  $('vsAiOpen').onclick = openClaude;
   $('vsAiPaste').onclick = async () => {
     try { const r = VS && VS.paste ? await VS.paste() : {text: await navigator.clipboard.readText()}; if (r && r.text) { $('vsAiIn').value = r.text; applyAi(); } else $('vsAiNote').textContent = 'Bộ nhớ tạm đang trống. Chép câu trả lời của Claude trước đã.'; }
     catch (x) { $('vsAiNote').textContent = 'Không đọc được bộ nhớ tạm. Dán tay vào ô bên dưới rồi bấm "Dùng bản dịch này".'; }
@@ -824,7 +956,7 @@
     if (!nos.length) { $('vsAiNote').textContent = `Số dòng trong câu trả lời không khớp (cần từ 1 đến ${A.items.length}).`; return 0; }
     const lo = Math.min(...nos), hi = Math.max(...nos);
     for (let k = lo; k <= hi; k++) if (!got.has(k)) miss.push(k);
-    keepJob('review'); drawRows(); drawLayer(true);
+    keepJob('review'); drawRows(); drawLayer(true); aiHint();
     $('vsAiNote').textContent = `Đã dùng ${used} dòng Claude dịch (dòng ${lo}–${hi}).` + (miss.length ? ` Thiếu dòng ${miss.slice(0, 12).join(', ')}${miss.length > 12 ? '…' : ''}: các dòng đó giữ bản dịch máy.` : '') + (hi < A.items.length ? (A.parts.length > 1 && A.parts.some(p => p[0] === hi) ? ` Còn dòng ${hi + 1}–${A.items.length}: chép phần tiếp theo.` : ` Dòng ${hi + 1}–${A.items.length} Claude chưa trả lời: giữ bản dịch máy.`) : '');
     return used;
   }

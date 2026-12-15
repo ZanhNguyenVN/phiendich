@@ -274,7 +274,7 @@ async function main() {
   for (let i = 0; i < 90 && (await ev(`window.__vs.busy`)); i++) await sleep(2000);
   log('RESULT vs-result', await ev(`JSON.stringify({info: document.getElementById('vsInfo').textContent, subs: window.__vs.subs.map(x => [x.s, x.e, x.src, x.vi]), boxes: window.__vs.boxes.map(x => [x.s, x.e, x.src, x.vi, x.bg, x.fg, x.cover])})`));
   // the request for Claude, through the phone's clipboard and back, then an answer applied
-  log('RESULT vs-ai', await ev(`(async () => { document.querySelector('[data-aicopy="0"]').click(); await new Promise(r => setTimeout(r, 800)); const p = await window.__vsPlugin.paste(); const n = window.__vsApplyAi('1. Câu thử từ Claude'); return JSON.stringify({copied: p.text.length, same: p.text === window.__vsLastPrompt, lines: (p.text.match(/^\\d+\\. \\[/gm) || []).length, applied: n, note: document.getElementById('vsAiNote').textContent}); })()`));
+  log('RESULT vs-ai', await ev(`(async () => { const ab = document.querySelector('[data-aicopy="0"]'); ab.dataset.noopen = '1'; ab.click(); await new Promise(r => setTimeout(r, 800)); const p = await window.__vsPlugin.paste(); const n = window.__vsApplyAi('1. Câu thử từ Claude'); return JSON.stringify({copied: p.text.length, same: p.text === window.__vsLastPrompt, lines: (p.text.match(/^\\d+\\. \\[/gm) || []).length, applied: n, note: document.getElementById('vsAiNote').textContent}); })()`));
   await ev(`(() => { const v = document.getElementById('vsVideo'); v.currentTime = 6.5; return 1; })()`); await sleep(1500);
   await ev(`(() => { document.getElementById('vsReview').scrollIntoView({block: 'start'}); return 1; })()`); await sleep(500); shot('09b-xem-thu');
   // if the emulator heard nothing, one line by hand so the subtitle drawing is tested too

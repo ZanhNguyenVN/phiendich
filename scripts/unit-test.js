@@ -251,6 +251,33 @@ const VSUB = window.VSUB;
   const fc = VSUB.fitBox({x: 0.4, y: 0.5, w: 0.08, h: 0.02, cover: true}, 'Vương Chiêu Quân', 960, 720, m);
   eq('a card label keeps its place: one line, the box covers the Chinese and is hardly wider', [fc.lines, fc.ls, fc.cover, fc.x <= 0.4, fc.x + fc.w >= 0.48, fc.y <= 0.5, fc.y + fc.h >= 0.52, fc.w <= 0.08 * 1.25], [1, ['Vương Chiêu Quân'], true, true, true, true, true, true]);
 }
+{
+  // what the reader gives, made ready: a logo cut off a title, a card's 2-line description as one piece, a column of Chinese
+  const cut = VSUB.cutKept({x: 0.04, y: 0.03, w: 0.9, h: 0.07, text: '12回合及以后 暗藏玄G'}, ['暗藏玄g']);
+  eq('a kept word (the channel logo) is cut off the title read on the same line', [cut.length, cut[0].text, cut[0].x, cut[0].w < 0.9 * 0.75], [1, '12回合及以后', 0.04, true]);
+  const fp = VSUB.framePieces([[0.13, 0.70, 0.2, 0.022, '指定1名英雄，与其他英雄每人10'], [0.15, 0.725, 0.04, 0.022, '级。'], [0.1, 0.55, 0.16, 0.035, '众星拱月'], [0.9, 0.3, 0.03, 0.12, '供给吸血'], [0.3, 0.9, 0.4, 0.05, '第一句字幕'], [0.35, 0.95, 0.3, 0.05, '第二句']], {lang: 'zh'});
+  const para = fp.find(p => p.rows === 2), col = fp.find(p => p.vert);
+  eq('a 2-line description is one piece; the card name above it, a vertical label and subtitles are not joined', [para && para.text, para && para.h > 0.04, !!col && col.text, fp.length], ['指定1名英雄，与其他英雄每人10级。', true, '供给吸血', 5]);
+  const dd = VSUB.dedupe([{s: 0, e: 4000, x: 0.1, y: 0.2, w: 0.1, h: 0.03, n: 4, src: '周瑜'}, {s: 500, e: 3500, x: 0.11, y: 0.2, w: 0.3, h: 0.03, n: 2, src: '周瑜吕布'}, {s: 0, e: 4000, x: 0.6, y: 0.2, w: 0.1, h: 0.03, n: 3, src: '瑶'}]);
+  eq('two readings over the same place at the same time: the one seen more stays', dd.map(b => b.src), ['周瑜', '瑶']);
+  eq('a subtitle over a label that stays all along is kept: different words', VSUB.dedupe([{s: 0, e: 20000, x: 0.3, y: 0.88, w: 0.4, h: 0.04, n: 20, src: '本视频仅供参考'}, {s: 2000, e: 4000, x: 0.32, y: 0.88, w: 0.36, h: 0.04, n: 2, src: '只需一张周瑜就能吃鸡'}]).length, 2);
+  // a card that flies in: its name is not followed while it moves, the box stays where the card stops
+  const fly = [];
+  for (let t = 0; t < 6; t++) fly.push({t: t * 1000 + 500, l: [[t < 2 ? 0.1 + t * 0.2 : 0.5, 0.5, 0.1, 0.035, '吕布']]});
+  const fb = VSUB.tracks(fly, 1000, {lang: 'zh'});
+  eq('text that moves is not followed; the item sits where the text stays', [fb.length, fb[0] && fb[0].x, fb[0] && fb[0].s], [1, 0.5, 2000]);
+  const m = (t, px) => t.length * px * 0.55;
+  const fpar = VSUB.fitBox({x: 0.13, y: 0.7, w: 0.2, h: 0.047, rows: 2, lh: 0.022}, 'Chỉ định 1 tướng, cùng các tướng khác mỗi tướng +10 cấp.', 960, 720, m);
+  eq('a paragraph is redone in its own place, wrapped, the box hardly bigger', [fpar.lines >= 2, fpar.w <= 0.2 * 1.06 + 0.01, fpar.h <= 0.047 * 1.15, fpar.cover], [true, true, true, true]);
+  const fv = VSUB.fitBox({x: 0.9, y: 0.3, w: 0.03, h: 0.12, vert: true}, 'Cung cấp hút máu', 960, 720, m);
+  eq('a column of Chinese gets its words stacked in the column, no big box', [fv.ls, fv.w <= 0.035, fv.h <= 0.125], [['Cung', 'cấp', 'hút', 'máu'], true, true]);
+  const ft = VSUB.fitBox({x: 0.04, y: 0.04, w: 0.2, h: 0.07}, 'Đội hình', 960, 720, m);
+  eq('a title at the left edge starts where the Chinese starts, one line, as tall', [ft.lines, Math.abs(ft.x - (0.04 - 0.1 * 0.07 * 720 / 960)) < 0.002, Math.abs(ft.fs - 0.056) < 0.001], [1, true, true]);
+  const fn = VSUB.fitBox({x: 0.15, y: 0.96, w: 0.1, h: 0.025}, 'Đội hình', 960, 720, m);
+  eq('small text (a menu at the bottom) is redone in its own colours, one line', [fn.cover, fn.lines], [true, 1]);
+  const fsub = VSUB.fitBox({x: 0.25, y: 0.88, w: 0.5, h: 0.05, sub: true}, 'Đội hình xoay quanh chủ C Chu Du, cực mạnh đầu game', 960, 720, m);
+  eq('a burned-in subtitle stays on one line when it can, letters as tall as the Chinese', [fsub.lines, Math.abs(fsub.fs - 0.039) < 0.001], [1, true]);
+}
 (async () => {
   let calls = 0;
   const vt = await VSUB.trAll(['一', '', '二', '三'], async t => { calls++; return t.split('\n').map(x => 'vi-' + x).join('\n'); });

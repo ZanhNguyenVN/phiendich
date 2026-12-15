@@ -818,14 +818,19 @@ public class VideoSubPlugin extends Plugin {
                             Text tx = Tasks.await(rec.process(InputImage.fromBitmap(bm, 0)), 30, TimeUnit.SECONDS);
                             float bw = bm.getWidth(), bh = bm.getHeight();
                             for (Text.TextBlock b : tx.getTextBlocks()) for (Text.Line l : b.getLines()) {
-                                Rect bb = l.getBoundingBox();
-                                String s = l.getText();
-                                if (bb == null || s == null || s.trim().isEmpty()) continue;
-                                int[] c = colors(bm, bb);
-                                JSArray x = new JSArray();
-                                x.put(r4(bb.left / bw)); x.put(r4(bb.top / bh)); x.put(r4(bb.width() / bw)); x.put(r4(bb.height() / bh)); x.put(s.trim());
-                                x.put(c[0]); x.put(c[1]); x.put(c[2]); x.put(Math.round(conf(l) * 100) / 100.0);
-                                ls.put(x);
+                                Rect lb = l.getBoundingBox();
+                                String ltx = l.getText();
+                                if (lb == null || ltx == null || ltx.trim().isEmpty()) continue;
+                                double cf = Math.round(conf(l) * 100) / 100.0;
+                                for (Object[] pc : pieces(l, lb, ltx)) {
+                                    Rect bb = (Rect) pc[0]; String s = ((String) pc[1]).trim();
+                                    if (s.isEmpty() || bb.width() <= 0 || bb.height() <= 0) continue;
+                                    int[] c = colors(bm, bb);
+                                    JSArray x = new JSArray();
+                                    x.put(r4(bb.left / bw)); x.put(r4(bb.top / bh)); x.put(r4(bb.width() / bw)); x.put(r4(bb.height() / bh)); x.put(s);
+                                    x.put(c[0]); x.put(c[1]); x.put(c[2]); x.put(cf); x.put(r4(c[3] / bw)); x.put(r4(c[4] / bw));
+                                    ls.put(x);
+                                }
                             }
                         } catch (Exception ignored) { }
                         f.put("l", ls); read++; last = th; since = 0;
@@ -860,6 +865,34 @@ public class VideoSubPlugin extends Plugin {
         return s / (double) a.length < 3.0 && spots <= 2;
     }
 
+    /** a line the reader joined across a wide gap (labels side by side such as hero tags, a title next to a logo) is
+        cut there into pieces, each with its own box; a line with no such gap stays whole */
+    private static java.util.List<Object[]> pieces(Text.Line l, Rect bb, String s) {
+        java.util.List<Object[]> out = new java.util.ArrayList<>();
+        java.util.List<Text.Element> el = new java.util.ArrayList<>();
+        try { for (Text.Element e : l.getElements()) if (e.getBoundingBox() != null && e.getText() != null && !e.getText().trim().isEmpty()) el.add(e); } catch (Throwable ignored) { }
+        if (el.size() < 2 || bb.width() < bb.height() * 1.5f) { out.add(new Object[]{bb, s}); return out; }
+        java.util.Collections.sort(el, new java.util.Comparator<Text.Element>() {
+            @Override public int compare(Text.Element a, Text.Element c) { return a.getBoundingBox().left - c.getBoundingBox().left; }
+        });
+        float gapMax = bb.height() * 0.9f;
+        Rect cur = new Rect(el.get(0).getBoundingBox());
+        StringBuilder t = new StringBuilder(el.get(0).getText().trim());
+        for (int i = 1; i < el.size(); i++) {
+            Rect r = el.get(i).getBoundingBox(); String et = el.get(i).getText().trim();
+            if (r.left - cur.right > gapMax) { out.add(new Object[]{cur, t.toString()}); cur = new Rect(r); t = new StringBuilder(et); }
+            else {
+                cur.union(r);
+                char a = t.length() > 0 ? t.charAt(t.length() - 1) : ' ', c = et.charAt(0);
+                if (Character.isLetterOrDigit(a) && a < 0x2E80 && Character.isLetterOrDigit(c) && c < 0x2E80) t.append(' ');
+                t.append(et);
+            }
+        }
+        out.add(new Object[]{cur, t.toString()});
+        if (out.size() == 1) { out.clear(); out.add(new Object[]{bb, s}); }
+        return out;
+    }
+
     private static java.lang.reflect.Method confM; private static boolean confTried;
     /** how sure the reader is of a line (0..1); 1 on versions of the reader that do not say */
     private static float conf(Text.Line l) {
@@ -870,31 +903,41 @@ public class VideoSubPlugin extends Plugin {
         return 1f;
     }
 
-    /** {background RGB, letters RGB, 1 if the background is one colour}: the most common colour just around the line,
-        and the colour of the pixels inside it that differ most from that */
+    /** {background RGB, letters RGB, 1 if the background is one colour, left and right end of the free room}: the
+        colour right beside the letters (the strips left and right of a line, above and below a column, plus a thin
+        frame), taken as the median of the pixels close to the most common colour so the letters' soft edges do not
+        tint it; the letters are the pixels inside that differ most from it; the room is how far that colour goes on
+        either side (a pill, a card's name band), so the Vietnamese can use the whole label */
     private static int[] colors(Bitmap bm, Rect bb) {
-        int W = bm.getWidth(), H = bm.getHeight(), mg = Math.max(2, Math.round(bb.height() * 0.25f));
-        int l = Math.max(0, bb.left - mg), t = Math.max(0, bb.top - mg), r = Math.min(W, bb.right + mg), b = Math.min(H, bb.bottom + mg);
+        int W = bm.getWidth(), H = bm.getHeight();
+        boolean vert = bb.height() > bb.width() * 1.8f;
+        int sz = Math.max(1, vert ? bb.width() : bb.height());
+        int mx = vert ? 0 : Math.max(3, Math.round(sz * 0.6f));   // a column: only above and below it (its box is often wider than its label)
+        int my = vert ? Math.max(3, Math.round(sz * 0.25f)) : Math.max(2, Math.round(sz * 0.15f));
+        int l = Math.max(0, bb.left - mx), t = Math.max(0, bb.top - my), r = Math.min(W, bb.right + mx), b = Math.min(H, bb.bottom + my);
         int ow = r - l, oh = b - t;
-        if (ow < 3 || oh < 3) return new int[]{0x0c0e16, 0xffffff, 0};
+        if (ow < 3 || oh < 3) return new int[]{0x0c0e16, 0xffffff, 0, bb.left, bb.right};
         int[] px = new int[ow * oh];
         bm.getPixels(px, 0, ow, l, t, ow, oh);
-        int[] hist = new int[4096]; int ring = 0;
         int il = Math.max(0, bb.left) - l, it = Math.max(0, bb.top) - t, ir = Math.min(W, bb.right) - l, ib = Math.min(H, bb.bottom) - t;
+        int[] hist = new int[4096]; int ring = 0;
         for (int y = 0; y < oh; y++) for (int x = 0; x < ow; x++) {
             if (x >= il && x < ir && y >= it && y < ib) continue;
             int c = px[y * ow + x]; hist[((c >> 20) & 15) << 8 | ((c >> 12) & 15) << 4 | ((c >> 4) & 15)]++; ring++;
         }
         int best = 0; for (int i = 1; i < 4096; i++) if (hist[i] > hist[best]) best = i;
-        long sr = 0, sg = 0, sb = 0; int k = 0, near = 0;
         int br0 = (best >> 8) * 16 + 8, bg0 = ((best >> 4) & 15) * 16 + 8, bb0 = (best & 15) * 16 + 8;
+        int[] hr = new int[256], hg = new int[256], hb = new int[256]; int near = 0, close = 0;
         for (int y = 0; y < oh; y++) for (int x = 0; x < ow; x++) {
             if (x >= il && x < ir && y >= it && y < ib) continue;
             int c = px[y * ow + x], cr = (c >> 16) & 255, cg = (c >> 8) & 255, cb = c & 255;
             int d = Math.abs(cr - br0) + Math.abs(cg - bg0) + Math.abs(cb - bb0);
-            if (d < 60) { near++; sr += cr; sg += cg; sb += cb; k++; }
+            if (d < 60) near++;
+            if (d < 36) { hr[cr]++; hg[cg]++; hb[cb]++; close++; }
         }
-        int bgc = k > 0 ? (int) (sr / k) << 16 | (int) (sg / k) << 8 | (int) (sb / k) : (br0 << 16 | bg0 << 8 | bb0);
+        int bgc;
+        if (close > 0) bgc = med(hr, close) << 16 | med(hg, close) << 8 | med(hb, close);
+        else bgc = br0 << 16 | bg0 << 8 | bb0;
         int bgr = (bgc >> 16) & 255, bgg = (bgc >> 8) & 255, bgb = bgc & 255;
         boolean flat = ring > 0 && near >= ring * 0.62;
         // letters: inside the line, the quarter of pixels farthest from the background
@@ -904,15 +947,34 @@ public class VideoSubPlugin extends Plugin {
             dist[d]++; inside++;
         }
         int cut = 255, acc = 0; while (cut > 0 && acc < inside / 4) acc += dist[cut--];
-        sr = sg = sb = 0; k = 0;
+        long sr = 0, sg = 0, sb = 0; int k = 0;
         for (int y = it; y < ib; y++) for (int x = il; x < ir; x++) {
             int c = px[y * ow + x], cr = (c >> 16) & 255, cg = (c >> 8) & 255, cb = c & 255;
             int d = (Math.abs(cr - bgr) + Math.abs(cg - bgg) + Math.abs(cb - bgb)) / 3;
             if (d > cut && d > 40) { sr += cr; sg += cg; sb += cb; k++; }
         }
         int fg = k > 0 ? (int) (sr / k) << 16 | (int) (sg / k) << 8 | (int) (sb / k) : (lum(bgc) > 140 ? 0x202020 : 0xffffff);
-        return new int[]{bgc, fg, flat ? 1 : 0};
+        // the room: along three rows through the line, as far as the background colour goes (a gap of 2 pixels ends it)
+        int roomL = bb.left, roomR = bb.right;
+        if (flat && !vert) {
+            int lim = Math.max(bb.width() * 3, bb.height() * 4), x0 = Math.max(0, bb.left - lim), x1 = Math.min(W, bb.right + lim), rw = x1 - x0;
+            if (rw > 0) {
+                int[] ys = {bb.top + bb.height() / 4, (bb.top + bb.bottom) / 2, bb.bottom - bb.height() / 4};
+                int[][] rows = new int[3][rw];
+                for (int q = 0; q < 3; q++) bm.getPixels(rows[q], 0, rw, x0, Math.min(H - 1, Math.max(0, ys[q])), rw, 1);
+                int miss = 0;
+                for (int x = bb.left - 1; x >= x0; x--) { if (allBg(rows, x - x0, bgr, bgg, bgb)) { roomL = x; miss = 0; } else if (++miss >= 2) break; }
+                miss = 0;
+                for (int x = bb.right; x < x1; x++) { if (allBg(rows, x - x0, bgr, bgg, bgb)) { roomR = x + 1; miss = 0; } else if (++miss >= 2) break; }
+            }
+        }
+        return new int[]{bgc, fg, flat ? 1 : 0, roomL, roomR};
     }
+    private static boolean allBg(int[][] rows, int i, int r, int g, int b) {
+        for (int[] row : rows) { int c = row[i]; if (Math.abs(((c >> 16) & 255) - r) + Math.abs(((c >> 8) & 255) - g) + Math.abs((c & 255) - b) > 48) return false; }
+        return true;
+    }
+    private static int med(int[] h, int n) { int acc = 0; for (int i = 0; i < 256; i++) { acc += h[i]; if (acc * 2 >= n) return i; } return 255; }
     private static int lum(int c) { return (((c >> 16) & 255) * 3 + ((c >> 8) & 255) * 6 + (c & 255)) / 10; }
 
     private static double r4(double v) { return Math.round(v * 10000) / 10000.0; }
