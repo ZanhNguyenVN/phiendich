@@ -254,3 +254,22 @@ const VSUB = window.VSUB;
   if (fails) { console.log(fails + ' failed'); process.exit(1); }
   console.log('all passed');
 })();
+// tips from players (tools/tips/apply.mjs): a tip from someone else waits for "duyet", "go" takes it out, the text is cleaned
+{
+  const fs = require('fs'), os = require('os'), path = require('path'), cp = require('child_process');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tips-')), tool = path.join(__dirname, '..', 'tools', 'tips', 'apply.mjs');
+  fs.mkdirSync(path.join(dir, 'data'));
+  fs.writeFileSync(path.join(dir, 'data', 'tips.json'), JSON.stringify({rev: 'x', tips: [{id: 's1', title: 'a', body: 'b'}]}));
+  const issue = {number: 7, title: 'Mẹo: x', created_at: '2026-12-16T01:00:00Z', user: {login: 'someone'}, labels: [{name: 'meo'}],
+    body: '### Tiêu đề\n\nGiữ điểm <b>trước</b> lần đấu giá\n\n### Chủ đề\n\nĐấu giá\n\n### Nội dung\n\nĐừng tiêu sạch.\n\n\n\nNhớ nha\n\n### Tên hiển thị\n\n_No response_'};
+  const run = (action, labels) => {
+    fs.writeFileSync(path.join(dir, 'ev.json'), JSON.stringify({action, issue: Object.assign({}, issue, {labels: labels.map(name => ({name}))})}));
+    cp.execFileSync(process.execPath, [tool], {cwd: dir, env: Object.assign({}, process.env, {GITHUB_EVENT_PATH: path.join(dir, 'ev.json'), OWNER: 'ZanhNguyenVN', GITHUB_OUTPUT: ''}), stdio: 'pipe'});
+    return JSON.parse(fs.readFileSync(path.join(dir, 'data', 'tips.json'), 'utf8')).tips;
+  };
+  eq('a tip from someone else waits until the owner approves it', run('opened', ['meo']).map(t => t.id), ['s1']);
+  const ok = run('labeled', ['meo', 'duyet']);
+  eq('approved: it goes first, cleaned (no tags, no long gaps), the sender\'s name shown', [ok.map(t => t.id), ok[0].title, ok[0].body, ok[0].tag, ok[0].by], [['i7', 's1'], 'Giữ điểm trước lần đấu giá', 'Đừng tiêu sạch.\n\nNhớ nha', 'Đấu giá', 'someone']);
+  eq('the label "go" takes it out again', run('labeled', ['meo', 'duyet', 'go']).map(t => t.id), ['s1']);
+  fs.rmSync(dir, {recursive: true, force: true});
+}

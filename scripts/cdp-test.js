@@ -202,6 +202,12 @@ async function main() {
   await ev(`document.querySelector('#wxCats [data-cat="N"]').click()`); await sleep(6000);
   log('RESULT wxq-news', await ev(`(() => { const v = document.getElementById('wxView'); return (v.querySelector('h2') || {}).textContent + ' | ' + v.querySelectorAll('.nwi').length + ' items | ' + ((v.querySelector('.wxempty') || {}).textContent || '').slice(0, 90); })()`));
   shot('06z-moi-cap-nhat');
+  // Xếp hạng chung and Mẹo
+  await ev(`document.querySelector('#wxCats [data-cat="R"]').click()`); await sleep(1200); shot('06zr-xep-hang');
+  log('RESULT wxq-rank', await ev(`(() => { const v = document.getElementById('wxView'); return v.querySelectorAll('.rkr').length + ' rows | ' + [...v.querySelectorAll('.rkr .mid b')].slice(0, 3).map(b => b.textContent).join(' / '); })()`));
+  await ev(`document.querySelector('[data-rkt="au"]').click()`); await sleep(800); shot('06zs-xep-hang-dau-gia');
+  await ev(`document.querySelector('#wxCats [data-cat="M"]').click()`); await sleep(5000); shot('06zt-meo');
+  log('RESULT wxq-tips', await ev(`(() => { const v = document.getElementById('wxView'); return v.querySelectorAll('.tip').length + ' tips | ' + ((v.querySelector('.wxempty') || {}).textContent || ''); })()`));
   // Cuồng triều kim cương: the guide, the calculator, the cards it unlocks (from the official data)
   await ev(`document.querySelector('#wxCats [data-cat="Z"]').click()`); await sleep(800); shot('06za-kim-cuong');
   log('RESULT wxq-dz', await ev(`(() => { const v = document.getElementById('wxView'); return [...v.querySelectorAll('.wxbox h3')].map(h => h.textContent.replace(/\\s+/g, ' ')).join(' | ') + ' || ' + (document.getElementById('dzOut') || {}).innerText; })()`));

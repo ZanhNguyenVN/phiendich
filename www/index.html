@@ -427,6 +427,27 @@ main.wxmode .dsrc{color:var(--k-mute);background:none;border-color:var(--k-line)
 .wxsm b{display:block;font:800 24px/1 var(--fdisp);color:var(--k-gold2)}
 .wxsm span{display:block;font-size:12.5px;color:var(--k-mute);margin-top:4px}
 .wxnote{margin:0 0 10px;font-size:13.5px;color:var(--k-mute)}
+/* Xếp hạng chung */
+.rktabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:12px -2px 0;padding:2px}
+.rktabs::-webkit-scrollbar{display:none}
+.rktabs button{flex:none;font:600 14px/1 inherit;color:var(--k-mute);background:var(--k-card);border:1px solid var(--k-line);border-radius:999px;padding:9px 14px}
+.rktabs button[aria-selected="true"]{color:#1b1406;background:var(--k-gold2);border-color:var(--k-gold2)}
+.rkq{display:block;margin:10px 0 4px}.rkq input{width:100%;box-sizing:border-box;font:500 15px/1.2 inherit;color:var(--k-ink);background:var(--k-card2);border:1px solid var(--k-line);border-radius:11px;padding:10px 12px}
+.rkr{display:block}.rkr .lusr{width:100%}.rkr+.rkr{border-top:1px solid var(--k-line)}
+.rkl{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:-2px 0 10px 52px;font-size:12.5px;color:var(--k-mute)}
+.rkl button{font:500 12.5px/1.2 inherit;color:var(--k-gold2);background:var(--k-gs);border:0;border-radius:999px;padding:5px 9px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rkl em{font-style:normal}
+.rkmore{width:100%;margin-top:8px}
+/* Mẹo */
+.tipsend{margin-top:12px}.tipsend .btn{display:flex;justify-content:center;align-items:center;text-decoration:none}.tipsend .wxnote{margin:8px 2px 0}
+.tiptags{margin-top:14px}.tiptags small{opacity:.7}
+.tips{display:grid;gap:10px;margin-top:10px}
+.tip{background:var(--k-card);border:1px solid var(--k-line);border-radius:16px;padding:12px 14px}
+.tip-h{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px;color:var(--k-mute)}
+.tiptag{color:var(--k-gold2);background:var(--k-gs);border-radius:999px;padding:3px 9px;font-weight:600}
+.tip h3{margin:8px 0 4px;font-size:16px;color:#fff;line-height:1.35}
+.tip p{margin:0;font-size:14.5px;line-height:1.55;color:var(--k-ink)}
+.tip-by{margin-top:8px;font-size:12.5px;color:var(--k-mute)}
 /* Cuồng triều kim cương */
 .dzul{margin:0;padding-left:18px;display:grid;gap:7px;font-size:14px;line-height:1.55;color:var(--k-ink)}
 .dzul b{color:var(--k-gold2)}
@@ -444,6 +465,14 @@ main.wxmode .dsrc{color:var(--k-mute);background:none;border-color:var(--k-line)
 .dzmore{margin:2px 0 10px}.dzmore summary{font-size:13.5px;color:var(--k-gold2);cursor:pointer;padding:4px 0 8px}
 #dzOut .wxnote{margin:10px 0 0}.dzwarn{color:#ff8a8a!important}
 .dzsum{grid-template-columns:repeat(3,minmax(0,1fr))}
+.dztb.dz4>div{grid-template-columns:.8fr 1.1fr .8fr 1fr}.dztb.dz3>div{grid-template-columns:.7fr .8fr 1.6fr}
+.dzsteps{display:grid;gap:0;border-left:2px solid var(--k-gold);margin-left:6px}
+.dzsteps>div{position:relative;padding:0 0 12px 16px;font-size:14px;line-height:1.5}
+.dzsteps>div:last-child{padding-bottom:0}
+.dzsteps>div::before{content:'';position:absolute;left:-7px;top:5px;width:12px;height:12px;border-radius:50%;background:var(--k-card);border:2px solid var(--k-gold)}
+.dzsteps b{display:block;color:var(--k-gold2)}.dzsteps span{color:var(--k-ink)}
+.dzev{display:grid;gap:8px}.dzev>div{background:var(--k-card2);border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.5}
+.dzev b{display:flex;align-items:baseline;gap:8px;color:#fff}.dzev small{font-weight:500;color:var(--k-mute)}.dzev span{color:var(--k-ink)}
 .wxforms{display:grid;gap:4px;margin:8px 4px 0;font-size:13.5px;color:var(--k-mute)}
 .wxforms b{color:var(--k-ink)}
 .wxgone{display:grid;gap:8px}

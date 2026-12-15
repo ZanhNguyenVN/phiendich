@@ -1,0 +1,10 @@
+{
+  "rev": "2026-12-15T18:00",
+  "tips": [
+    {"id": "s1", "at": "2026-12-15", "tag": "Đấu giá", "by": "Phiên Dịch", "title": "Đấu giá diễn ra sau vòng 3, 7 và 11", "body": "Ở Vạn Tượng Đại Tái có 3 lần đấu giá: sau vòng 3, sau vòng 7 và sau vòng 11. Để dành điểm trước mỗi lần đó, đừng tiêu sạch ở vòng ngay trước."},
+    {"id": "s2", "at": "2026-12-15", "tag": "Cuồng triều kim cương", "by": "Phiên Dịch", "title": "Hết đường vào top 3 thì đừng tiêu thêm", "body": "Ở Cuồng triều kim cương, hạng 4, 5 và 6 nhận về như nhau: chỉ số kim cương chưa tiêu. Thấy không còn đường lên top 3 thì giữ kim cương lại, trả thêm món nào cũng là mất trắng."},
+    {"id": "s3", "at": "2026-12-15", "tag": "Cuồng triều kim cương", "by": "Phiên Dịch", "title": "Đang hạng 1 thì trả thêm không đắt", "body": "Kim cương trả đi dồn vào quỹ, mà hạng 1 lấy 50% quỹ. Nên đang chắc hạng 1 mà trả 100 thì thật ra chỉ mất 50. Hạng 2 mất 70, hạng 3 mất 80. Mục Cuồng triều kim cương có máy tính sẵn."},
+    {"id": "s4", "at": "2026-12-15", "tag": "Cuồng triều kim cương", "by": "Phiên Dịch", "title": "Chỉ vào lại khi chắc lên được top 2", "body": "Bị loại thì vào lại tốn 25% quỹ. Tính ra (khi quỹ không lớn thêm) vào lại rồi về hạng 1 lời thêm 37,5% quỹ, hạng 2 lời 12,5%, hạng 3 chỉ hòa, còn rớt khỏi top 3 thì mất trắng tiền vào lại."},
+    {"id": "s5", "at": "2026-12-15", "tag": "Chung", "by": "Phiên Dịch", "title": "Xem đồ nào mạnh ở mục Xếp hạng", "body": "Mục Xếp hạng cộng số liệu của cả 30 đội hình phổ biến: trang bị, bộ 3 món, thiên phú, bài hiệu ứng, tướng, bí kỹ và lá hay lấy khi đấu giá. Ô Chênh hạng màu xanh là thẻ giúp đội về hạng cao hơn bình thường."}
+  ]
+}
