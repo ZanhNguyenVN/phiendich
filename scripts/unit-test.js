@@ -223,6 +223,8 @@ const VSUB = window.VSUB;
     bx.forEach((b, i) => { if (band.idx.has(i)) b.sub = true; });
     const spoken = [{s: 0, e: 2000, src: 'a'}, {s: 4000, e: 6000, src: 'b'}, {s: 11000, e: 13000, src: 'c'}];
     eq('heard lines saying the same as a burned-in subtitle are dropped, the others stay', VSUB.dropSpoken(spoken, bx).map(x => x.src), ['c']);
+    const part = VSUB.dropSpoken([{s: 9000, e: 12000, src: 'd'}, {s: 9500, e: 10600, src: 'e'}], bx);
+    eq('a heard line shown only after the burned-in subtitles end, so the two never sit on top of each other', part.map(x => [x.src, x.s]), [['d', 10000]]);
     eq('no band when only a title and one line at the bottom', VSUB.subBand(VSUB.tracks(fr.slice(0, 2), 1000, {lang: 'zh'})), null);
     const m = (t, px) => t.length * px * 0.55;
     const fs = VSUB.fitBox({x: 0.3, y: 0.88, w: 0.4, h: 0.05, sub: true}, 'Chỉ cần một lá Chu Du là ăn top 1 rồi anh em ơi', 960, 720, m);
@@ -241,13 +243,13 @@ const VSUB = window.VSUB;
   }
   const m = (t, px) => t.length * px * 0.55;
   const fb = VSUB.fitBox({x: 0.4, y: 0.5, w: 0.2, h: 0.04}, 'Đề xuất đội hình Chu Du', 720, 1280, m);
-  eq('a box stays compact: about the size of the Chinese, at most 1.5 times wider, centred on it', [fb.w > 0.2, fb.w <= 0.2 * 1.5 + 0.02, Math.abs(fb.x + fb.w / 2 - 0.5) < 0.001, fb.lines <= 2, fb.h < 0.04 * 2.2], [true, true, true, true, true]);
+  eq('a box stays compact: about the size of the Chinese, at most 1.3 times wider, centred on it', [fb.w > 0.2, fb.w <= 0.2 * 1.3 + 0.01, Math.abs(fb.x + fb.w / 2 - 0.5) < 0.001, fb.lines <= 2, fb.h < 0.04 * 2.2], [true, true, true, true, true]);
   const fsh = VSUB.fitBox({x: 0.4, y: 0.5, w: 0.2, h: 0.04}, 'Chu Du', 720, 1280, m);
   eq('a short translation keeps letters as tall as the Chinese, one line, no big box', [fsh.lines, Math.abs(fsh.fs - 0.032) < 0.001, fsh.w <= 0.22, fsh.h <= 0.04 * 1.2], [1, true, true, true]);
   const fl = VSUB.fitBox({x: 0.05, y: 0.1, w: 0.9, h: 0.05}, 'Đây là một câu rất dài cần phải xuống dòng vì không thể nằm trên một dòng duy nhất được nữa đâu', 720, 1280, m);
   eq('a long text wraps to at most 2 lines and stays inside the frame', [fl.lines <= 2, fl.x >= 0.019, fl.x + fl.w <= 0.981, fl.y + fl.h <= 0.991], [true, true, true, true]);
   const fc = VSUB.fitBox({x: 0.4, y: 0.5, w: 0.08, h: 0.02, cover: true}, 'Vương Chiêu Quân', 960, 720, m);
-  eq('a card label keeps its place: one line, the box covers the Chinese, at most 1.5 times wider', [fc.lines, fc.ls, fc.cover, fc.x <= 0.4, fc.x + fc.w >= 0.48, fc.y <= 0.5, fc.y + fc.h >= 0.52, fc.w <= 0.08 * 1.5 + 0.001], [1, ['Vương Chiêu Quân'], true, true, true, true, true, true]);
+  eq('a card label keeps its place: one line, the box covers the Chinese and is hardly wider', [fc.lines, fc.ls, fc.cover, fc.x <= 0.4, fc.x + fc.w >= 0.48, fc.y <= 0.5, fc.y + fc.h >= 0.52, fc.w <= 0.08 * 1.25], [1, ['Vương Chiêu Quân'], true, true, true, true, true, true]);
 }
 (async () => {
   let calls = 0;

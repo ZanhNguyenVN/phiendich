@@ -99,15 +99,24 @@
     const ys = best.map(x => x[1]).sort((a, b) => a - b), hs = best.map(x => x[2]).sort((a, b) => a - b);
     return {y: ys[ys.length >> 1], h: hs[hs.length >> 1], idx: new Set(best.map(x => x[0]))};
   }
-  /* spoken lines that say what a burned-in subtitle already says (at the same time) are dropped */
+  /* spoken lines that say what a burned-in subtitle already says (at the same time) are dropped. The others are shown
+     only while no burned-in subtitle is on screen (they go at the same height, so both at once would overlap): a line
+     keeps its longest stretch without one, and is dropped when that is too short to read */
   function dropSpoken(subs, boxes) {
     const sb = (boxes || []).filter(b => b.sub);
     if (!sb.length) return subs;
-    return (subs || []).filter(x => {
+    const out = [];
+    for (const x of subs || []) {
       const d = Math.max(1, x.e - x.s);
       let o = 0; for (const b of sb) o += Math.max(0, Math.min(x.e, b.e) - Math.max(x.s, b.s));
-      return o / d < 0.4;
-    });
+      if (o / d >= 0.4) continue;
+      let parts = [[x.s, x.e]];
+      for (const b of sb) parts = parts.flatMap(([s, e]) => b.e <= s || b.s >= e ? [[s, e]] : [[s, b.s], [b.e, e]].filter(([a, c]) => c > a));
+      const best = parts.sort((p, q) => (q[1] - q[0]) - (p[1] - p[0]))[0];
+      if (!best || best[1] - best[0] < 700) continue;
+      out.push(best[0] === x.s && best[1] === x.e ? x : Object.assign({}, x, {s: best[0], e: best[1]}));
+    }
+    return out;
   }
   /* a long spoken part split at its punctuation into lines short enough to read, time shared by length */
   const JOIN = ['再加上', '加上', '然后', '但是', '而且', '所以', '直接', '因为', '如果', '并且', '同时', '最后', '接着', '这样', '就能', '还能', '只要', '让', '和', '把', '给'];
@@ -345,8 +354,8 @@
   }
 
   /* where the translated text goes on screen. A card label ("cover") stays where it was, in the card's colours: the
-     Vietnamese is shrunk to fit on one line in a box at most 1.5 times wider, and only wraps when that would make it
-     too small. Other text gets a dark box, widened up to 92 % of the width and wrapped on 2 lines. Sizes are fractions
+     Vietnamese is shrunk to fit on one line in a box hardly wider than the Chinese, and only wraps when that would make
+     it too small. Other text gets a dark box, widened up to 92 % of the width and wrapped on 2 lines. Sizes are fractions
      of the frame; lines are the lines as drawn (the preview and the video use the same). */
   function fitBox(b, text, W, H, measure, opt = {}) {
     if (b.sub) {
@@ -360,15 +369,17 @@
       return {x: x / W, y: y / H, w: w / W, h: h / H, fs: f / H, lines: ls.length, ls, cover: true};
     }
     // everything else stays the size of the Chinese it covers, like a card printed in Vietnamese: letters about as tall
-    // as the Chinese, one line, the box a little bigger than the Chinese and at most about 1.5 times as wide; a longer
+    // as the Chinese, one line, the box a little bigger than the Chinese and at most about 1.3 times as wide; a longer
     // translation gets smaller letters, and only when they would get too small, a second line
     const cover = !!(opt.cover != null ? opt.cover : b.cover), bw = b.w * W, bh = b.h * H, cx = (b.x + b.w / 2) * W, cy = (b.y + b.h / 2) * H;
-    const padX = f => f * 0.22, top = Math.max(0.011 * H, bh * 0.8), floor = Math.max(0.011 * H, top * 0.55);
-    const maxW = Math.min(0.96 * W, Math.max(bw * 1.45, bw + 2.5 * bh));
+    const padX = f => f * 0.22, top = Math.max(0.011 * H, bh * 0.8), floor = Math.max(0.011 * H, top * (cover ? 0.45 : 0.55));
+    // a label on a card or a pill keeps to its own shape, like a card printed in Vietnamese; text over a picture may
+    // be a little wider than the Chinese it covers
+    const maxW = Math.min(0.96 * W, cover ? Math.max(bw * 1.15, bw + 1.2 * bh) : Math.max(bw * 1.3, bw + 1.5 * bh));
     const wrap = (t, fs, mw) => { const ws = String(t).split(/\s+/).filter(Boolean), ls = []; let cur = ''; for (const w of ws) { const n = cur ? cur + ' ' + w : w; if (!cur || measure(n, fs) <= mw) cur = n; else { ls.push(cur); cur = w; } } if (cur) ls.push(cur); return ls.length ? ls : ['']; };
     let fs = Math.min(top, (maxW - 2 * padX(top)) / Math.max(1, measure(text, 1))), lines = [String(text)];
     if (fs < floor) {
-      fs = Math.max(floor, top * 0.72);
+      fs = Math.max(floor, top * (cover ? 0.62 : 0.72));
       lines = wrap(text, fs, maxW - 2 * padX(fs));
       while (lines.length > 2 && fs > 0.011 * H) { fs = Math.max(0.011 * H, fs * 0.9); lines = wrap(text, fs, maxW - 2 * padX(fs)); }
     }
