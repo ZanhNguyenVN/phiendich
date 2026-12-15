@@ -7,7 +7,8 @@
 /* names: kept as they are even when the translator gets the rest of the line */
 window.VSUB_ALIASES = {
   '王者万象棋': 'Vương Giả Vạn Tượng Kỳ', '万象棋': 'Vạn Tượng Kỳ', '王者荣耀': 'Vương Giả Vinh Diệu',
-  '云中君': 'Vân Trung Quân', '东皇': 'Đông Hoàng', '太乙': 'Thái Ất', '干将': 'Can Tương', '莫邪': 'Mạc Tà', '明先生': 'Minh tiên sinh'
+  '云中君': 'Vân Trung Quân', '东皇': 'Đông Hoàng', '太乙': 'Thái Ất', '干将': 'Can Tương', '莫邪': 'Mạc Tà', '明先生': 'Minh tiên sinh',
+  '业火': 'Nghiệp Hỏa', '词条': 'dòng hiệu ứng'
 };
 window.VSUB_TERMS = [
   // the guide

@@ -82,7 +82,21 @@
     return out.slice(0, 400);
   }
   /* a long spoken part split at its punctuation into lines short enough to read, time shared by length */
-  function splitSegs(segs, lang) {
+  const JOIN = ['再加上', '加上', '然后', '但是', '而且', '所以', '直接', '因为', '如果', '并且', '同时', '最后', '接着', '这样', '就能', '还能', '只要', '让', '和', '把', '给'];
+  /* where to cut a long line with no punctuation (the phone's own recognizer writes none): near the middle, never
+     inside a name, best just before a joining word */
+  function cutAt(p, protect) {
+    const L = p.length, bad = new Set();
+    for (const [a, b] of protect ? protect(p) : []) for (let k = a + 1; k < b; k++) bad.add(k);
+    let best = Math.round(L / 2), bs = Infinity;
+    for (let k = Math.ceil(L * 0.3); k <= Math.floor(L * 0.7); k++) {
+      if (bad.has(k)) continue;
+      const sc = Math.abs(k - L / 2) - (JOIN.some(w => p.startsWith(w, k)) ? L * 0.25 : 0);
+      if (sc < bs) { bs = sc; best = k; }
+    }
+    return best;
+  }
+  function splitSegs(segs, lang, protect) {
     const zh = String(lang || '').startsWith('zh'), lim = zh ? 26 : 84, out = [];
     for (const g of segs || []) {
       const text = String(g.text || '').trim();
@@ -96,12 +110,13 @@
           if (cur && (cur + b).length > lim) { parts.push(cur); cur = b; } else cur = cur ? cur + (zh ? '' : ' ') + b : b;
         }
         if (cur) parts.push(cur);
-        // still too long with no punctuation: cut into even pieces
+        // still too long with no punctuation: cut near the middle, between words
+        const halve = p => { if (p.length <= lim * 1.15) return [p]; const k = cutAt(p, protect); return halve(p.slice(0, k)).concat(halve(p.slice(k))); };
         parts = parts.flatMap(p => {
+          if (zh) return halve(p);
           if (p.length <= lim * 1.4) return [p];
-          const k = Math.ceil(p.length / lim), r = [];
-          if (zh) for (let i = 0; i < k; i++) r.push(p.slice(Math.round(i * p.length / k), Math.round((i + 1) * p.length / k)));
-          else { const w = p.split(/\s+/); for (let i = 0; i < k; i++) r.push(w.slice(Math.round(i * w.length / k), Math.round((i + 1) * w.length / k)).join(' ')); }
+          const w = p.split(/\s+/), k = Math.ceil(p.length / lim), r = [];
+          for (let i = 0; i < k; i++) r.push(w.slice(Math.round(i * w.length / k), Math.round((i + 1) * w.length / k)).join(' '));
           return r.filter(Boolean);
         });
       }
@@ -206,7 +221,7 @@
     for (const [zh, vi] of map) exact.set(normTxt(zh), vi);
     const alt = keys => { const k = keys.filter(x => x.length >= 2).sort((a, b) => b.length - a.length); return k.length ? new RegExp(k.map(esc).join('|'), 'g') : null; };
     const ones = [...map.keys()].filter(k => k.length === 1 && (SAFE1 + RISKY1).includes(k)).join('');
-    return {map, exact, skip: new Set(u.skip.map(normTxt)), post: u.post.sort((a, b) => b[0].length - a[0].length),
+    return {map, exact, skip: new Set(u.skip.map(normTxt)), post: u.post.sort((a, b) => b[0].length - a[0].length), sound: [...nm].filter(k => !(terms || []).some(t => t[0] === k)),
       re: alt([...map.keys()]), reN: alt([...nm]), one: ones ? new RegExp('[' + ones + ']', 'g') : null,
       size: map.size, own: u.pre.length + u.skip.length + u.post.length};
   }
@@ -245,6 +260,55 @@
     let t = String(text || '');
     if (V && V.post.length) t = safeText(t, V.post);
     return cap1(t.replace(/\s+([,.!?;:])/g, '$1').replace(/\s{2,}/g, ' ').trim());
+  }
+
+  /* the speech recognizer writes a name with other characters that sound the same (江岛 for 姜导, 刘善 for 刘禅): such
+     a stretch is put back as the name. Two-character names must match in tone too (打击 is not 妲己); longer ones may
+     differ in tone and in -n/-ng (明世影 → 明世隐). */
+  let PYI = null;
+  const soft = r => r.replace(/\d$/, '').replace(/ng$/, 'n');
+  const SMALL = '的了是在和就也都不有个这那我你他她它们着过吧呢吗啊把被让给对从向很还要会能';
+  function soundIndex(V, PY, NPY) {
+    if (!PYI && PY) { PYI = new Map(); for (const [r, cs] of Object.entries(PY)) for (const c of cs) PYI.set(c, r); }
+    if (!PYI || V._snd) return V._snd;
+    const idx = new Map();
+    for (const zh of V.sound || []) {
+      const cs = [...zh.replace(/·/g, '')];
+      if (cs.length < 2 || cs.length > 8) continue;
+      const rd = NPY && NPY[cs.join('')] ? NPY[cs.join('')].split(' ') : cs.map(c => PYI.get(c));
+      if (rd.length !== cs.length || rd.some(r => !r)) continue;
+      const k = soft(rd[0]);
+      if (!idx.has(k)) idx.set(k, []);
+      idx.get(k).push({zh: cs.join(''), cs, rd});
+    }
+    V._snd = idx;
+    return idx;
+  }
+  function fixHeard(text, V, PY, NPY) {
+    const idx = V && soundIndex(V, PY, NPY || window.VSUB_NPY);
+    if (!idx || !text) return text;
+    const ch = [...String(text)];
+    let out = '', i = 0;
+    while (i < ch.length) {
+      const r = PYI.get(ch[i]);
+      let best = null;
+      if (r) for (const c of idx.get(soft(r)) || []) {
+        const L = c.cs.length;
+        if (i + L > ch.length || (best && L <= best.cs.length)) continue;
+        let ok = true, same = 0;
+        for (let j = 0; j < L && ok; j++) {
+          if (ch[i + j] === c.cs[j]) { same++; continue; }
+          const a = PYI.get(ch[i + j]), b = c.rd[j];
+          // a little word (的, 一, 了…) in place of a letter of a short name is a sentence, not a misheard name
+          if (!a || (L <= 2 && SMALL.includes(ch[i + j]))) { ok = false; break; }
+          ok = a === b || (L >= 3 && soft(a) === soft(b));
+        }
+        if (ok && same < L) best = c;
+        else if (ok) best = c;
+      }
+      if (best) { out += best.zh; i += best.cs.length; } else { out += ch[i]; i++; }
+    }
+    return out;
   }
 
   /* where the translated text goes on screen. A card label ("cover") stays where it was, in the card's colours: the
@@ -337,7 +401,7 @@
     }
     return out;
   }
-  window.VSUB = {tracks, splitSegs, parseRules, safeText, DEFAULT_RULES, fmtT, trAll, normTxt, keepLine, parseVocab, makeVocab, prep, fixVi, fitBox, estimate, everyFor, fmtB, fmtMin, aiItems, aiParts, aiPrompt, parseReply, hex};
+  window.VSUB = {tracks, splitSegs, fixHeard, cutAt, parseRules, safeText, DEFAULT_RULES, fmtT, trAll, normTxt, keepLine, parseVocab, makeVocab, prep, fixVi, fitBox, estimate, everyFor, fmtB, fmtMin, aiItems, aiParts, aiPrompt, parseReply, hex};
 
   /* ---------- screen ---------- */
   const $ = id => document.getElementById(id);
@@ -406,7 +470,7 @@
     try { Object.assign(ASR, await VS.asrInfo()); } catch (e) { }
     const opt = $('vsEngine').querySelector('[value=offline]');
     opt.disabled = !ASR.lib;
-    if (LSG('engine') == null && ASR.ready) $('vsEngine').value = 'offline';
+    if (LSG('engine') == null && ASR.lib) $('vsEngine').value = 'offline';
     drawAsr();
   }
   function drawAsr() {
@@ -538,7 +602,9 @@
       }
       if (r.frames && r.ocr != null) notes.push(`Đọc ${r.ocr} khung hình${r.same ? `, bỏ qua ${r.same} khung giống khung trước` : ''}.`);
       if (r.ms) notes.push(`Nghe và đọc xong trong ${secs(r.ms)}.`);
-      V.subs = splitSegs(segs, lang);
+      const zh0 = lang.startsWith('zh'), V0 = zh0 ? vocab() : null;
+      const heard = zh0 ? segs.map(s => Object.assign({}, s, {text: fixHeard(s.text, V0, window.VSUB_PY)})) : segs;
+      V.subs = splitSegs(heard, lang, V0 && V0.re ? p => [...p.matchAll(V0.re)].map(m => [m.index, m.index + m[0].length]) : null);
       if (r.segments && !V.subs.length && !r.listenError) notes.push('Không nghe ra lời nói nào trong video.' + (r.engine !== 'Paraformer trên máy' && ASR.lib ? ' Thử chọn "Nghe bằng: Bộ nghe trên máy" rồi làm lại.' : ''));
       const zh = lang.startsWith('zh'), VV = zh ? vocab() : null;
       V.boxes = r.frames ? tracks(r.frames, r.every, {lang: zh ? 'zh' : 'en', minH: +$('vsMinH').value || 0.03, known: VV ? n => VV.exact.has(n) : null}) : [];

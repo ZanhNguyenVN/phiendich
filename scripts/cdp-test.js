@@ -258,7 +258,9 @@ async function main() {
   await ev(`(() => { window.__show('wk'); document.querySelector('#wkSeg [data-w=video]').click(); return 1; })()`); await sleep(500);
   log('RESULT vs-open', await ev(`window.__vsOpen('/data/data/vn.zanh.phiendich/files/vs-test.mp4').then(i => JSON.stringify(i)).catch(e => 'ERR ' + e.message)`));
   shot('09a-dich-video');
-  await ev(`(() => { window.__vsRun(); return 1; })()`);
+  // the phone's Google recognizer first (the on-phone listening is checked in step 10)
+  await ev(`(() => { window.__engine0 = document.getElementById('vsEngine').value; document.getElementById('vsEngine').value = 'google'; window.__vsRun(); return 1; })()`);
+  log('RESULT vs-engine-default', await ev(`window.__engine0`));
   for (let i = 0; i < 90 && (await ev(`window.__vs.busy`)); i++) await sleep(2000);
   log('RESULT vs-result', await ev(`JSON.stringify({info: document.getElementById('vsInfo').textContent, subs: window.__vs.subs.map(x => [x.s, x.e, x.src, x.vi]), boxes: window.__vs.boxes.map(x => [x.s, x.e, x.src, x.vi, x.bg, x.fg, x.cover])})`));
   // the request for Claude, through the phone's clipboard and back, then an answer applied

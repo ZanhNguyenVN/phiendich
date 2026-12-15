@@ -164,7 +164,7 @@ eq('tilted sticker angle about -8 degrees', Math.round(B[2].a * 180 / Math.PI), 
 }
 // video translation helpers (www/vsub.js): load in a stand-in window with no screen
 global.window = global.window || {}; global.document = global.document || {getElementById: () => null};
-require('../www/vsub-names.js'); require('../www/vsub-vocab.js'); require('../www/vsub.js');
+require('../www/vsub-names.js'); require('../www/vsub-vocab.js'); require('../www/vsub-pinyin.js'); require('../www/vsub.js');
 const VSUB = window.VSUB;
 {
   const fr = [0, 1, 2, 3].map(i => ({t: i * 1000 + 500, l: [[0.1, 0.1 + i * 0.002, 0.5, 0.05, '王者万象棋新赛季'], [0.1, 0.9, 0.2, 0.012, '小字说明文字'], [0.7, 0.05, 0.1, 0.04, '123']]}));
@@ -197,6 +197,13 @@ const VSUB = window.VSUB;
     eq('several words that would keep the Chinese order: only the names go in', [P('刘禅阵容推荐'), P('王者万象棋新赛季')], [{zh: 'Lưu Thiện 阵容推荐'}, {zh: 'Vương Giả Vạn Tượng Kỳ 新赛季'}]);
     eq('one-letter names: 瑶 always, 镜 only standing alone', [P('刘禅和瑶的配合'), P('这个镜子'), P('镜和瑶')], [{zh: 'Lưu Thiện 和 Dao 的配合'}, {zh: '这个镜子'}, {zh: 'Kính 和 Dao'}]);
     eq('the user\'s Vietnamese fixes applied after translating', VSUB.fixVi('Yunzhongjun rất mạnh , đúng không ?', V), 'Vân Trung Quân rất mạnh, đúng không?');
+    const F = t => VSUB.fixHeard(t, V, window.VSUB_PY, window.VSUB_NPY);
+    eq('names the recognizer heard as sound-alikes are put back', [F('两分钟带你上手江岛火烧赤壁'), F('加上刘善和明世影将周瑜获得的临时等级'), F('灼烧能触发云中军的磁条'), F('只需一张周鱼就能吃鸡'), F('拳打海越脚踢东煌'), F('周瑜的技能和红莲眼甲')],
+      ['两分钟带你上手姜导火烧赤壁', '加上刘禅和明世隐将周瑜获得的临时等级', '灼烧能触发云中君的词条', '只需一张周瑜就能吃鸡', '拳打海月脚踢东皇', '周瑜的技能和红莲炎甲']);
+    eq('ordinary words that only sound like a name are left alone', [F('打击感很强'), F('上阵一星经济足够'), F('一至三回合'), F('等级的方式')], ['打击感很强', '上阵一星经济足够', '一至三回合', '等级的方式']);
+    const prot = p => [...p.matchAll(V.re)].map(m => [m.index, m.index + m[0].length]);
+    const cut = VSUB.splitSegs([{s: 0, e: 8000, text: '最后上阵吕布提供吸血叠加姜导的吸血再加上明世隐和周瑜的百分比回血直接让周瑜化身传奇耐活王'}], 'zh-CN', prot);
+    eq('a long line with no punctuation is cut between words, not inside a name', [cut.length, cut.every(x => x.src.length <= 30), cut.map(x => x.src).join('|').includes('明世隐|') || cut.map(x => x.src).join('|').includes('|再加上') || cut.every(x => !/明世$|^隐/.test(x.src))], [2, true, true]);
     eq('vocabulary lines: comments skipped, "-" keeps the text', VSUB.parseVocab('# ghi chú\n周瑜 = Chu Du\n暗藏玄G = -\nYao = Dao\nhỏng'), {pre: [['周瑜', 'Chu Du']], skip: ['暗藏玄G'], post: [['Yao', 'Dao']]});
   }
   {
