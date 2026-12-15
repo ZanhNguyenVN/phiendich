@@ -48,6 +48,7 @@ fs.copyFileSync('native/MainActivity.java', javaDir + '/MainActivity.java');
 fs.copyFileSync('native/OcrPlugin.java', javaDir + '/OcrPlugin.java');
 fs.copyFileSync('native/VideoSubPlugin.java', javaDir + '/VideoSubPlugin.java');
 fs.copyFileSync('native/VideoSubService.java', javaDir + '/VideoSubService.java');
+fs.copyFileSync('native/OfflineAsr.java', javaDir + '/OfflineAsr.java');
 console.log('Copied MainActivity, OcrPlugin, VideoSubPlugin');
 
 // Text reading models bundled in the app (work without Google services), and one APK per processor type
@@ -75,6 +76,9 @@ dependencies {
     implementation 'androidx.media3:media3-transformer:1.9.0'
     implementation 'androidx.media3:media3-effect:1.9.0'
     implementation 'androidx.media3:media3-common:1.9.0'
+    // video translation: listening on the phone (sherpa-onnx; the .aar is put in app/libs by the build)
+    implementation files('libs/sherpa-onnx.aar')
+    implementation 'org.jetbrains.kotlin:kotlin-stdlib:2.1.21'
 }
 `;
   fs.writeFileSync(gradle, g);

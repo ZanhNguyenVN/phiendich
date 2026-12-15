@@ -1126,6 +1126,9 @@ main.wxmode .dsrc{color:var(--k-mute);background:none;border-color:var(--k-line)
     <div class="panel" id="vsOpts" hidden>
       <label class="f">Tiếng trong video<select id="vsLang"><option value="zh-CN">Tiếng Trung</option><option value="en-US">Tiếng Anh</option></select></label>
       <label class="chk"><input type="checkbox" id="vsDoSpeech" checked>Nghe lời nói, làm phụ đề</label>
+      <label class="f">Nghe bằng<select id="vsEngine"><option value="google">Bộ nhận giọng Google (cần mạng)</option><option value="offline">Bộ nghe trên máy: không cần mạng, nhanh hơn</option></select></label>
+      <div class="note" id="vsAsrNote" hidden></div>
+      <div id="vsAsrRow" hidden><div class="row"><button class="btn btns" id="vsAsrGet" style="flex:1">Tải bộ nghe trên máy (khoảng 80 MB, một lần)</button></div></div>
       <label class="chk"><input type="checkbox" id="vsDoText" checked>Đọc chữ trên màn hình, phủ bản dịch lên</label>
       <label class="f">Chữ trên màn hình nhỏ hơn mức này thì bỏ qua<select id="vsMinH"><option value="0.04">Chỉ chữ to (tiêu đề)</option><option value="0.03">Chữ vừa trở lên</option><option value="0.02">Cả chữ nhỏ (lâu hơn, dễ rối)</option></select></label>
       <label class="chk"><input type="checkbox" id="vsSafe" checked>Thay từ dễ bị TikTok chặn</label>

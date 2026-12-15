@@ -274,6 +274,16 @@ async function main() {
   await ev(`(() => { document.getElementById('vsDone').scrollIntoView({block: 'center'}); return 1; })()`); await sleep(400); shot('09c-xong');
   // read the new video back: its frames should carry the Vietnamese
   log('RESULT vs-check', await ev(`window.__vs.out ? window.__vsPlugin.frames({path: window.__vs.out.uri, script: 'latin', every: 3000}).then(r => r.frames.map(f => f.t + ':' + (f.same ? '(same)' : (f.l || []).map(l => l[4] + ' #' + ((l[5] || 0).toString(16))).join(' / '))).join(' | ')).catch(e => 'ERR ' + e.message) : 'no video'`));
+  // 10) listening on the phone: download the model once, then listen to the test video with it
+  log('RESULT asr-info', await ev(`window.__vsPlugin.asrInfo().then(r => JSON.stringify(r)).catch(e => 'ERR ' + e.message)`));
+  await ev(`(() => { window.__asrGot = 'waiting'; window.__vsAsrGet().then(r => { window.__asrGot = String(r); }).catch(e => { window.__asrGot = 'ERR ' + e.message; }); return 1; })()`);
+  const tg = Date.now();
+  for (let i = 0; i < 150 && (await ev(`window.__asrGot`)) === 'waiting'; i++) await sleep(2000);
+  log('RESULT asr-get', {got: await ev(`window.__asrGot`), sec: Math.round((Date.now() - tg) / 1000), note: await ev(`document.getElementById('vsAsrNote').textContent`)});
+  await ev(`(() => { const s = document.getElementById('vsEngine'); s.value = 'offline'; s.onchange(); window.__vsRun(); return 1; })()`);
+  const ta = Date.now();
+  for (let i = 0; i < 90 && (await ev(`window.__vs.busy`)); i++) await sleep(2000);
+  log('RESULT vs-offline', {sec: Math.round((Date.now() - ta) / 1000), info: await ev(`document.getElementById('vsInfo').textContent`), subs: await ev(`JSON.stringify(window.__vs.subs.map(x => [x.s, x.e, x.src, x.vi]))`)});
   ws.close();
 }
 main().catch(e => { console.log('CDP-TEST ERROR', e && e.message); }).finally(() => process.exit(0));

@@ -127,6 +127,7 @@ public class VideoSubPlugin extends Plugin {
     private volatile String pL = "", pF = ""; private volatile int qL = -1, qF = -1;
     private void progress(String stage, JSObject o) {
         o.put("stage", stage); notifyListeners("progress", o);
+        if (stage.equals("model")) return;
         int i = o.optInt("i", 0), n = o.optInt("n", 0), p = o.optInt("p", -1);
         if (stage.equals("listen")) { pL = "nghe " + i + "/" + n + " đoạn"; qL = n > 0 ? i * 100 / n : -1; }
         else if (stage.equals("frames")) { pF = "đọc chữ " + i + "/" + n + " khung"; qF = n > 0 ? i * 100 / n : -1; }
@@ -388,16 +389,72 @@ public class VideoSubPlugin extends Plugin {
         });
     }
 
+    /** listening with the model on the phone: no network, no microphone, several parts a second */
+    private void startOffline(String path, int maxSec, Done done, String note) {
+        bg.execute(() -> {
+            try {
+                File f = new File(workDir(), "sound.pcm");
+                Pcm pcm = decode(path, maxSec, f);
+                if (cancelled) { done.fail("Đã huỷ"); return; }
+                JSObject r = new JSObject(); r.put("engine", OfflineAsr.NAME); r.put("note", note);
+                if (pcm.n < 16000 / 2) { r.put("segments", new JSArray()); r.put("note", "Video không có tiếng."); done.ok(r); return; }
+                List<int[]> ps = parts(pcm.rms);
+                Log.i("VSUB", "offline: sound " + pcm.n / 16 + " ms, " + ps.size() + " parts");
+                String[] tx = OfflineAsr.recognize(getContext(), pcm.file, pcm.n, ps, new OfflineAsr.Parts() {
+                    @Override public void at(int i, int n, String text) { JSObject o = new JSObject(); o.put("i", i); o.put("n", n); o.put("text", text); o.put("engine", OfflineAsr.NAME); progress("listen", o); }
+                    @Override public boolean stop() { return cancelled; }
+                });
+                if (cancelled) { done.fail("Đã huỷ"); return; }
+                JSArray sg = new JSArray();
+                for (int i = 0; i < ps.size(); i++) { JSObject s = new JSObject(); s.put("s", ps.get(i)[0] / 16); s.put("e", ps.get(i)[1] / 16); s.put("text", tx[i] == null ? "" : tx[i]); sg.put(s); }
+                r.put("segments", sg);
+                done.ok(r);
+            } catch (Throwable e) { Log.i("VSUB", "offline listening failed: " + e); done.fail("Bộ nghe trên máy lỗi: " + e.getMessage()); }
+        });
+    }
+
+    /* ---------------- the model for listening on the phone ---------------- */
+
+    private final java.util.concurrent.atomic.AtomicBoolean modelStop = new java.util.concurrent.atomic.AtomicBoolean(false);
+
+    @PluginMethod
+    public void asrInfo(PluginCall call) {
+        JSObject r = new JSObject();
+        r.put("lib", OfflineAsr.libOk()); r.put("ready", OfflineAsr.ready(getContext())); r.put("bytes", OfflineAsr.bytes(getContext())); r.put("size", OfflineAsr.SIZE);
+        call.resolve(r);
+    }
+
+    @PluginMethod
+    public void asrGet(PluginCall call) {
+        if (!OfflineAsr.libOk()) { call.reject("Bản app này chưa có bộ nghe trên máy."); return; }
+        modelStop.set(false);
+        io.execute(() -> {
+            try {
+                OfflineAsr.download(getContext(), (d, t) -> { JSObject o = new JSObject(); o.put("p", (int) Math.min(100, d * 100 / Math.max(1, t))); o.put("done", d); progress("model", o); }, modelStop);
+                JSObject r = new JSObject(); r.put("ready", OfflineAsr.ready(getContext())); r.put("bytes", OfflineAsr.bytes(getContext())); call.resolve(r);
+            } catch (Exception e) { call.reject("Không tải được bộ nghe: " + e.getMessage()); }
+        });
+    }
+
+    @PluginMethod
+    public void asrStop(PluginCall call) { modelStop.set(true); call.resolve(); }
+
+    @PluginMethod
+    public void asrDelete(PluginCall call) { OfflineAsr.delete(getContext()); call.resolve(); }
+
     private static String partsText(List<int[]> ps) { StringBuilder b = new StringBuilder(); for (int[] r : ps) b.append(r[0] / 16).append('-').append(r[1] / 16).append(' '); return b.toString(); }
 
     /* ---------------- listen, then read the frames, in one go that keeps running in the background ---------------- */
 
     @PluginMethod
     public void analyze(PluginCall call) {
-        boolean speech = call.getBoolean("speech", true);
-        if (speech && Build.VERSION.SDK_INT >= 33 && getPermissionState("mic") != PermissionState.GRANTED) { requestPermissionForAlias("mic", call, "micForAnalyze"); return; }
+        boolean speech = call.getBoolean("speech", true), offline = offline(call);
+        if (speech && !offline && Build.VERSION.SDK_INT >= 33 && getPermissionState("mic") != PermissionState.GRANTED) { requestPermissionForAlias("mic", call, "micForAnalyze"); return; }
         runAnalyze(call);
     }
+
+    /** listening with the model on the phone: asked for, and the model is there */
+    private boolean offline(PluginCall call) { return "offline".equals(call.getString("engine", "")) && OfflineAsr.libOk() && OfflineAsr.ready(getContext()); }
 
     @PermissionCallback
     private void micForAnalyze(PluginCall call) { runAnalyze(call); }
@@ -408,13 +465,14 @@ public class VideoSubPlugin extends Plugin {
     private void runAnalyze(PluginCall call) {
         cancelled = false; pL = ""; pF = ""; qL = -1; qF = -1;
         final String path = call.getString("path", ""), lang = call.getString("lang", "zh-CN"), script = call.getString("script", "zh");
-        final boolean speech = call.getBoolean("speech", true) && Build.VERSION.SDK_INT >= 33 && getPermissionState("mic") == PermissionState.GRANTED;
+        final boolean offline = offline(call);
+        final boolean speech = call.getBoolean("speech", true) && (offline || (Build.VERSION.SDK_INT >= 33 && getPermissionState("mic") == PermissionState.GRANTED));
         final boolean text = call.getBoolean("text", true);
         final int every = Math.max(250, call.getInt("every", 1000)), maxSide = call.getInt("maxSide", 1024);
         final JSObject res = new JSObject();
         res.put("path", path);
         if (call.getBoolean("speech", true) && !speech) res.put("listenError", Build.VERSION.SDK_INT < 33 ? "Nghe tiếng trong video cần Android 13 trở lên." : "Cần quyền micro thì bộ nhận giọng của máy mới chịu nghe.");
-        VideoSubService.start(getContext(), speech ? "Đang tách tiếng…" : "Đang đọc chữ trên màn hình…", speech);
+        VideoSubService.start(getContext(), speech ? "Đang tách tiếng…" : "Đang đọc chữ trên màn hình…", speech && !offline);
         final long t0 = System.currentTimeMillis();
         final java.util.concurrent.atomic.AtomicInteger left = new java.util.concurrent.atomic.AtomicInteger((speech ? 1 : 0) + (text ? 1 : 0));
         final Runnable finish = () -> {
@@ -432,9 +490,27 @@ public class VideoSubPlugin extends Plugin {
             } catch (Exception e) { synchronized (res) { res.put("framesError", "Không đọc được khung hình: " + e.getMessage()); } }
             one.run();
         });
-        if (speech) startListen(path, lang, call.getInt("maxSec", 3 * 3600), new Done() {
+        final int maxSec = call.getInt("maxSec", 3 * 3600);
+        final Done keep = new Done() {
             @Override public void ok(JSObject r) { synchronized (res) { res.put("segments", r.opt("segments")); res.put("engine", r.optString("engine", "")); res.put("note", r.optString("note", "")); res.put("listenMs", System.currentTimeMillis() - t0); } one.run(); }
             @Override public void fail(String msg) { synchronized (res) { res.put("listenError", msg); } one.run(); }
+        };
+        if (speech && offline) startOffline(path, maxSec, keep, "");
+        else if (speech) startListen(path, lang, maxSec, new Done() {
+            // the phone's recognizer made out nothing at all: the model on the phone listens again, when it is there
+            @Override public void ok(JSObject r) {
+                JSONArray sg = r.optJSONArray("segments"); int heard = 0;
+                if (sg != null) for (int i = 0; i < sg.length(); i++) if (!sg.optJSONObject(i).optString("text", "").trim().isEmpty()) heard++;
+                if (heard == 0 && sg != null && sg.length() > 0 && !cancelled && OfflineAsr.libOk() && OfflineAsr.ready(getContext())) {
+                    startOffline(path, maxSec, keep, r.optString("engine", "Bộ nhận giọng") + " không nghe ra chữ nào nên đã nghe lại bằng bộ nghe trên máy.");
+                    return;
+                }
+                keep.ok(r);
+            }
+            @Override public void fail(String msg) {
+                if (!cancelled && OfflineAsr.libOk() && OfflineAsr.ready(getContext())) { startOffline(path, maxSec, keep, msg + " Đã nghe bằng bộ nghe trên máy."); return; }
+                keep.fail(msg);
+            }
         });
     }
 

@@ -137,8 +137,8 @@
      plays and reading a frame takes about half a second (frames that did not change are skipped), both at the same
      time; the export writes a file about as big as the original */
   const everyFor = ms => ms > 1800000 ? 3000 : ms > 600000 ? 2000 : ms > 180000 ? 1500 : 1000;
-  function estimate(info, doS, doT) {
-    const sec = info.duration / 1000, listen = doS && info.audio ? sec / 2.5 : 0, read = doT ? sec * 1000 / everyFor(info.duration) * 0.45 : 0, make = sec * 0.5;
+  function estimate(info, doS, doT, fast) {
+    const sec = info.duration / 1000, listen = doS && info.audio ? sec / (fast ? 6 : 2.5) : 0, read = doT ? sec * 1000 / everyFor(info.duration) * 0.45 : 0, make = sec * 0.5;
     const need = (info.bytes || sec * 1.2e6) * 1.05 + (doS ? sec * 32000 : 0);
     return {listen, read, both: Math.max(listen, read), make, need};
   }
@@ -398,6 +398,36 @@
   $('vsVocabBox').addEventListener('toggle', () => { if ($('vsVocabBox').open) drawVocabInfo(); });
 
   if (!VS) say('Dịch video chỉ dùng được trong app Android (Android 13 trở lên).', true);
+
+  /* listening: the phone's Google recognizer, or the model on the phone (no network, no microphone, faster) */
+  const ASR = {lib: false, ready: false, busy: false, p: 0};
+  async function asrCheck() {
+    if (!VS || !VS.asrInfo) return;
+    try { Object.assign(ASR, await VS.asrInfo()); } catch (e) { }
+    const opt = $('vsEngine').querySelector('[value=offline]');
+    opt.disabled = !ASR.lib;
+    if (LSG('engine') == null && ASR.ready) $('vsEngine').value = 'offline';
+    drawAsr();
+  }
+  function drawAsr() {
+    const off = $('vsEngine').value === 'offline';
+    show('vsAsrNote', off || ASR.busy); show('vsAsrRow', off && !ASR.ready && !ASR.busy && ASR.lib);
+    $('vsAsrNote').textContent = !ASR.lib ? 'Bản app này chưa có bộ nghe trên máy.' : ASR.busy ? `Đang tải bộ nghe trên máy: ${ASR.p}%` : ASR.ready ? 'Bộ nghe trên máy đã sẵn sàng: nghe ngay trên điện thoại, không cần mạng, không bật micro.' : 'Cần tải bộ nghe một lần (khoảng 80 MB, nên dùng Wi-Fi). Bấm Bắt đầu cũng tự tải.';
+    $('vsAsrNote').className = 'note' + (!ASR.lib ? ' err' : '');
+  }
+  async function asrGet() {
+    if (ASR.busy || ASR.ready) return ASR.ready;
+    ASR.busy = true; ASR.p = 0; drawAsr();
+    try { const r = await VS.asrGet(); ASR.ready = !!r.ready; }
+    catch (e) { say(String(e && e.message || e), true); }
+    finally { ASR.busy = false; drawAsr(); }
+    return ASR.ready;
+  }
+  $('vsEngine').value = LSG('engine') || 'google';
+  $('vsEngine').onchange = () => { LSS('engine', $('vsEngine').value); drawAsr(); drawEstimate(); };
+  $('vsAsrGet').onclick = asrGet;
+  window.__vsAsrGet = asrGet;
+  asrCheck();
   /* a job left from last time: offer to go on with it */
   function showResume() {
     const j = job();
@@ -426,6 +456,7 @@
   const P = {l: '', f: '', pl: -1, pf: -1};
   const drawP = () => { const t = [P.l, P.f].filter(Boolean).join(' · '), q = [P.pl, P.pf].filter(x => x >= 0); stage(t || 'Đang làm…', q.length ? q.reduce((a, b) => a + b, 0) / q.length : 0); };
   if (VS) VS.addListener('progress', e => {
+    if (e.stage === 'model') { ASR.p = e.p || 0; drawAsr(); if (V.busy) stage(`Đang tải bộ nghe trên máy: ${ASR.p}%`, ASR.p / 100); return; }
     if (!V.busy) return;
     if (e.stage === 'listen') { P.l = `Nghe: ${e.i || 0}/${e.n || '?'} đoạn${e.engine ? ' (' + e.engine + ')' : ''}${e.text ? ' · ' + e.text.slice(0, 30) : ''}`; P.pl = e.n ? e.i / e.n : 0; drawP(); }
     if (e.stage === 'frames') { P.f = `Đọc chữ: khung ${e.i}/${e.n}`; P.pf = e.n ? e.i / e.n : 0; drawP(); }
@@ -443,7 +474,7 @@
   }
   function drawEstimate() {
     if (!V.info) return;
-    const e = estimate(V.info, $('vsDoSpeech').checked, $('vsDoText').checked), free = V.info.free || 0;
+    const e = estimate(V.info, $('vsDoSpeech').checked, $('vsDoText').checked, $('vsEngine').value === 'offline'), free = V.info.free || 0;
     const first = e.listen && e.read ? `nghe và đọc chữ cùng lúc ${fmtMin(e.both)}` : e.listen ? 'nghe ' + fmtMin(e.listen) : e.read ? 'đọc chữ ' + fmtMin(e.read) : '';
     $('vsEst').textContent = `Ước tính: ${[first, 'xuất video ' + fmtMin(e.make)].filter(Boolean).join(', ')}. Cần trống khoảng ${fmtB(e.need)}${free ? ` (máy còn ${fmtB(free)})` : ''}. Trong lúc làm có thông báo trên điện thoại, tắt màn hình vẫn chạy tiếp.`;
     $('vsEst').className = 'note' + (free && free < e.need * 1.2 ? ' err' : '');
@@ -484,8 +515,9 @@
     keepJob('analyze');
     Object.assign(P, {l: '', f: '', pl: -1, pf: -1});
     stage(doS ? 'Đang tách tiếng…' : 'Đang đọc chữ trên màn hình…', 0);
-    let r;
-    try { r = await VS.analyze({path: V.info.path, lang, speech: doS, text: doT, script: lang.startsWith('zh') ? 'zh' : 'latin', every: everyFor(V.info.duration), maxSide: 1024}); }
+    let r, engine = $('vsEngine').value;
+    if (doS && engine === 'offline' && !ASR.ready && ASR.lib) { stage('Đang tải bộ nghe trên máy…', 0); if (!(await asrGet())) engine = 'google'; }
+    try { r = await VS.analyze({path: V.info.path, lang, speech: doS, text: doT, engine, script: lang.startsWith('zh') ? 'zh' : 'latin', every: everyFor(V.info.duration), maxSide: 1024}); }
     catch (e) { V.busy = false; show('vsBusy', false); show('vsOpts', true); say(/CANCEL|huỷ/.test(String(e && (e.code || e.message))) ? 'Đã huỷ.' : String(e && e.message || e), true); return; }
     await finishRun(r, lang, []);
   }
@@ -507,7 +539,7 @@
       if (r.frames && r.ocr != null) notes.push(`Đọc ${r.ocr} khung hình${r.same ? `, bỏ qua ${r.same} khung giống khung trước` : ''}.`);
       if (r.ms) notes.push(`Nghe và đọc xong trong ${secs(r.ms)}.`);
       V.subs = splitSegs(segs, lang);
-      if (r.segments && !V.subs.length && !r.listenError) notes.push('Không nghe ra lời nói nào trong video.');
+      if (r.segments && !V.subs.length && !r.listenError) notes.push('Không nghe ra lời nói nào trong video.' + (r.engine !== 'Paraformer trên máy' && ASR.lib ? ' Thử chọn "Nghe bằng: Bộ nghe trên máy" rồi làm lại.' : ''));
       const zh = lang.startsWith('zh'), VV = zh ? vocab() : null;
       V.boxes = r.frames ? tracks(r.frames, r.every, {lang: zh ? 'zh' : 'en', minH: +$('vsMinH').value || 0.03, known: VV ? n => VV.exact.has(n) : null}) : [];
       const all = V.subs.map(x => x.src).concat(V.boxes.map(x => x.src));
