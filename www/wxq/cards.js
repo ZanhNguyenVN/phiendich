@@ -155,10 +155,11 @@ const ICON = {
   E: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
   L: '<path d="M9 21h6M8 18h8l-1-5h-6zM10 13V9a2 2 0 1 1 4 0v4M12 3v2"/>',
   S: '<path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"/>',
-  N: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/><circle cx="18.5" cy="5.5" r="2.2"/>'
+  N: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/><circle cx="18.5" cy="5.5" r="2.2"/>',
+  Z: '<path d="M7 4h10l4 5-9 11L3 9z"/><path d="M3 9h18M10 4L8.5 9 12 20l3.5-11L14 4"/>'
 };
 const svg = (d, cls = '') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-const CATS = [['D', 'Đội hình', 'đội hình'], ['H', 'Tướng', 'tướng'], ['Q', 'Trang bị', 'trang bị'], ['T', 'Thiên phú', 'thiên phú'], ['E', 'Hiệu ứng', 'bài hiệu ứng'], ['L', 'Kỳ thủ', 'kỳ thủ'], ['N', 'Mới cập nhật', ''], ['S', 'Mùa 2 đổi gì', '']];
+const CATS = [['D', 'Đội hình', 'đội hình'], ['H', 'Tướng', 'tướng'], ['Q', 'Trang bị', 'trang bị'], ['T', 'Thiên phú', 'thiên phú'], ['E', 'Hiệu ứng', 'bài hiệu ứng'], ['L', 'Kỳ thủ', 'kỳ thủ'], ['N', 'Mới cập nhật', ''], ['Z', 'Cuồng triều kim cương', ''], ['S', 'Mùa 2 đổi gì', '']];
 const CATN = Object.fromEntries(CATS.map(c => [c[0], c]));
 let st = Object.assign({cat: 'D', cur: {}, f: {}}, LS('wxSt2') || {});
 const save = () => LS('wxSt2', {cat: st.cat, cur: st.cur, f: st.f});
@@ -212,7 +213,8 @@ function drawStat() {
 }
 function drawTop() {
   $('wxCats').innerHTML = CATS.map(([k, n]) => `<button class="wxtab" data-cat="${k}" aria-pressed="${k === st.cat}">${svg(ICON[k])}${n}</button>`).join('');
-  const bar = $('wxBar'), show = !!D && st.cat !== 'S' && st.cat !== 'N';
+  { const bar = $('wxCats'), on = bar.querySelector('[aria-pressed="true"]'); if (on && bar.scrollWidth > bar.clientWidth) bar.scrollLeft = on.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2; }   // the chosen tab in view
+  const bar = $('wxBar'), show = !!D && st.cat !== 'S' && st.cat !== 'N' && st.cat !== 'Z';
   bar.hidden = !show; if (!show) return;
   const c = current(), [, , unit] = CATN[st.cat], l = filtered(st.cat);
   const f = FL(st.cat), nfl = (st.cat === 'D' ? [f.a, f.k, f.b, (f.hs || []).length] : [f.a, f.q, f.s, f.p]).filter(Boolean).length;
@@ -224,6 +226,7 @@ function draw() {
   if (!$('wxCats')) return;
   drawTop(); drawStat(); syncMode();
   const v = $('wxView');
+  if (st.cat === 'Z') { v.innerHTML = dzView(); dzCalc(); return; }
   if (!D) { v.innerHTML = loading ? '<div class="wxempty"><span class="wxspin"></span> Đang tải thẻ bài…</div>' : '<div class="wxempty">Cần mạng để tải dữ liệu thẻ bài lần đầu. Sau đó app giữ lại để xem khi không có mạng.</div>'; return; }
   if (st.cat === 'S') { v.innerHTML = changesView(); return; }
   if (st.cat === 'N') { v.innerHTML = newsView(); newsRefresh(); return; }
@@ -396,6 +399,99 @@ function newsView() {
   }
   h += `<p class="wxnote">Skin không có trong dữ liệu chính thức của thẻ bài nên chưa theo dõi được ở đây. Phần chữ chưa có bản dịch sẵn sẽ được dịch máy và ghi chú "dịch máy".${NEWS.t ? ` Tải lúc ${new Date(NEWS.t).toLocaleString('vi-VN')}.` : ''} <button class="wxlink" data-newsre>Tải lại</button></p>`;
   return h + '</div>';
+}
+/* ---------- Cuồng triều kim cương (钻石狂潮): the diamond auction mode ----------
+   The rules are gathered from the game's update notes and public guides (sources listed at the end of the page),
+   written again in Vietnamese. The prize split 50/30/20 and the diamond ranges per room are what the guides give;
+   special events can change them. The cards a player unlocks through this mode come from the official card data. */
+const DZ_ROOMS = [['std', 'Phòng Thường', 100, 500], ['eli', 'Phòng Tinh anh', 1000, 5000], ['mas', 'Phòng Đại sư', 4000, 20000]];
+const dzn = v => Math.round(v).toLocaleString('vi-VN');
+const dzState = () => Object.assign({room: 'std', b: 500, r: 400, p: 900, x: 0, s1: 50, s2: 30, s3: 20}, LS('wxDz') || {});
+function dzView() {
+  const z = dzState();
+  const li = a => `<ul class="dzul">${a.map(t => `<li>${t}</li>`).join('')}</ul>`;
+  const num = (k, label, v, hint) => `<label class="dzf"><span>${label}</span><input type="number" inputmode="numeric" min="0" step="1" data-dz="${k}" value="${esc(v)}">${hint ? `<small>${hint}</small>` : ''}</label>`;
+  let h = `<div class="wxd"><div class="wxd-hd"><h2 id="wxTitle">Cuồng triều kim cương</h2><div class="wxd-meta">钻石狂潮: chế độ đấu giá bằng kim cương. Luật chơi gom từ thông báo cập nhật của game và các trang hướng dẫn, nguồn ở cuối trang. Số liệu có thể đổi theo bản cập nhật, nên xem thêm thông báo trong game.</div></div>`;
+  h += `<div class="wxsum dzsum"><div class="wxsm"><b>6</b><span>người mỗi trận</span></div><div class="wxsm"><b>8</b><span>lượt đấu giá</span></div><div class="wxsm"><b>Top 3</b><span>chia quỹ thưởng</span></div><div class="wxsm"><b>999+</b><span>cấp tướng, tối đa 9999</span></div><div class="wxsm"><b>25%</b><span>quỹ để vào lại, 2 lần</span></div><div class="wxsm"><b>3</b><span>phòng theo số kim cương</span></div></div>`;
+  h += `<section class="wxbox"><h3>Chơi thế nào</h3>` + li([
+    'Không có cửa hàng, không có năng lượng, không có thiên phú lên cấp. Muốn mạnh thì đấu giá, mọi thứ đều trả bằng kim cương.',
+    'Kỳ thủ chỉ để làm hình: kỹ năng, bí kỹ và thiên phú riêng của kỳ thủ không có tác dụng.',
+    'Mỗi vòng đánh xong có một lượt đấu giá, cả trận 8 lượt. Món đấu giá gồm tướng nhiều sao, trang bị đặc biệt, túi hiệu ứng (锦囊) và các món tăng cấp lớn.',
+    'Tướng lên cấp rất nhanh: 999 cấp mới là bắt đầu, cao nhất tới 9999 cấp, nên trận thường được quyết bằng chênh lệch cấp.',
+    'Từ sau vòng 2 mới được rời trận (bản cập nhật 26/5 đổi từ sau vòng 1).'
+  ]) + `</section>`;
+  h += `<section class="wxbox"><h3>Ba phòng</h3><p class="wxnote">Phòng càng cao thì mang vào càng nhiều kim cương, lời lỗ càng lớn. Tỉ lệ lời lỗ thì như nhau ở cả ba phòng. Người mới nên bắt đầu ở Phòng Thường.</p><div class="dztb" role="table"><div role="row" class="hd"><span role="columnheader">Phòng</span><span role="columnheader">Mang vào</span><span role="columnheader">Mặc định</span></div>${DZ_ROOMS.map(([, n, a, b]) => `<div role="row"><span role="cell">${n}</span><span role="cell">${dzn(a)} – ${dzn(b)}</span><span role="cell">${dzn(b)}</span></div>`).join('')}</div></section>`;
+  h += `<section class="wxbox"><h3>Đầu trận: chọn bộ bài</h3>` + li([
+    'Máy đưa 3 đội hình dựng sẵn, mỗi đội đã có các lá tướng chính và bài hiệu ứng đi kèm. Mua một đội khoảng 15 kim cương; không ưng thì 6 kim cương đổi cả 3. Giá mỗi đội có thể lên xuống theo độ mạnh của nó.',
+    'Chọn bộ nào thì đi theo bộ đó cả trận, giữa chừng không đổi hướng được như ở Vạn Tượng Đại Tái.',
+    'Có khoảng 73 bộ, chia làm 5 loại: theo phe (không phe và 6 phe), Nghịch thiên cải mệnh (khoảng 24 biến thể tướng), Khế ước, Thảo căn cuồng triều (草根狂潮) và Đoạt Lấy.',
+    'Khi gặp sự kiện "Đấu giá đội hình đầu trận" thì đội đầu trận không phát ngẫu nhiên nữa mà phải đấu giá ngay trong trận.'
+  ]) + `<p class="wxnote" style="margin:8px 0 0">Danh sách lá trong từng bộ không có trong dữ liệu chính thức mà app dùng, nên chưa đưa vào.</p></section>`;
+  h += `<section class="wxbox"><h3>Đấu giá</h3>` + li([
+    'Ai trả cao nhất thì được, kim cương trả đi bị trừ.',
+    'Thua thì không mất kim cương. Món mình không chọn trả giá thì cũng không tự có.',
+    'Hai người trả bằng giá nhau thì người ra giá trước được.'
+  ]) + `</section>`;
+  h += `<section class="wxbox"><h3>Quỹ thưởng và chia tiền</h3>` + li([
+    'Mọi kim cương cả bàn tiêu (mua đội, đấu giá, tiền vào lại) đều dồn vào quỹ thưởng của trận.',
+    'Thường thì hạng 1 lấy 50% quỹ, hạng 2 lấy 30%, hạng 3 lấy 20%. Hạng 4, 5, 6 không được chia gì.',
+    'Cuối trận ông nhận lại số kim cương chưa tiêu, cộng phần chia quỹ nếu vào top 3. Phần đã tiêu thì mất, rời trận sớm cũng không lấy lại được.',
+    'Hạng cao chưa chắc lời: lời hay lỗ là do mình tiêu bao nhiêu so với phần được chia.'
+  ]) + `</section>`;
+  h += `<section class="wxbox"><h3>Bị loại thì sao</h3>` + li([
+    'Bị loại thì trả 25% quỹ hiện tại để vào lại, mỗi trận tối đa 2 lần. Tiền vào lại cũng dồn vào quỹ.',
+    'Tính nhanh (khi quỹ không lớn thêm): vào lại rồi về hạng 1 thì lời thêm 37,5% quỹ, hạng 2 lời 12,5%, hạng 3 chỉ hòa. Nên chỉ vào lại khi thấy mình chắc lên được top 2.'
+  ]) + `</section>`;
+  h += `<section class="wxbox"><h3>Sự kiện đặc biệt</h3><p class="wxnote">Mỗi trận có thể ra một sự kiện chung cho cả bàn, khoảng 10 loại. Sự kiện có thể đổi luật và đổi tỉ lệ chia quỹ, nên đầu trận đọc kỹ thông báo.</p>` + li([
+    '<b>Đấu kim cương (钻石决斗)</b>: thắng một vòng là lấy được kim cương của đối thủ: 25 ở Phòng Thường, 250 ở Tinh anh, 2.500 ở Đại sư. Thắng liên tục từ đầu thành đường kiếm tiền lớn.',
+    '<b>Đấu giá đội hình đầu trận (初始阵容拍卖)</b>: đội đầu trận phải đấu giá, ra giá theo kim cương mình có, ý đồ của đối thủ và độ hiếm của đội.',
+    '<b>Kỳ hóa khả cư (奇货可居)</b> và <b>Bĩ cực thái lai (否极泰来)</b>: có trong game, các trang hướng dẫn chưa ghi rõ tác dụng. Có sự kiện cho hạng 1 ăn nhiều hơn, có sự kiện cho người đang đứng cuối cơ hội lật kèo.'
+  ]) + `</section>`;
+  h += `<section class="wxbox"><h3>Phần thưởng mùa</h3><p class="wxnote" style="margin:0">Chế độ này có phần thưởng mùa riêng, không chung với bậc xếp hạng. Phần thưởng mở theo tổng kim cương lời được qua các trận, trong đó có phiếu giảm giá kim cương. Lỗ một trận, chơi nhiều trận thì phần thưởng mùa bù lại được phần nào.</p></section>`;
+  const room = DZ_ROOMS.find(r => r[0] === z.room) || DZ_ROOMS[0];
+  h += `<section class="wxbox" id="dzCalcBox"><h3>Tính lời lỗ</h3><p class="wxnote">Nhập số kim cương của ông lúc đang đánh. App tính mỗi hạng nhận về bao nhiêu, lời lỗ bao nhiêu, và phải còn lại ít nhất bao nhiêu mới không lỗ.</p>
+    <label class="dzf"><span>Phòng</span><select data-dz="room">${DZ_ROOMS.map(([k, n, a, b]) => `<option value="${k}"${k === z.room ? ' selected' : ''}>${n} (${dzn(a)} – ${dzn(b)})</option>`).join('')}</select></label>
+    <div class="dzgrid">${num('b', 'Mang vào', z.b, `từ ${dzn(room[2])} đến ${dzn(room[3])}`)}${num('r', 'Còn lại', z.r, 'chưa tiêu')}${num('p', 'Quỹ thưởng hiện tại', z.p, 'cả bàn đã tiêu')}${num('x', 'Định trả thêm', z.x, 'cho một món đấu giá')}</div>
+    <details class="dzmore"><summary>Tỉ lệ chia quỹ (đổi khi có sự kiện)</summary><div class="dzgrid">${num('s1', 'Hạng 1 (%)', z.s1)}${num('s2', 'Hạng 2 (%)', z.s2)}${num('s3', 'Hạng 3 (%)', z.s3)}</div></details>
+    <div id="dzOut" role="status" aria-live="polite"></div></section>`;
+  h += `<section class="wxbox"><h3>Mẹo</h3>` + li([
+    'Hạng 4, 5, 6 nhận về như nhau. Khi thấy không còn đường vào top 3 thì đừng tiêu thêm: kim cương nào trả nữa cũng là mất.',
+    'Đang ở top 3 thì trả thêm không đắt như mình tưởng: một phần kim cương trả đi quay lại qua quỹ. Ví dụ ở hạng 1, trả 100 thật ra chỉ mất 50. Ô "Định trả thêm" ở trên tính sẵn cho ông.',
+    'Hạng 3 khó lời nhất: phần được chia ít nên phải giữ lại nhiều kim cương mới không lỗ.',
+    'Đẩy giá những món đối thủ cần mà mình không cần để họ hao kim cương, nhưng nhớ ra giá trước thắng khi bằng giá.',
+    'Có sự kiện Đấu kim cương thì đội mạnh đầu trận rất đáng tiền, vì mỗi vòng thắng đều ăn kim cương của đối thủ.',
+    'Mới chơi thì vào Phòng Thường cho quen luật, đỡ lỗ nặng.'
+  ]) + `</section>`;
+  // cards this mode unlocks, from the official data
+  if (D) {
+    const un = ['E', 'T', 'Q'].flatMap(k => (D[k] || []).filter(c => /钻石狂潮/.test(clean(c.gd || ''))).map(c => [c, k]));
+    if (un.length) {
+      const pts = [...new Set(un.map(([c]) => (clean(c.gd).match(/钻石狂潮达到(\d+)分/) || [])[1]).filter(Boolean))].map(Number).sort((a, b) => a - b);
+      h += `<section class="wxbox"><h3>Thẻ mở khóa nhờ chế độ này <em>${un.length}</em></h3><p class="wxnote">Theo dữ liệu chính thức: đạt ${pts.map(dzn).join(' hoặc ')} điểm ở Cuồng Triều Kim Cương là mở được các thẻ này (hoặc đạt điểm tương ứng ở Vạn Tượng Đại Tái, Đỉnh Phong Thí Luyện). Chạm vào thẻ để xem chi tiết.</p><div class="wxpk-grid">${un.map(([c, k]) => ptile(c, k, false)).join('')}</div></section>`;
+    }
+  }
+  h += `<section class="wxbox dzsrc"><h3>Nguồn</h3><p class="wxnote" style="margin:0">Thông báo cập nhật ngày 26/5 của Vương Giả Vạn Tượng Kỳ (đăng trên TapTap, 4399, 旅法师营地): sự kiện Đấu kim cương, Đấu giá đội hình đầu trận, rời trận từ sau vòng 2. Hướng dẫn chế độ trên 3DM手游, PP助手, 豌豆荚, 交易猫, 雷电模拟器: luật chơi, 8 lượt đấu giá, cấp 999–9999, chia quỹ 50/30/20, phần thưởng mùa. 万象棋谱 (知乎, whatsyour.fun): mức mang vào từng phòng, cách tính lời lỗ, luật đấu giá, các loại bộ bài. 万象棋知识站 (wzwxq.com): vào lại bằng 25% quỹ, quỹ gồm những khoản nào. Các con số trên là theo những nguồn này, game không công bố bảng số đầy đủ.</p></section>`;
+  return h + '</div>';
+}
+function dzCalc() {
+  const out = $('dzOut'); if (!out) return;
+  const z = dzState(), b = +z.b || 0, r = +z.r || 0, p = +z.p || 0, x = +z.x || 0;
+  const sh = [+z.s1 || 0, +z.s2 || 0, +z.s3 || 0].map(v => v / 100);
+  const sign = v => Math.round(v) === 0 ? 'hòa' : (v > 0 ? '+' : '−') + dzn(Math.abs(v));
+  const cls = v => v > 0 ? 'up' : v < 0 ? 'dn' : '';
+  const rows = sh.map((s, i) => { const got = r + p * s, pl = got - b; return [`Hạng ${i + 1}`, got, pl, b - p * s]; }).concat([['Hạng 4–6', r, r - b, null]]);
+  let h = `<div class="dztb dzres" role="table"><div role="row" class="hd"><span role="columnheader">Về</span><span role="columnheader">Nhận về</span><span role="columnheader">Lời / lỗ</span><span role="columnheader">Còn lại ít nhất</span></div>`;
+  h += rows.map(([n, got, pl, be]) => `<div role="row"><span role="cell">${n}</span><span role="cell">${dzn(got)}</span><span role="cell" class="${cls(pl)}">${sign(pl)}${b ? ` <small>(${sign(Math.round(pl / b * 100))}%)</small>` : ''}</span><span role="cell">${be == null ? 'không có' : be <= 0 ? 'không lỗ' : dzn(be)}</span></div>`).join('') + '</div>';
+  if (r > b) h += `<p class="wxnote dzwarn">Số còn lại lớn hơn số mang vào: kiểm tra lại hai ô này.</p>`;
+  if (x > 0) {
+    const c = sh.map((s, i) => `hạng ${i + 1} mất ${dzn(x * (1 - s))}`).join(', ');
+    h += `<p class="wxnote">Trả thêm ${dzn(x)} kim cương: nếu về ${c}; về hạng 4–6 thì mất đủ ${dzn(x)}.</p>`;
+  }
+  if (p > 0) {
+    const fee = p * 0.25, gain = sh.map(s => (p + fee) * s - fee);
+    h += `<p class="wxnote">Nếu bị loại: vào lại tốn ${dzn(fee)} kim cương. So với không vào lại, về hạng 1 lời thêm ${sign(gain[0])}, hạng 2 ${sign(gain[1])}, hạng 3 ${sign(gain[2])}, hạng 4–6 mất ${dzn(fee)}.</p>`;
+  }
+  out.innerHTML = h;
 }
 function changesView() {
   const G = S2.gone || {}, groups = {};
@@ -984,6 +1080,16 @@ function wire() {
     const k = e.target.closest('select[data-lusk]'); if (k) { luSk = k.value; luDir = SKUP.has(luSk) ? 1 : -1; keep('select[data-lusk]', k); return; }
     const m = e.target.closest('select[data-lumn]'); if (m) { luTmin = +m.value; keep('select[data-lumn]', m); }
   });
+  // Cuồng triều kim cương: the calculator keeps what was typed
+  const dzIn = e => {
+    const f = e.target.closest('[data-dz]'); if (!f) return;
+    const z = dzState(), k = f.dataset.dz;
+    if (k === 'room') { z.room = f.value; const rm = DZ_ROOMS.find(r => r[0] === f.value); if (rm) { z.b = rm[3]; const bi = $('wxView').querySelector('[data-dz="b"]'); if (bi) { bi.value = rm[3]; bi.nextElementSibling.textContent = `từ ${dzn(rm[2])} đến ${dzn(rm[3])}`; } } }
+    else z[k] = f.value === '' ? '' : Math.max(0, +f.value || 0);
+    LS('wxDz', z); dzCalc();
+  };
+  $('wxView').addEventListener('input', dzIn);
+  $('wxView').addEventListener('change', e => { if (e.target.closest('select[data-dz]')) dzIn(e); });
   $('wxView').addEventListener('input', e => { const q = e.target.closest('[data-luq]'); if (!q) return; luQ = q.value; $('wxView').querySelectorAll('.lusr[data-q]').forEach(r => { r.hidden = !!luQ && !qHit(r.dataset.q, luQ); }); });
   $('wxView').addEventListener('change', e => { const s = e.target.closest('[data-luf],[data-luk],[data-lun],[data-lub],[data-luh],select[data-lum]'); if (!s) return; const f = FL('D'); if (s.hasAttribute('data-lum')) f.m = s.value; else if (s.hasAttribute('data-luf')) f.a = s.value; else if (s.hasAttribute('data-luk')) f.k = s.value; else if (s.hasAttribute('data-lub')) f.b = s.value; else if (s.hasAttribute('data-luh')) { if (s.value) f.hs = luHs().concat(s.value); } else f.n = s.value; luMore = 24; save(); keep('#luList h3', $('wxView').querySelector('#luList h3')); drawTop(); });
   $('wxView').addEventListener('keydown', e => { const kp = e.target.closest('[role=button][data-pick]:not(button)'); if (kp && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); kp.click(); return; } const pt = e.target.closest('[data-lupt]'); if (pt && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); luSel = +pt.dataset.lupt; $('luScat').innerHTML = luScatter(luSel); const n = $('luScat').querySelector(`[data-lupt="${luSel}"]`); if (n) n.focus(); } });
