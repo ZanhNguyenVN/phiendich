@@ -12,7 +12,8 @@ window.VSUB_ALIASES = {
 };
 window.VSUB_TERMS = [
   // the guide
-  ['阵容推荐', 'đội hình gợi ý'], ['阵容组成', 'đội hình'], ['前言', 'mở đầu'], ['成果', 'thành quả'], ['运营思路图', 'lối vận hành'], ['阵容', 'đội hình'], ['运营思路', 'lối vận hành'], ['运营', 'vận hành'], ['思路', 'lối chơi'], ['玩法', 'lối chơi'],
+  ['阵容推荐', 'đội hình gợi ý'], ['装备推荐', 'gợi ý trang bị'], ['天赋推荐', 'gợi ý thiên phú'], ['拍卖推荐', 'gợi ý đấu giá'], ['灼烧升级', 'lên cấp nhờ thiêu đốt'], ['控制升级', 'lên cấp nhờ khống chế'],
+  ['供给吸血', 'cung cấp hút máu'], ['提供治疗', 'cung cấp hồi máu'], ['临时等级', 'cấp tạm thời', 1], ['阵容组成', 'đội hình'], ['前言', 'mở đầu'], ['成果', 'thành quả'], ['运营思路图', 'lối vận hành'], ['阵容', 'đội hình'], ['运营思路', 'lối vận hành'], ['运营', 'vận hành'], ['思路', 'lối chơi'], ['玩法', 'lối chơi'],
   ['攻略制作', 'hướng dẫn'], ['攻略', 'hướng dẫn'], ['小技巧', 'mẹo nhỏ'], ['站位参考', 'vị trí đứng tham khảo'], ['站位', 'vị trí đứng'],
   // board, shop, levels
   ['拍卖行', 'sàn đấu giá', 1], ['拍卖', 'đấu giá', 1], ['棋手经验', 'kinh nghiệm kỳ thủ', 1], ['棋手', 'kỳ thủ', 1], ['天赋', 'thiên phú', 1], ['装备', 'trang bị', 1],
@@ -41,6 +42,6 @@ window.VSUB_TERMS = [
 /* numbers that go with a word: rounds, levels, cards, tiers */
 window.VSUB_PATTERNS = [
   [/(\d+)\s*[-~—–至到]\s*(\d+)\s*回合/g, ' vòng $1-$2 '], [/(\d+)\s*回合\s*(?:及以后|以后|之后)/g, ' vòng $1 trở đi '], [/第\s*(\d+)\s*回合/g, ' vòng $1 '],
-  [/(\d+)\s*回合/g, ' vòng $1 '], [/第\s*(\d+)\s*[次轮]\s*拍卖/g, ' đấu giá lần $1 '], [/棋手\s*升至\s*(\d+)\s*级/g, ' kỳ thủ lên cấp $1 '],
+  [/(\d+)\s*回合/g, ' vòng $1 '], [/第\s*(\d+)\s*[次轮]\s*拍卖\s*推荐/g, ' gợi ý đấu giá vòng $1 '], [/第\s*(\d+)\s*[次轮]\s*拍卖/g, ' đấu giá lần $1 '], [/棋手\s*升至\s*(\d+)\s*级/g, ' kỳ thủ lên cấp $1 '],
   [/升至\s*(\d+)\s*级/g, ' lên cấp $1 '], [/升\s*(\d+)\s*级/g, ' tăng $1 cấp '], [/(\d+)\s*级/g, ' cấp $1 '], [/(\d+)\s*张/g, ' $1 lá '], [/(\d+)\s*阶/g, ' bậc $1 '], [/(\d+)\s*星/g, ' $1 sao ']
 ];
