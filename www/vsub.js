@@ -465,7 +465,7 @@
   const LSG = k => { try { return localStorage.getItem('pd_vs_' + k); } catch (e) { return null; } };
   const LSS = (k, v) => { try { localStorage.setItem('pd_vs_' + k, v); } catch (e) { } };
   const H = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
-  const V = {info: null, subs: [], boxes: [], out: null, busy: false, size: +(LSG('size') || 1), pos: +(LSG('pos') || 0.72), look: LSG('look') || 'yellow', more: {s: 60, b: 60, p: 60}, q: '', ai: null};
+  const V = {info: null, subs: [], boxes: [], out: null, busy: false, size: +(LSG('size') || 1), pos: +(LSG('pos') || 0.72), look: LSG('look') || 'yellow', font: LSG('font') || 'dejavu', more: {s: 60, b: 60, p: 60}, q: '', ai: null};
   /* the job in hand is kept on the phone: closing the app does not lose the listening, the translation or the edits */
   const keepJob = stage => { try { localStorage.setItem('pd_vs_job', JSON.stringify({stage, info: V.info, lang: $('vsLang').value, subs: V.subs.map(({s, e, src, vi, ed}) => ({s, e, src, vi, ed})), boxes: V.boxes.map(({s, e, x, y, w, h, src, vi, ed, bg, fg, cover, sub, n}) => ({s, e, x, y, w, h, src, vi, ed, bg, fg, cover, sub, n})), at: Date.now()})); } catch (e) { } };
   let saveT = 0; const keepSoon = () => { clearTimeout(saveT); saveT = setTimeout(() => keepJob('review'), 800); };
@@ -483,6 +483,8 @@
   $('vsMinH').onchange = () => LSS('minH', $('vsMinH').value);
   $('vsLook').value = V.look;
   $('vsLook').onchange = () => { V.look = $('vsLook').value; LSS('look', V.look); drawLayer(true); };
+  $('vsFont').value = V.font;
+  $('vsFont').onchange = () => { V.font = $('vsFont').value; LSS('font', V.font); drawLayer(true); };
   const rules = () => $('vsSafe').checked ? parseRules($('vsRules').value) : [];
   const show = (id, on) => { $(id).hidden = !on; };
   const say = (t, err) => { $('vsInfo').textContent = t; $('vsInfo').className = 'note' + (err ? ' err' : ''); };
@@ -619,10 +621,14 @@
     return pre.map((p, i) => p.skip ? null : fixVi(p.vi != null ? p.vi : vi[i], VV));
   }
   /* text width in the same bold face the video gets (Android draws with its own sans-serif, Roboto, bold) */
-  const FONT = px => `bold ${px}px Roboto, "Noto Sans", sans-serif`;
+  /* the letters the video gets: DejaVu Sans Bold (shipped in fonts/, heavy and wide like the guide videos) or the
+     phone's own bold sans-serif */
+  const FONT = px => V.font === 'system' ? `bold ${px}px Roboto, "Noto Sans", sans-serif` : `${px}px "PD Sub", Roboto, sans-serif`;
+  const fontReady = (window.FontFace ? new FontFace('PD Sub', 'url(fonts/DejaVuSans-Bold.ttf)').load().then(f => { document.fonts.add(f); }) : Promise.resolve())
+    .catch(() => { }).then(() => { for (const x of V.boxes) x._k = null; drawLayer(true); });
   const mctx = document.createElement('canvas').getContext('2d');
   const measure = (t, px) => { mctx.font = FONT(px); return mctx.measureText(t).width; };
-  const boxAt = x => { const R = rules(), t = safeText(x.vi, R), k = t + '|' + x.x + x.y + x.w + x.h + x.cover + (x.sub ? '|' + V.size : ''); if (x._k !== k) { x._k = k; x._t = t; x._f = fitBox(x, t, V.info.width, V.info.height, measure, {size: V.size}); } return x._f; };
+  const boxAt = x => { const R = rules(), t = safeText(x.vi, R), k = t + '|' + x.x + x.y + x.w + x.h + x.cover + V.font + (x.sub ? '|' + V.size : ''); if (x._k !== k) { x._k = k; x._t = t; x._f = fitBox(x, t, V.info.width, V.info.height, measure, {size: V.size}); } return x._f; };
   /* a burned-in subtitle gets the subtitle look: yellow (or white) letters on the dark box */
   const colorsOf = x => x.sub ? {bg: '#181012', fg: V.look === 'yellow' ? '#ffd638' : '#ffffff'} : {bg: x.bg || '#0c0e16', fg: x.fg || '#ffffff'};
   async function run() {
@@ -669,6 +675,7 @@
         const before = V.subs.length;
         V.subs = dropSpoken(V.subs, V.boxes);
         const nsub = V.boxes.filter(b => b.sub).length;
+        V.pos = Math.max(0.15, Math.min(0.9, band.y));   // the other subtitles go where the video's own subtitles are
         notes.push(`Video có sẵn phụ đề tiếng Trung (${nsub} dòng): app dịch đúng phụ đề đó và phủ lên chỗ chữ Trung${before > V.subs.length ? `, bỏ ${before - V.subs.length} câu nghe được vì trùng với phụ đề có sẵn` : ''}.`);
       }
       const all = V.subs.map(x => x.src).concat(V.boxes.map(x => x.src));
@@ -835,7 +842,7 @@
   }
   function paintSub(c, t, CW, CH) {
     if (!t) return;
-    const ts = Math.min(CW, CH) * 0.052 * V.size, width = CW * 0.88;
+    const ts = Math.min(CW, CH) * 0.046 * V.size, width = CW * 0.88;
     c.font = FONT(ts);
     const ws = t.split(/\s+/), L = []; let cur = '';
     for (const w of ws) { const n = cur ? cur + ' ' + w : w; if (!cur || c.measureText(n).width <= width) cur = n; else { L.push(cur); cur = w; } }
@@ -879,6 +886,7 @@
 
   async function make() {
     if (!V.info || V.busy) return;
+    await fontReady;
     const R = rules(), rgb = h => parseInt(String(h || '#000000').slice(1), 16) || 0;
     const subs = V.subs.filter(x => (x.vi || '').trim()).map(x => ({s: x.s, e: x.e, text: safeText(x.vi, R)}));
     const boxes = V.boxes.filter(x => (x.vi || '').trim()).map(x => { const f = boxAt(x), co = colorsOf(x); return {s: x.s, e: x.e, x: f.x, y: f.y, w: f.w, h: f.h, fs: f.fs, text: x._t, lines: f.ls, cover: f.cover, bg: rgb(co.bg), fg: rgb(co.fg)}; });
@@ -886,7 +894,7 @@
     V.busy = true; show('vsBusy', true); show('vsDone', false); stage('Đang làm video…', 0);
     try { $('vsVideo').pause(); } catch (e) { }
     try {
-      V.out = await VS.render({path: V.info.path, subs, boxes, style: {size: V.size, pos: V.pos, alpha: 0.94, quality: $('vsQuality').value, look: V.look}});
+      V.out = await VS.render({path: V.info.path, subs, boxes, style: {size: V.size, pos: V.pos, alpha: 0.94, quality: $('vsQuality').value, look: V.look, font: V.font}});
       $('vsDoneTx').textContent = `Đã lưu video mới vào thư viện của máy (${V.out.where}), tên ${V.out.name}. Mở TikTok rồi chọn video này để đăng.`;
       show('vsDone', true);
       $('vsDone').scrollIntoView({block: 'nearest'});

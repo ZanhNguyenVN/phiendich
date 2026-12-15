@@ -931,9 +931,9 @@ public class VideoSubPlugin extends Plugin {
         final TextPaint fill = new TextPaint(Paint.ANTI_ALIAS_FLAG), stroke = new TextPaint(Paint.ANTI_ALIAS_FLAG), boxFill = new TextPaint(Paint.ANTI_ALIAS_FLAG);
         final Paint bgPaint = new Paint(Paint.ANTI_ALIAS_FLAG), subBg = new Paint(Paint.ANTI_ALIAS_FLAG);
 
-        SubOverlay(List<Sub> subs, List<Box> boxes, float size, float pos, float alpha, String look) {
+        SubOverlay(List<Sub> subs, List<Box> boxes, float size, float pos, float alpha, String look, Typeface face) {
             this.subs = subs; this.boxes = boxes; this.size = size; this.pos = pos; this.alpha = alpha; this.look = look == null ? "yellow" : look;
-            Typeface tf = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD);
+            Typeface tf = face != null ? face : Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD);
             fill.setTypeface(tf); fill.setColor(this.look.equals("yellow") ? Color.rgb(255, 214, 56) : Color.WHITE);
             stroke.setTypeface(tf); stroke.setColor(Color.BLACK); stroke.setStyle(Paint.Style.STROKE); stroke.setStrokeJoin(Paint.Join.ROUND);
             boxFill.setTypeface(tf); boxFill.setColor(Color.WHITE);
@@ -975,7 +975,7 @@ public class VideoSubPlugin extends Plugin {
 
         private void drawSub(Canvas c, String t) {
             if (t == null || t.trim().isEmpty()) return;
-            float ts = Math.min(W, H) * 0.052f * size;
+            float ts = Math.min(W, H) * 0.046f * size;
             fill.setTextSize(ts); stroke.setTextSize(ts); stroke.setStrokeWidth(ts * 0.17f);
             int width = Math.round(W * 0.88f);
             StaticLayout lf = lay(t, fill, width);
@@ -1037,6 +1037,10 @@ public class VideoSubPlugin extends Plugin {
         JSObject st = call.getObject("style", new JSObject());
         float size = (float) st.optDouble("size", 1.0), pos = (float) st.optDouble("pos", 0.72), alpha = (float) st.optDouble("alpha", 0.94);
         final String look = st.optString("look", "yellow");
+        // the letters: DejaVu Sans Bold (heavy and wide, every Vietnamese mark drawn well; it ships with the app) or the phone's own
+        Typeface face = null;
+        if (!"system".equals(st.optString("font", "dejavu"))) { try { face = Typeface.createFromAsset(getContext().getAssets(), "public/fonts/DejaVuSans-Bold.ttf"); } catch (Exception ignored) { } }
+        final Typeface tface = face;
         List<Sub> subs = new ArrayList<>(); List<Box> boxes = new ArrayList<>();
         try {
             JSONArray sa = call.getArray("subs", new JSArray());
@@ -1068,7 +1072,7 @@ public class VideoSubPlugin extends Plugin {
         VideoSubService.start(getContext(), "Đang làm video…", false);
         main.post(() -> {
             try {
-                SubOverlay ov = new SubOverlay(subs, boxes, size, pos, alpha, look);
+                SubOverlay ov = new SubOverlay(subs, boxes, size, pos, alpha, look, tface);
                 OverlayEffect fx = new OverlayEffect(ImmutableList.<TextureOverlay>of(ov));
                 EditedMediaItem item = new EditedMediaItem.Builder(MediaItem.fromUri(uriOf(path)))
                         .setEffects(new Effects(ImmutableList.of(), ImmutableList.of(fx))).build();
