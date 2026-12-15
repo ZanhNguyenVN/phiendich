@@ -921,6 +921,9 @@ main.wxmode .dsrc{color:var(--k-mute);background:none;border-color:var(--k-line)
 .vsplay{position:relative;width:100%;margin:0 auto;border-radius:14px;overflow:hidden;background:#000}
 .vsplay video{display:block;width:100%;height:100%;object-fit:contain}
 #vsLayer{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+/* the export button stays at the bottom of the screen while the lines are checked */
+.vsdock{position:sticky;bottom:0;z-index:6;display:flex;gap:10px;margin:14px -14px 0;padding:14px 14px 10px;background:linear-gradient(to bottom,transparent,var(--bg) 30%)}
+.vsdock .btn{flex:1;margin:0;box-shadow:0 6px 18px rgba(8,12,28,.18)}.vsdock .btnj{flex:2}
 .vsvoc{display:flex;justify-content:space-between;gap:10px;padding:6px 2px;border-bottom:1px solid var(--line);font-size:14px}.vsvoc span{color:var(--mute)}.vsvoc b{text-align:right}
 .vstag{flex:none;font-size:11px;font-weight:700;color:var(--jade);border:1px solid currentColor;border-radius:999px;padding:1px 7px}
 .vsaiparts{display:flex;flex-direction:column;gap:8px;margin-top:12px}.vsaiparts .btn{width:100%}
@@ -1210,14 +1213,16 @@ main.wxmode .dsrc{color:var(--k-mute);background:none;border-color:var(--k-line)
         <div class="row"><button class="btn btnj" id="vsAiApply" style="flex:1">Dùng bản dịch này</button></div>
         <div class="note" id="vsAiNote" role="status"></div>
       </div>
-      <div class="row"><button class="btn btns" id="vsAgain" style="flex:1">Dịch lại bằng máy theo từ vựng mới (giữ dòng đã sửa)</button></div>
+      <div class="row"><button class="btn btns" id="vsAgain" style="flex:1" title="Dịch lại bằng máy theo từ vựng mới, giữ các dòng đã sửa">Dịch lại bằng máy</button><button class="btn btns" id="vsRedo" style="flex:1" title="Làm lại từ lần nghe và đọc trước, không cần nghe lại">Làm lại từ đầu</button></div>
       <input type="search" id="vsFind" placeholder="Tìm trong các dòng" aria-label="Tìm trong các dòng" hidden style="margin-top:14px">
+      <h2 id="vsPsubH" hidden>Phụ đề có sẵn trong video</h2>
+      <div id="vsPsubs" hidden></div>
       <h2 id="vsSubsH">Phụ đề lời nói</h2>
       <div id="vsSubs"></div>
       <h2 id="vsBoxesH">Chữ trên màn hình</h2>
       <div id="vsBoxes"></div>
-      <div class="panel"><label class="f">Chất lượng video xuất<select id="vsQuality"><option value="high">Cao: gần bằng video gốc, file nặng hơn</option><option value="normal">Thường: file nhẹ hơn, hình hơi mềm</option></select></label>
-      <div class="row"><button class="btn btnj" id="vsMake" style="flex:1">Xuất video</button></div></div>
+      <div class="panel"><label class="f">Chất lượng video xuất<select id="vsQuality"><option value="high">Cao: gần bằng video gốc, file nặng hơn</option><option value="normal">Thường: file nhẹ hơn, hình hơi mềm</option></select></label></div>
+      <div class="vsdock" id="vsDock" hidden><button class="btn btns" id="vsSeePrev">Xem thử</button><button class="btn btnj" id="vsMake">Xuất video</button></div>
     </div>
     <div class="panel" id="vsDone" hidden>
       <h3>Xong rồi</h3>

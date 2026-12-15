@@ -68,9 +68,11 @@
       }
     }
     done.push(...open);
-    const out = done.filter(tr => tr.count >= 2 || tr.box.h >= 0.05)
+    // a line seen once is kept only where subtitles sit (low, centred, wide): subBand() decides about those
+    const lowMid = b => b.y + b.h / 2 > 0.55 && Math.abs(b.x + b.w / 2 - 0.5) < 0.14 && b.w > 0.15;
+    const out = done.filter(tr => tr.count >= 2 || tr.box.h >= 0.05 || lowMid(tr.box))
       .map(tr => {
-        const o = {s: Math.max(0, tr.first - every / 2), e: tr.last + every / 2, x: tr.box.x, y: tr.box.y, w: tr.box.w, h: tr.box.h,
+        const o = {s: Math.max(0, tr.first - every / 2), e: tr.last + every / 2, x: tr.box.x, y: tr.box.y, w: tr.box.w, h: tr.box.h, n: tr.count,
           src: Object.entries(tr.v).sort((a, b) => b[1] - a[1] || b[0].length - a[0].length)[0][0]};   // the reading seen most often
         if (tr.cols.length) {
           const c = tr.cols[Math.floor(tr.cols.length / 2)], flat = tr.cols.filter(q => q[2]).length * 2 >= tr.cols.length;
@@ -79,7 +81,33 @@
         return o;
       })
       .sort((a, b) => a.s - b.s || a.y - b.y);
-    return out.slice(0, 400);
+    return out.slice(0, 1500);
+  }
+  /* subtitles already burned into the video (many short lines, one after another, at the same height, low and
+     centred): returns {y, h, idx} or null. Those lines are the words said, written exactly, so they are translated in
+     place, over the Chinese, instead of adding the subtitles the phone heard (which would say the same thing twice). */
+  function subBand(boxes) {
+    const c = [];
+    (boxes || []).forEach((b, i) => { const cy = b.y + b.h / 2; if (cy > 0.55 && Math.abs(b.x + b.w / 2 - 0.5) < 0.14 && b.w > 0.15 && b.e - b.s <= 9000) c.push([i, cy, b.h]); });
+    if (c.length < 4) return null;
+    let best = null;
+    for (const [, y0] of c) {
+      const m = c.filter(([, y]) => Math.abs(y - y0) <= 0.035);
+      if (!best || m.length > best.length) best = m;
+    }
+    if (!best || best.length < 4) return null;
+    const ys = best.map(x => x[1]).sort((a, b) => a - b), hs = best.map(x => x[2]).sort((a, b) => a - b);
+    return {y: ys[ys.length >> 1], h: hs[hs.length >> 1], idx: new Set(best.map(x => x[0]))};
+  }
+  /* spoken lines that say what a burned-in subtitle already says (at the same time) are dropped */
+  function dropSpoken(subs, boxes) {
+    const sb = (boxes || []).filter(b => b.sub);
+    if (!sb.length) return subs;
+    return (subs || []).filter(x => {
+      const d = Math.max(1, x.e - x.s);
+      let o = 0; for (const b of sb) o += Math.max(0, Math.min(x.e, b.e) - Math.max(x.s, b.s));
+      return o / d < 0.4;
+    });
   }
   /* a long spoken part split at its punctuation into lines short enough to read, time shared by length */
   const JOIN = ['再加上', '加上', '然后', '但是', '而且', '所以', '直接', '因为', '如果', '并且', '同时', '最后', '接着', '这样', '就能', '还能', '只要', '让', '和', '把', '给'];
@@ -111,7 +139,7 @@
         }
         if (cur) parts.push(cur);
         // still too long with no punctuation: cut near the middle, between words
-        const halve = p => { if (p.length <= lim * 1.15) return [p]; const k = cutAt(p, protect); return halve(p.slice(0, k)).concat(halve(p.slice(k))); };
+        const halve = p => { if (p.length <= lim * 1.3) return [p]; const k = cutAt(p, protect); return halve(p.slice(0, k)).concat(halve(p.slice(k))); };
         parts = parts.flatMap(p => {
           if (zh) return halve(p);
           if (p.length <= lim * 1.4) return [p];
@@ -239,6 +267,11 @@
     const toks = raw.split(/[\s　]+/).filter(Boolean);
     if (toks.length > 1 && toks.some(t => CJK.test(t)) && toks.every(t => !CJK.test(t) || V.exact.has(normTxt(t))))
       return {vi: toks.filter(t => CJK.test(t) || t.length > 2 || /^\d+$/.test(t)).map(t => V.exact.get(normTxt(t)) || t).join(' ')};
+    // a badge letter stuck to a name on a card ("R周瑜", "周瑜R"), not a word like C位
+    if (raw.length <= 10 && !/[A-Za-z]{2}|C位|主C|副C|D牌/.test(raw)) {
+      const nb = raw.replace(/(^|\s)[A-Za-z](?=[\u3400-\u9fff])/g, '$1').replace(/([\u3400-\u9fff])[A-Za-z](?=\s|$)/g, '$1').trim();
+      if (nb !== raw) return prep(nb, V);
+    }
     let hits = 0;
     const put = (re, s) => re ? s.replace(re, m => { hits++; return ' ' + V.map.get(m) + ' '; }) : s;
     const ones = s => V.one ? s.replace(V.one, (c, i, w) => {
@@ -316,6 +349,16 @@
      too small. Other text gets a dark box, widened up to 92 % of the width and wrapped on 2 lines. Sizes are fractions
      of the frame; lines are the lines as drawn (the preview and the video use the same). */
   function fitBox(b, text, W, H, measure, opt = {}) {
+    if (b.sub) {
+      const bw0 = b.w * W, bh0 = b.h * H, cx0 = (b.x + b.w / 2) * W, cy0 = (b.y + b.h / 2) * H, mW = 0.94 * W, pd = f => f * 0.35;
+      const wrap0 = (t, f, mw) => { const ws = String(t).split(/\s+/).filter(Boolean), ls = []; let cur = ''; for (const w of ws) { const n = cur ? cur + ' ' + w : w; if (!cur || measure(n, f) <= mw) cur = n; else { ls.push(cur); cur = w; } } if (cur) ls.push(cur); return ls.length ? ls : ['']; };
+      let f = Math.max(0.03 * H, Math.min(0.07 * H, bh0 * 0.82 * (opt.size || 1))), ls = wrap0(text, f, mW - 2 * pd(f));
+      while (ls.length > 2 && f > 0.022 * H) { f *= 0.9; ls = wrap0(text, f, mW - 2 * pd(f)); }
+      const w = Math.min(mW, Math.max(bw0 + 2 * pd(f), Math.max(...ls.map(l => measure(l, f))) + 2 * pd(f)));
+      const h = Math.max(bh0 * 1.45, ls.length * f * 1.15 + pd(f) * 0.9);
+      const x = Math.min(Math.max(cx0 - w / 2, 0.01 * W), 0.99 * W - w), y = Math.min(Math.max(cy0 - h / 2, 0.005 * H), 0.995 * H - h);
+      return {x: x / W, y: y / H, w: w / W, h: h / H, fs: f / H, lines: ls.length, ls, cover: true};
+    }
     const cover = !!(opt.cover != null ? opt.cover : b.cover), bw = b.w * W, bh = b.h * H, cx = (b.x + b.w / 2) * W, cy = (b.y + b.h / 2) * H;
     const padR = cover ? 0.22 : 0.3, pad = f => f * padR;
     const maxW = cover ? Math.min(0.94 * W, Math.max(bw * 1.5, bw + 3 * bh)) : 0.92 * W;
@@ -342,7 +385,10 @@
   function aiItems(subs, boxes) {
     const it = [], seen = new Map();
     (subs || []).forEach((x, i) => it.push({k: 'L', s: x.s, src: x.src, ref: [i]}));
+    (boxes || []).forEach((x, i) => { if (x.sub) it.push({k: 'L', s: x.s, src: x.src, ref: [i], box: true}); });
+    it.sort((a, b) => a.s - b.s);
     (boxes || []).forEach((x, i) => {
+      if (x.sub) return;
       const n = String(x.src || '').trim();
       if (seen.has(n)) { seen.get(n).ref.push(i); return; }
       const o = {k: 'C', s: x.s, src: n, big: x.h >= 0.055, ref: [i]};
@@ -407,7 +453,7 @@
     }
     return out;
   }
-  window.VSUB = {tracks, splitSegs, fixHeard, cutAt, parseRules, safeText, DEFAULT_RULES, fmtT, trAll, normTxt, keepLine, parseVocab, makeVocab, prep, fixVi, fitBox, estimate, everyFor, fmtB, fmtMin, aiItems, aiParts, aiPrompt, parseReply, hex};
+  window.VSUB = {tracks, subBand, dropSpoken, splitSegs, fixHeard, cutAt, parseRules, safeText, DEFAULT_RULES, fmtT, trAll, normTxt, keepLine, parseVocab, makeVocab, prep, fixVi, fitBox, estimate, everyFor, fmtB, fmtMin, aiItems, aiParts, aiPrompt, parseReply, hex};
 
   /* ---------- screen ---------- */
   const $ = id => document.getElementById(id);
@@ -419,9 +465,9 @@
   const LSG = k => { try { return localStorage.getItem('pd_vs_' + k); } catch (e) { return null; } };
   const LSS = (k, v) => { try { localStorage.setItem('pd_vs_' + k, v); } catch (e) { } };
   const H = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
-  const V = {info: null, subs: [], boxes: [], out: null, busy: false, size: +(LSG('size') || 1), pos: +(LSG('pos') || 0.72), look: LSG('look') || 'yellow', more: {s: 60, b: 60}, q: '', ai: null};
+  const V = {info: null, subs: [], boxes: [], out: null, busy: false, size: +(LSG('size') || 1), pos: +(LSG('pos') || 0.72), look: LSG('look') || 'yellow', more: {s: 60, b: 60, p: 60}, q: '', ai: null};
   /* the job in hand is kept on the phone: closing the app does not lose the listening, the translation or the edits */
-  const keepJob = stage => { try { localStorage.setItem('pd_vs_job', JSON.stringify({stage, info: V.info, lang: $('vsLang').value, subs: V.subs.map(({s, e, src, vi, ed}) => ({s, e, src, vi, ed})), boxes: V.boxes.map(({s, e, x, y, w, h, src, vi, ed, bg, fg, cover}) => ({s, e, x, y, w, h, src, vi, ed, bg, fg, cover})), at: Date.now()})); } catch (e) { } };
+  const keepJob = stage => { try { localStorage.setItem('pd_vs_job', JSON.stringify({stage, info: V.info, lang: $('vsLang').value, subs: V.subs.map(({s, e, src, vi, ed}) => ({s, e, src, vi, ed})), boxes: V.boxes.map(({s, e, x, y, w, h, src, vi, ed, bg, fg, cover, sub, n}) => ({s, e, x, y, w, h, src, vi, ed, bg, fg, cover, sub, n})), at: Date.now()})); } catch (e) { } };
   let saveT = 0; const keepSoon = () => { clearTimeout(saveT); saveT = setTimeout(() => keepJob('review'), 800); };
   const job = () => { try { return JSON.parse(localStorage.getItem('pd_vs_job') || 'null'); } catch (e) { return null; } };
   window.__vs = V;
@@ -534,7 +580,7 @@
   });
 
   function setInfo(info) {
-    V.info = info; V.subs = []; V.boxes = []; V.out = null; V.more = {s: 60, b: 60}; V.q = ''; V.ai = null;
+    V.info = info; V.subs = []; V.boxes = []; V.out = null; V.more = {s: 60, b: 60, p: 60}; V.q = ''; V.ai = null;
     const sec = Math.round(info.duration / 1000);
     const len = sec >= 3600 ? `${Math.floor(sec / 3600)}:${String(Math.floor(sec % 3600 / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}` : `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
     say(`Video ${len} · ${info.width}×${info.height} · ${fmtB(info.bytes || 0)}${info.audio ? '' : ' · không có tiếng'}`);
@@ -576,7 +622,9 @@
   const FONT = px => `bold ${px}px Roboto, "Noto Sans", sans-serif`;
   const mctx = document.createElement('canvas').getContext('2d');
   const measure = (t, px) => { mctx.font = FONT(px); return mctx.measureText(t).width; };
-  const boxAt = x => { const R = rules(), t = safeText(x.vi, R), k = t + '|' + x.x + x.y + x.w + x.h + x.cover; if (x._k !== k) { x._k = k; x._t = t; x._f = fitBox(x, t, V.info.width, V.info.height, measure); } return x._f; };
+  const boxAt = x => { const R = rules(), t = safeText(x.vi, R), k = t + '|' + x.x + x.y + x.w + x.h + x.cover + (x.sub ? '|' + V.size : ''); if (x._k !== k) { x._k = k; x._t = t; x._f = fitBox(x, t, V.info.width, V.info.height, measure, {size: V.size}); } return x._f; };
+  /* a burned-in subtitle gets the subtitle look: yellow (or white) letters on the dark box */
+  const colorsOf = x => x.sub ? {bg: '#181012', fg: V.look === 'yellow' ? '#ffd638' : '#ffffff'} : {bg: x.bg || '#0c0e16', fg: x.fg || '#ffffff'};
   async function run() {
     if (!V.info || V.busy) return;
     const lang = $('vsLang').value, doS = $('vsDoSpeech').checked && V.info.audio, doT = $('vsDoText').checked;
@@ -614,6 +662,15 @@
       if (r.segments && !V.subs.length && !r.listenError) notes.push('Không nghe ra lời nói nào trong video.' + (r.engine !== 'Paraformer trên máy' && ASR.lib ? ' Thử chọn "Nghe bằng: Bộ nghe trên máy" rồi làm lại.' : ''));
       const zh = lang.startsWith('zh'), VV = zh ? vocab() : null;
       V.boxes = r.frames ? tracks(r.frames, r.every, {lang: zh ? 'zh' : 'en', minH: +$('vsMinH').value || 0.03, known: VV ? n => VV.exact.has(n) : null}) : [];
+      const band = subBand(V.boxes);
+      if (band) V.boxes.forEach((b, i) => { if (band.idx.has(i)) Object.assign(b, {sub: true, cover: true}); });
+      V.boxes = V.boxes.filter(b => b.sub || b.n >= 2 || b.h >= 0.05);
+      if (band) {
+        const before = V.subs.length;
+        V.subs = dropSpoken(V.subs, V.boxes);
+        const nsub = V.boxes.filter(b => b.sub).length;
+        notes.push(`Video có sẵn phụ đề tiếng Trung (${nsub} dòng): app dịch đúng phụ đề đó và phủ lên chỗ chữ Trung${before > V.subs.length ? `, bỏ ${before - V.subs.length} câu nghe được vì trùng với phụ đề có sẵn` : ''}.`);
+      }
       const all = V.subs.map(x => x.src).concat(V.boxes.map(x => x.src));
       if (all.length) {
         const t0 = Date.now();
@@ -626,7 +683,8 @@
       }
       keepJob('review');
       const got = V.subs.length || V.boxes.length;
-      say((got ? `Xong: ${V.subs.length} câu phụ đề, ${V.boxes.length} chữ trên màn hình. Sửa lại nếu cần, hoặc nhờ Claude dịch cho hay hơn, rồi bấm Xuất video. ` : '') + notes.join(' '), !got);
+      const np = V.boxes.filter(b => b.sub).length;
+      say((got ? `Xong: ${[np ? np + ' dòng phụ đề có sẵn' : '', V.subs.length ? V.subs.length + ' câu nghe được' : '', V.boxes.length - np ? (V.boxes.length - np) + ' chữ trên màn hình' : ''].filter(Boolean).join(', ')}. Sửa lại nếu cần, hoặc nhờ Claude dịch cho hay hơn, rồi bấm Xuất video ở dưới cùng màn hình. ` : '') + notes.join(' '), !got);
       review();
     } finally { V.busy = false; show('vsBusy', false); show('vsOpts', true); }
   }
@@ -650,6 +708,12 @@
     } finally { V.busy = false; show('vsBusy', false); }
   }
   $('vsAgain').onclick = again;
+  $('vsRedo').onclick = async () => {
+    if (!V.info || V.busy) return;
+    const r = await VS.last({path: V.info.path}).catch(() => ({}));
+    if (!r || !(r.segments || r.frames)) { say('Không còn bản nghe và đọc lần trước của video này. Bấm "Bắt đầu nghe và đọc" để làm lại.', true); return; }
+    await finishRun(r, $('vsLang').value, ['Đã làm lại từ lần nghe và đọc trước, không cần nghe lại.']);
+  };
 
   function rowHtml(x, i, kind) {
     const tag = x.ed === 'ai' ? '<span class="vstag">Claude</span>' : x.ed ? '<span class="vstag">đã sửa</span>' : '';
@@ -665,27 +729,29 @@
     drawRows();
     drawAi();
     $('vsSize').value = String(V.size); $('vsPos').value = String(V.pos); $('vsLook').value = V.look;
+    show('vsDock', true);
     drawLayer(true);
   }
-  const drawCounts = () => { $('vsSubsH').textContent = `Phụ đề lời nói (${V.subs.length})`; $('vsBoxesH').textContent = `Chữ trên màn hình (${V.boxes.length})`; };
+  const nP = () => V.boxes.filter(b => b.sub).length;
+  const drawCounts = () => { $('vsSubsH').textContent = `Phụ đề lời nói (${V.subs.length})`; $('vsBoxesH').textContent = `Chữ trên màn hình (${V.boxes.length - nP()})`; $('vsPsubH').textContent = `Phụ đề có sẵn trong video (${nP()})`; show('vsPsubH', nP() > 0); show('vsPsubs', nP() > 0); };
   const list = k => k === 's' ? V.subs : V.boxes;
   /* a long video has hundreds of lines: 60 at a time, more on request, and a search over both lists */
   function drawRows() {
     const q = V.q.trim().toLowerCase();
-    for (const [k, id, empty] of [['s', 'vsSubs', 'Không có câu nào.'], ['b', 'vsBoxes', 'Không có chữ nào đủ lớn để dịch.']]) {
-      const all = list(k).map((x, i) => [x, i]).filter(([x]) => !q || (x.src + ' ' + (x.vi || '')).toLowerCase().includes(q));
+    for (const [k, id, empty] of [['p', 'vsPsubs', ''], ['s', 'vsSubs', 'Không có câu nào.'], ['b', 'vsBoxes', 'Không có chữ nào đủ lớn để dịch.']]) {
+      const all = list(k).map((x, i) => [x, i]).filter(([x]) => (k === 's' || (k === 'p') === !!x.sub) && (!q || (x.src + ' ' + (x.vi || '')).toLowerCase().includes(q)));
       const n = V.more[k], left = all.length - n;
       $(id).innerHTML = (all.slice(0, n).map(([x, i]) => rowHtml(x, i, k)).join('') || `<div class="note">${q ? 'Không có dòng nào khớp.' : empty}</div>`)
         + (left > 0 ? `<button class="btn btns vsmore" data-more="${k}">Hiện thêm ${Math.min(60, left)} dòng (còn ${left})</button>` : '');
     }
     show('vsFind', V.subs.length + V.boxes.length > 30);
   }
-  $('vsFind').oninput = () => { V.q = $('vsFind').value; V.more = {s: 60, b: 60}; drawRows(); };
+  $('vsFind').oninput = () => { V.q = $('vsFind').value; V.more = {s: 60, b: 60, p: 60}; drawRows(); };
   $('vsReview').addEventListener('input', e => {
     const ta = e.target.closest('[data-vi]'); if (!ta) return;
     const row = ta.closest('.vsrow'), x = list(row.dataset.k)[+row.dataset.i]; x.vi = ta.value; x.ed = true;
     // the same words elsewhere on screen (a label shown many times) change with it, unless fixed by hand there
-    if (row.dataset.k === 'b') for (const y of V.boxes) if (y !== x && y.src === x.src && y.ed !== true) y.vi = ta.value;
+    if (row.dataset.k === 'b') for (const y of V.boxes) if (y !== x && !y.sub && y.src === x.src && y.ed !== true) y.vi = ta.value;
     drawLayer(true); keepSoon();
   });
   $('vsReview').addEventListener('change', e => { const ta = e.target.closest('[data-vi]'); if (ta && ta.closest('.vsrow').dataset.k === 'b') drawRows(); });
@@ -734,7 +800,7 @@
       const t = got.get(i + 1);
       if (!t) return;
       used++;
-      for (const r of it.ref) { const x = it.k === 'L' ? V.subs[r] : V.boxes[r]; if (x) { x.vi = t; x.ed = 'ai'; } }
+      for (const r of it.ref) { const x = it.k === 'L' && !it.box ? V.subs[r] : V.boxes[r]; if (x) { x.vi = t; x.ed = 'ai'; } }
     });
     // only the part pasted counts as missing: the numbers between the first and the last line found
     const nos = [...got.keys()].filter(k => k >= 1 && k <= A.items.length);
@@ -758,9 +824,10 @@
     c.font = FONT(fs);
     const widest = Math.max(...L.map(l => c.measureText(l).width));
     if (widest > bw - 2 * pad && widest > 0) { fs *= (bw - 2 * pad) / widest; c.font = FONT(fs); }
-    c.fillStyle = f.cover ? (x.bg || '#0c0e16') : 'rgba(12,14,22,.94)';
+    const co = colorsOf(x);
+    c.fillStyle = f.cover ? co.bg : 'rgba(12,14,22,.94)';
     rr(c, bx, by, bw, bh, fs * (f.cover ? 0.12 : 0.18));
-    c.fillStyle = f.cover ? (x.fg || '#ffffff') : '#ffffff';
+    c.fillStyle = f.cover ? co.fg : '#ffffff';
     c.textAlign = 'center'; c.textBaseline = 'alphabetic';
     const m = c.measureText('Hg'), asc = m.fontBoundingBoxAscent || fs * 0.93, desc = m.fontBoundingBoxDescent || fs * 0.24;
     const lh = fs * 1.15, top = by + (bh - lh * L.length) / 2;
@@ -814,7 +881,7 @@
     if (!V.info || V.busy) return;
     const R = rules(), rgb = h => parseInt(String(h || '#000000').slice(1), 16) || 0;
     const subs = V.subs.filter(x => (x.vi || '').trim()).map(x => ({s: x.s, e: x.e, text: safeText(x.vi, R)}));
-    const boxes = V.boxes.filter(x => (x.vi || '').trim()).map(x => { const f = boxAt(x); return {s: x.s, e: x.e, x: f.x, y: f.y, w: f.w, h: f.h, fs: f.fs, text: x._t, lines: f.ls, cover: f.cover, bg: rgb(x.bg), fg: rgb(x.fg || '#ffffff')}; });
+    const boxes = V.boxes.filter(x => (x.vi || '').trim()).map(x => { const f = boxAt(x), co = colorsOf(x); return {s: x.s, e: x.e, x: f.x, y: f.y, w: f.w, h: f.h, fs: f.fs, text: x._t, lines: f.ls, cover: f.cover, bg: rgb(co.bg), fg: rgb(co.fg)}; });
     if (!subs.length && !boxes.length) { say('Chưa có chữ Việt nào để gắn vào video.', true); return; }
     V.busy = true; show('vsBusy', true); show('vsDone', false); stage('Đang làm video…', 0);
     try { $('vsVideo').pause(); } catch (e) { }
@@ -827,6 +894,7 @@
     finally { V.busy = false; show('vsBusy', false); }
   }
   $('vsMake').onclick = make;
+  $('vsSeePrev').onclick = () => $('vsPlay').scrollIntoView({block: 'start', behavior: 'smooth'});
   window.__vsMake = make;
   $('vsShare').onclick = () => { if (V.out) VS.share({uri: V.out.uri}).catch(e => say(String(e && e.message || e), true)); };
   $('vsView').onclick = () => { if (V.out) VS.view({uri: V.out.uri}).catch(e => say(String(e && e.message || e), true)); };

@@ -31,6 +31,10 @@ def frame(t):
         d.text((360, 830), '王昭君', font=mid, fill=(70, 45, 30), anchor='mm')
         d.rounded_rectangle([170, 900, 550, 970], 12, fill=(190, 70, 50))
         d.text((360, 935), '棋手升至4级', font=font(40), fill=(255, 255, 255), anchor='mm')
+    if t >= 5:   # subtitles burned into the video, as guide videos have: a new line every 1.5 s at the bottom
+        line = ['周瑜这套阵容非常强势', '只需一张周瑜就能吃鸡', '拳打海月脚踢东皇', '被七个人围殴还能满血获胜'][min(3, int((t - 5) // 1.5))]
+        d.rectangle([90, 1080, 630, 1140], fill=(24, 16, 18))
+        d.text((360, 1110), line, font=font(40), fill=(255, 214, 56), anchor='mm')
     d.text((360, 1180), '本视频仅供测试 小字说明 不需要翻译', font=small, fill=(200, 200, 210), anchor='mm')
     d.text((40, 40), '%02d' % int(t), font=small, fill=(255, 255, 255))
     return im

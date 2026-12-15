@@ -214,6 +214,23 @@ const VSUB = window.VSUB;
     eq('a one-letter name on a card is kept when the vocabulary knows it', one.map(x => x.src), ['瑶']);
   }
   {
+    // a video with Chinese subtitles burned in at the bottom: short lines one after another at the same height
+    const lines = ['只需一张周瑜就能吃鸡', '拳打海月脚踢东皇', '被七个人围殴还能满血获胜', '提前掌握信息', '新赛季上分快人一步'];
+    const fr = [];
+    for (let t = 0; t < 10; t++) fr.push({t: t * 1000 + 500, l: [[0.3, 0.88, 0.4, 0.05, lines[Math.floor(t / 2)]], [0.1, 0.05, 0.3, 0.06, '阵容组成']]});
+    const bx = VSUB.tracks(fr, 1000, {lang: 'zh'}), band = VSUB.subBand(bx);
+    eq('burned-in subtitles found: the 5 changing lines at the bottom, not the title', [!!band, band && [...band.idx].map(i => bx[i].src)], [true, lines]);
+    bx.forEach((b, i) => { if (band.idx.has(i)) b.sub = true; });
+    const spoken = [{s: 0, e: 2000, src: 'a'}, {s: 4000, e: 6000, src: 'b'}, {s: 11000, e: 13000, src: 'c'}];
+    eq('heard lines saying the same as a burned-in subtitle are dropped, the others stay', VSUB.dropSpoken(spoken, bx).map(x => x.src), ['c']);
+    eq('no band when only a title and one line at the bottom', VSUB.subBand(VSUB.tracks(fr.slice(0, 2), 1000, {lang: 'zh'})), null);
+    const m = (t, px) => t.length * px * 0.55;
+    const fs = VSUB.fitBox({x: 0.3, y: 0.88, w: 0.4, h: 0.05, sub: true}, 'Chỉ cần một lá Chu Du là ăn top 1 rồi anh em ơi', 960, 720, m);
+    eq('a burned-in subtitle is covered: as wide as the text needs, at most 2 lines, over the Chinese', [fs.lines <= 2, fs.x <= 0.3, fs.x + fs.w >= 0.7, fs.y <= 0.88, fs.y + fs.h >= 0.93, fs.cover], [true, true, true, true, true, true]);
+    const V2 = VSUB.makeVocab(window.VSUB_NAMES, window.VSUB_TERMS, '');
+    eq('a badge letter stuck to a name is dropped, C位 is kept', [VSUB.prep('R周瑜', V2), VSUB.prep('周瑜R', V2), VSUB.prep('C位', V2)], [{vi: 'Chu Du'}, {vi: 'Chu Du'}, {vi: 'Chủ lực'}]);
+  }
+  {
     const items = VSUB.aiItems([{s: 3000, src: '一回合团战升200级'}, {s: 6000, src: '只要一张周瑜就能吃鸡'}], [{s: 0, src: '阵容', h: 0.06}, {s: 0, src: '周瑜', h: 0.03}, {s: 5000, src: '阵容', h: 0.06}]);
     eq('for Claude: spoken lines in order, then each text on screen once', items.map(x => [x.k, x.src, x.ref]), [['L', '一回合团战升200级', [0]], ['L', '只要一张周瑜就能吃鸡', [1]], ['C', '阵容', [0, 2]], ['C', '周瑜', [1]]]);
     const V = VSUB.makeVocab(window.VSUB_NAMES, window.VSUB_TERMS, '');
