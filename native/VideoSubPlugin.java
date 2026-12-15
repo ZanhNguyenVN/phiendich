@@ -25,6 +25,9 @@ import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.ParcelFileDescriptor;
+import android.os.StatFs;
+import android.database.Cursor;
+import android.provider.OpenableColumns;
 import android.provider.MediaStore;
 import android.speech.RecognitionListener;
 import android.speech.RecognitionSupport;
@@ -47,6 +50,8 @@ import androidx.media3.effect.BitmapOverlay;
 import androidx.media3.effect.OverlayEffect;
 import androidx.media3.effect.TextureOverlay;
 import androidx.media3.transformer.Composition;
+import androidx.media3.transformer.DefaultEncoderFactory;
+import androidx.media3.transformer.VideoEncoderSettings;
 import androidx.media3.transformer.EditedMediaItem;
 import androidx.media3.transformer.Effects;
 import androidx.media3.transformer.ExportException;
@@ -78,6 +83,8 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.BufferedOutputStream;
+import java.io.RandomAccessFile;
 import java.io.OutputStream;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -111,7 +118,18 @@ public class VideoSubPlugin extends Plugin {
 
     private File workDir() { File d = new File(getContext().getCacheDir(), "vsub"); d.mkdirs(); return d; }
 
-    private void progress(String stage, JSObject o) { o.put("stage", stage); notifyListeners("progress", o); }
+    private void progress(String stage, JSObject o) {
+        o.put("stage", stage); notifyListeners("progress", o);
+        int i = o.optInt("i", 0), n = o.optInt("n", 0), p = o.optInt("p", -1);
+        if (stage.equals("listen")) VideoSubService.update("Đang nghe lời nói: " + i + "/" + n + " đoạn", n > 0 ? i * 100 / n : -1);
+        else if (stage.equals("frames")) VideoSubService.update("Đang đọc chữ trên màn hình: " + i + "/" + n, n > 0 ? i * 100 / n : -1);
+        else if (stage.equals("render")) VideoSubService.update("Đang làm video: " + Math.max(0, p) + "%", p);
+    }
+
+    /* a video is a file path (tests) or a content:// address from the picker, read in place without a copy */
+    private Uri uriOf(String p) { return p.startsWith("content://") || p.startsWith("file://") ? Uri.parse(p) : Uri.fromFile(new File(p)); }
+    private void src(MediaMetadataRetriever m, String p) { if (p.startsWith("content://")) m.setDataSource(getContext(), Uri.parse(p)); else m.setDataSource(p); }
+    private void src(MediaExtractor x, String p) throws IOException { if (p.startsWith("content://")) x.setDataSource(getContext(), Uri.parse(p), null); else x.setDataSource(p); }
 
     /* ---------------- pick a video ---------------- */
 
@@ -128,17 +146,12 @@ public class VideoSubPlugin extends Plugin {
         if (call == null) return;
         if (r.getResultCode() != Activity.RESULT_OK || r.getData() == null || r.getData().getData() == null) { call.reject("Chưa chọn video", "CANCEL"); return; }
         Uri u = r.getData().getData();
+        try { getContext().getContentResolver().takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (Exception ignored) { }
         bg.execute(() -> {
             try {
-                File[] old = workDir().listFiles();
+                File[] old = workDir().listFiles();   // copies made by older versions
                 if (old != null) for (File f : old) if (f.getName().startsWith("in-")) f.delete();
-                File f = new File(workDir(), "in-" + System.currentTimeMillis() + ".mp4");
-                try (InputStream in = getContext().getContentResolver().openInputStream(u); OutputStream out = new FileOutputStream(f)) {
-                    if (in == null) throw new IOException("không mở được video");
-                    byte[] b = new byte[1 << 16]; int n;
-                    while ((n = in.read(b)) > 0) out.write(b, 0, n);
-                }
-                call.resolve(info(f));
+                call.resolve(info(u.toString()));
             } catch (Exception e) { call.reject("Không đọc được video: " + e.getMessage()); }
         });
     }
@@ -147,24 +160,34 @@ public class VideoSubPlugin extends Plugin {
     @PluginMethod
     public void open(PluginCall call) {
         String p = call.getString("path", "");
-        bg.execute(() -> { try { call.resolve(info(new File(p))); } catch (Exception e) { call.reject("Không đọc được video: " + e.getMessage()); } });
+        bg.execute(() -> { try { call.resolve(info(p)); } catch (Exception e) { call.reject("Không đọc được video: " + e.getMessage()); } });
     }
 
-    private JSObject info(File f) throws IOException {
-        if (!f.exists()) throw new IOException("không thấy file");
+    private long sizeOf(String p) {
+        if (!p.startsWith("content://")) return new File(p).length();
+        try (Cursor c = getContext().getContentResolver().query(Uri.parse(p), new String[]{OpenableColumns.SIZE}, null, null, null)) {
+            if (c != null && c.moveToFirst() && !c.isNull(0)) return c.getLong(0);
+        } catch (Exception ignored) { }
+        return 0;
+    }
+
+    private JSObject info(String p) throws IOException {
+        if (!p.startsWith("content://") && !new File(p).exists()) throw new IOException("không thấy file");
         MediaMetadataRetriever m = new MediaMetadataRetriever();
         try {
-            m.setDataSource(f.getAbsolutePath());
+            src(m, p);
             int w = num(m.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)), h = num(m.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT));
             int rot = num(m.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION));
             if (rot == 90 || rot == 270) { int t = w; w = h; h = t; }
             JSObject o = new JSObject();
-            o.put("path", f.getAbsolutePath());
+            o.put("path", p);
             o.put("duration", num(m.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)));
             o.put("width", w); o.put("height", h);
             o.put("audio", "yes".equals(m.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO)));
-            o.put("bytes", f.length());
+            o.put("bytes", sizeOf(p));
+            o.put("bitrate", num(m.extractMetadata(MediaMetadataRetriever.METADATA_KEY_BITRATE)));
             o.put("sdk", Build.VERSION.SDK_INT);
+            try { o.put("free", new StatFs(getContext().getCacheDir().getAbsolutePath()).getAvailableBytes()); } catch (Exception ignored) { }
             return o;
         } finally { try { m.release(); } catch (Exception ignored) {} }
     }
@@ -183,31 +206,35 @@ public class VideoSubPlugin extends Plugin {
 
     /* ---------------- sound: decode, split into spoken parts ---------------- */
 
-    /** The audio track as 16 kHz mono 16-bit samples (first maxSec seconds). */
-    static short[] decode(String path, int maxSec) throws IOException {
+    /** The audio track as 16 kHz mono 16-bit samples written to a file, with the loudness of each 20 ms. */
+    static class Pcm { File file; int n; float[] rms; }
+
+    Pcm decode(String path, int maxSec, File outFile) throws IOException {
         MediaExtractor ex = new MediaExtractor();
-        ex.setDataSource(path);
+        src(ex, path);
         int track = -1; MediaFormat fmt = null;
         for (int i = 0; i < ex.getTrackCount(); i++) {
             MediaFormat f = ex.getTrackFormat(i);
             String mime = f.getString(MediaFormat.KEY_MIME);
             if (mime != null && mime.startsWith("audio/")) { track = i; fmt = f; break; }
         }
-        if (track < 0) { ex.release(); return new short[0]; }
+        Pcm pcm = new Pcm(); pcm.file = outFile; pcm.rms = new float[0];
+        if (track < 0) { ex.release(); return pcm; }
         ex.selectTrack(track);
         MediaCodec dec = MediaCodec.createDecoderByType(fmt.getString(MediaFormat.KEY_MIME));
         dec.configure(fmt, null, null, 0);
         dec.start();
         int rate = fmt.getInteger(MediaFormat.KEY_SAMPLE_RATE), ch = Math.max(1, fmt.getInteger(MediaFormat.KEY_CHANNEL_COUNT));
         boolean flt = false;
-        int cap = 16000 * maxSec;
-        short[] out = new short[Math.min(cap, 16000 * 60)];
+        long cap = 16000L * maxSec;
         int n = 0;
+        float[] rms = new float[4096]; int nf = 0; double e2 = 0; int ek = 0;
         double step = rate / 16000.0, pos = 0, acc = 0; int cnt = 0; float prev = 0;
         MediaCodec.BufferInfo bi = new MediaCodec.BufferInfo();
         boolean inEnd = false, outEnd = false;
-        try {
-            while (!outEnd && n < cap) {
+        byte[] wb = new byte[8192]; int wn = 0;
+        try (BufferedOutputStream os = new BufferedOutputStream(new FileOutputStream(outFile), 1 << 16)) {
+            while (!outEnd && n < cap && !cancelled) {
                 if (!inEnd) {
                     int ii = dec.dequeueInputBuffer(10000);
                     if (ii >= 0) {
@@ -231,17 +258,24 @@ public class VideoSubPlugin extends Plugin {
                         int frames; ShortBuffer sb = null; FloatBuffer fb = null;
                         if (flt) { fb = le.asFloatBuffer(); frames = fb.remaining() / ch; } else { sb = le.asShortBuffer(); frames = sb.remaining() / ch; }
                         for (int k = 0; k < frames && n < cap; k++) {
-                            float s = 0;
-                            for (int c = 0; c < ch; c++) s += flt ? fb.get(k * ch + c) * 32767f : sb.get(k * ch + c);
-                            s /= ch;
+                            float sv = 0;
+                            for (int c = 0; c < ch; c++) sv += flt ? fb.get(k * ch + c) * 32767f : sb.get(k * ch + c);
+                            sv /= ch;
+                            int outs = 0; short o1 = 0, o2 = 0;
                             if (step >= 1) {
-                                // fewer samples: average each 1/16000 s window
-                                acc += s; cnt++; pos += 1;
-                                if (pos >= step) { if (n == out.length) out = Arrays.copyOf(out, Math.min(cap, out.length * 2)); out[n++] = clip(acc / cnt); acc = 0; cnt = 0; pos -= step; }
+                                acc += sv; cnt++; pos += 1;
+                                if (pos >= step) { o1 = clip(acc / cnt); outs = 1; acc = 0; cnt = 0; pos -= step; }
                             } else {
-                                // more samples: straight lines between the original ones
-                                while (pos <= 1 && n < cap) { if (n == out.length) out = Arrays.copyOf(out, Math.min(cap, out.length * 2)); out[n++] = clip(prev + (s - prev) * pos); pos += step; }
-                                pos -= 1; prev = s;
+                                while (pos <= 1) { short v = clip(prev + (sv - prev) * pos); if (outs == 0) o1 = v; else o2 = v; outs = Math.min(2, outs + 1); pos += step; }
+                                pos -= 1; prev = sv;
+                            }
+                            for (int q = 0; q < outs; q++) {
+                                short v = q == 0 ? o1 : o2;
+                                wb[wn++] = (byte) v; wb[wn++] = (byte) (v >> 8);
+                                if (wn == wb.length) { os.write(wb, 0, wn); wn = 0; }
+                                n++;
+                                e2 += (double) v * v; ek++;
+                                if (ek == 320) { if (nf == rms.length) rms = Arrays.copyOf(rms, rms.length * 2); rms[nf++] = (float) Math.sqrt(e2 / 320); e2 = 0; ek = 0; }
                             }
                         }
                     }
@@ -249,33 +283,33 @@ public class VideoSubPlugin extends Plugin {
                     if ((bi.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) outEnd = true;
                 }
             }
+            if (wn > 0) os.write(wb, 0, wn);
         } finally {
             try { dec.stop(); } catch (Exception ignored) {}
             dec.release(); ex.release();
         }
-        return Arrays.copyOf(out, n);
+        pcm.n = n; pcm.rms = Arrays.copyOf(rms, nf);
+        return pcm;
     }
 
     private static short clip(double v) { return (short) Math.max(-32768, Math.min(32767, Math.round(v))); }
 
     /** Spoken parts as [start, end) sample ranges: louder than the quiet floor, short gaps closed, long parts cut at a quiet point. */
-    static List<int[]> parts(short[] pcm) {
+    static List<int[]> parts(float[] rms) {
         final int F = 320; // 20 ms
-        int nf = pcm.length / F;
+        int nf = rms.length;
         List<int[]> out = new ArrayList<>();
         if (nf == 0) return out;
-        double[] rms = new double[nf];
-        for (int f = 0; f < nf; f++) { double s = 0; for (int i = f * F; i < f * F + F; i++) s += (double) pcm[i] * pcm[i]; rms[f] = Math.sqrt(s / F); }
-        double[] sorted = rms.clone(); Arrays.sort(sorted);
+        float[] sorted = rms.clone(); Arrays.sort(sorted);
         double floor = sorted[(int) (nf * 0.15)], thr = Math.max(floor * 2.2, 260);
         boolean[] on = new boolean[nf];
         int onCount = 0;
         for (int f = 0; f < nf; f++) { on[f] = rms[f] > thr; if (on[f]) onCount++; }
         if (onCount > nf * 0.85 || sorted[nf - 1] < 200) {
-            // sound everywhere (music under the voice) or almost silent: plain 6 s pieces cut at the quietest point
+            // sound everywhere (music under the voice) or almost silent: plain pieces cut at the quietest point
             for (int f = 0; f < nf; f++) on[f] = sorted[nf - 1] >= 200;
         }
-        for (int f = 0; f < nf; ) { // close gaps up to 0.4 s
+        for (int f = 0; f < nf; ) { // close gaps up to 0.24 s
             if (on[f]) { f++; continue; }
             int g = f; while (g < nf && !on[g]) g++;
             if (f > 0 && g < nf && g - f <= 12) for (int k = f; k < g; k++) on[k] = true;
@@ -289,8 +323,7 @@ public class VideoSubPlugin extends Plugin {
             f = g;
         }
         int maxLen = 500, cutFrom = 250; // 10 s, cut after 5 s
-        boolean plain = onCount > nf * 0.85;
-        if (plain) { maxLen = 300; cutFrom = 200; }
+        if (onCount > nf * 0.85) { maxLen = 300; cutFrom = 200; }
         for (int[] r : runs) {
             int a = r[0];
             while (r[1] - a > maxLen) {
@@ -301,8 +334,7 @@ public class VideoSubPlugin extends Plugin {
             }
             if (r[1] - a >= 12) out.add(new int[]{a * F, r[1] * F});
         }
-        if (out.size() > 400) return out.subList(0, 400);
-        return out;
+        return out.size() > 4000 ? new ArrayList<>(out.subList(0, 4000)) : out;
     }
 
     /* ---------------- listen: the phone's recognizer reads each part from a pipe ---------------- */
@@ -320,32 +352,100 @@ public class VideoSubPlugin extends Plugin {
         else call.reject("Cần quyền micro thì bộ nhận giọng của máy mới chịu nghe (app không ghi âm micro ở bước này).", "NO_MIC");
     }
 
+    interface Done { void ok(JSObject r); void fail(String msg); }
+
     private void startListen(PluginCall call) {
         cancelled = false;
-        String path = call.getString("path", ""), lang = call.getString("lang", "zh-CN");
-        int maxSec = call.getInt("maxSec", 900);
+        startListen(call.getString("path", ""), call.getString("lang", "zh-CN"), call.getInt("maxSec", 3 * 3600), new Done() {
+            @Override public void ok(JSObject r) { call.resolve(r); }
+            @Override public void fail(String msg) { call.reject(msg); }
+        });
+    }
+
+    private void startListen(String path, String lang, int maxSec, Done done) {
         bg.execute(() -> {
             try {
-                short[] pcm = decode(path, maxSec);
-                if (pcm.length < 16000 / 2) { JSObject r = new JSObject(); r.put("segments", new JSArray()); r.put("note", "Video không có tiếng."); call.resolve(r); return; }
-                List<int[]> ps = new ArrayList<>(parts(pcm));
-                StringBuilder pl = new StringBuilder(); for (int[] r : ps) pl.append(r[0] / 16).append('-').append(r[1] / 16).append(' ');
-                Log.i("VSUB", "sound " + pcm.length / 16 + " ms, parts " + pl);
-                JSObject o = new JSObject(); o.put("i", 0); o.put("n", ps.size()); o.put("sec", pcm.length / 16000.0);
+                File f = new File(workDir(), "sound.pcm");
+                Pcm pcm = decode(path, maxSec, f);
+                if (cancelled) { done.fail("Đã huỷ"); return; }
+                if (pcm.n < 16000 / 2) { JSObject r = new JSObject(); r.put("segments", new JSArray()); r.put("note", "Video không có tiếng."); done.ok(r); return; }
+                List<int[]> ps = new ArrayList<>(parts(pcm.rms));
+                Log.i("VSUB", "sound " + pcm.n / 16 + " ms, " + ps.size() + " parts" + (ps.size() <= 30 ? ": " + partsText(ps) : ""));
+                JSObject o = new JSObject(); o.put("i", 0); o.put("n", ps.size()); o.put("sec", pcm.n / 16000.0);
                 progress("listen", o);
-                main.post(() -> { listen = new Listen(call, pcm, ps, lang); listen.begin(); });
-            } catch (Exception e) { call.reject("Không tách được tiếng: " + e.getMessage()); }
+                main.post(() -> { listen = new Listen(done, pcm, ps, lang); listen.begin(); });
+            } catch (Exception e) { done.fail("Không tách được tiếng: " + e.getMessage()); }
+        });
+    }
+
+    private static String partsText(List<int[]> ps) { StringBuilder b = new StringBuilder(); for (int[] r : ps) b.append(r[0] / 16).append('-').append(r[1] / 16).append(' '); return b.toString(); }
+
+    /* ---------------- listen, then read the frames, in one go that keeps running in the background ---------------- */
+
+    @PluginMethod
+    public void analyze(PluginCall call) {
+        boolean speech = call.getBoolean("speech", true);
+        if (speech && Build.VERSION.SDK_INT >= 33 && getPermissionState("mic") != PermissionState.GRANTED) { requestPermissionForAlias("mic", call, "micForAnalyze"); return; }
+        runAnalyze(call);
+    }
+
+    @PermissionCallback
+    private void micForAnalyze(PluginCall call) { runAnalyze(call); }
+
+    private void runAnalyze(PluginCall call) {
+        cancelled = false;
+        final String path = call.getString("path", ""), lang = call.getString("lang", "zh-CN"), script = call.getString("script", "zh");
+        final boolean speech = call.getBoolean("speech", true) && Build.VERSION.SDK_INT >= 33 && getPermissionState("mic") == PermissionState.GRANTED;
+        final boolean text = call.getBoolean("text", true);
+        final int every = Math.max(250, call.getInt("every", 1000));
+        final JSObject res = new JSObject();
+        res.put("path", path);
+        if (call.getBoolean("speech", true) && !speech) res.put("listenError", Build.VERSION.SDK_INT < 33 ? "Nghe tiếng trong video cần Android 13 trở lên." : "Cần quyền micro thì bộ nhận giọng của máy mới chịu nghe.");
+        VideoSubService.start(getContext(), speech ? "Đang tách tiếng…" : "Đang đọc chữ trên màn hình…", speech);
+        final Runnable finish = () -> {
+            try (OutputStream os = new FileOutputStream(new File(workDir(), "last.json"))) { os.write(res.toString().getBytes("UTF-8")); } catch (Exception ignored) { }
+            VideoSubService.stop(getContext(), cancelled ? null : "Đã nghe và đọc xong video. Mở app để dịch và xem lại.", null);
+            if (cancelled) call.reject("Đã huỷ", "CANCEL"); else call.resolve(res);
+        };
+        final Runnable frames = () -> {
+            if (!text || cancelled) { finish.run(); return; }
+            bg.execute(() -> {
+                try { JSObject fr = readFrames(path, script, every, 1280); for (String k : new String[]{"w", "h", "every", "frames"}) res.put(k, fr.opt(k)); }
+                catch (Exception e) { res.put("framesError", "Không đọc được khung hình: " + e.getMessage()); }
+                finish.run();
+            });
+        };
+        if (!speech) { frames.run(); return; }
+        startListen(path, lang, call.getInt("maxSec", 3 * 3600), new Done() {
+            @Override public void ok(JSObject r) { res.put("segments", r.opt("segments")); res.put("engine", r.optString("engine", "")); res.put("note", r.optString("note", "")); frames.run(); }
+            @Override public void fail(String msg) { res.put("listenError", msg); frames.run(); }
+        });
+    }
+
+    /** What the last listening and reading found, so a job cut short (app closed) does not start over. */
+    @PluginMethod
+    public void last(PluginCall call) {
+        String p = call.getString("path", "");
+        bg.execute(() -> {
+            try {
+                File f = new File(workDir(), "last.json");
+                if (!f.exists()) { call.resolve(new JSObject()); return; }
+                byte[] b = new byte[(int) f.length()];
+                try (InputStream in = new FileInputStream(f)) { int k = 0, n; while (k < b.length && (n = in.read(b, k, b.length - k)) > 0) k += n; }
+                JSObject o = new JSObject(new String(b, "UTF-8"));
+                call.resolve(p.equals(o.optString("path")) ? o : new JSObject());
+            } catch (Exception e) { call.resolve(new JSObject()); }
         });
     }
 
     private class Listen {
-        final PluginCall call; final short[] pcm; final List<int[]> ps; final String lang;
+        final Done call; final Pcm pcm; final List<int[]> ps; final String lang;
         final JSArray segs = new JSArray();
         final List<String> notes = new ArrayList<>();
         int idx = 0, engine = 0, retries = 0; boolean over = false;
         SpeechRecognizer sr; Part cur;
 
-        Listen(PluginCall call, short[] pcm, List<int[]> ps, String lang) { this.call = call; this.pcm = pcm; this.ps = ps; this.lang = lang; }
+        Listen(Done call, Pcm pcm, List<int[]> ps, String lang) { this.call = call; this.pcm = pcm; this.ps = ps; this.lang = lang; }
 
         Intent baseIntent() {
             Intent it = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
@@ -430,14 +530,14 @@ public class VideoSubPlugin extends Plugin {
             if (sr != null) { try { sr.destroy(); } catch (Exception ignored) {} }
             JSObject r = new JSObject(); r.put("segments", segs); r.put("engine", engine == 0 ? "ondevice" : "online"); r.put("note", String.join(" ", notes));
             listen = null;
-            call.resolve(r);
+            call.ok(r);
         }
 
         void fail(String msg) {
             if (over) return; over = true;
             if (sr != null) { try { sr.destroy(); } catch (Exception ignored) {} }
             listen = null;
-            call.reject(msg);
+            call.fail(msg);
         }
 
         void stop(String why) {
@@ -467,10 +567,13 @@ public class VideoSubPlugin extends Plugin {
                 io.execute(() -> {
                     byte[] b = new byte[3200];
                     long t0 = System.nanoTime();
-                    try (OutputStream os = new ParcelFileDescriptor.AutoCloseOutputStream(w)) {
-                        for (int i = from; i < to; ) {
-                            int k = 0;
-                            for (; k < 1600 && i < to; k++, i++) { b[2 * k] = (byte) pcm[i]; b[2 * k + 1] = (byte) (pcm[i] >> 8); }
+                    try (OutputStream os = new ParcelFileDescriptor.AutoCloseOutputStream(w); RandomAccessFile raf = new RandomAccessFile(pcm.file, "r")) {
+                        int end = Math.min(to, pcm.n);
+                        raf.seek(2L * from);
+                        for (int i = from; i < end; ) {
+                            int k = Math.min(1600, end - i);
+                            raf.readFully(b, 0, 2 * k);
+                            i += k;
                             os.write(b, 0, 2 * k);
                             written = i;
                             if (done || cancelled) return;
@@ -542,10 +645,17 @@ public class VideoSubPlugin extends Plugin {
         String path = call.getString("path", ""), script = call.getString("script", "zh");
         int every = Math.max(250, call.getInt("every", 1000)), maxSide = call.getInt("maxSide", 1280);
         bg.execute(() -> {
+            try { call.resolve(readFrames(path, script, every, maxSide)); }
+            catch (Exception e) { call.reject("Không đọc được khung hình: " + e.getMessage()); }
+        });
+    }
+
+    private JSObject readFrames(String path, String script, int every, int maxSide) throws Exception {
+        {
             MediaMetadataRetriever m = new MediaMetadataRetriever();
             TextRecognizer rec = OcrPlugin.recognizer(script);
             try {
-                m.setDataSource(path);
+                src(m, path);
                 long dur = num(m.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));
                 int w = num(m.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)), h = num(m.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT));
                 int rot = num(m.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION));
@@ -577,11 +687,9 @@ public class VideoSubPlugin extends Plugin {
                     JSObject o = new JSObject(); o.put("i", i + 1); o.put("n", n); progress("frames", o);
                 }
                 JSObject r = new JSObject(); r.put("w", w); r.put("h", h); r.put("every", every); r.put("frames", fr);
-                call.resolve(r);
-            } catch (Exception e) {
-                call.reject("Không đọc được khung hình: " + e.getMessage());
+                return r;
             } finally { try { m.release(); } catch (Exception ignored) {} try { rec.close(); } catch (Exception ignored) {} }
-        });
+        }
     }
 
     private static double r4(double v) { return Math.round(v * 10000) / 10000.0; }
@@ -689,16 +797,36 @@ public class VideoSubPlugin extends Plugin {
             JSONArray ba = call.getArray("boxes", new JSArray());
             for (int i = 0; i < ba.length(); i++) { JSONObject o = ba.getJSONObject(i); Box b = new Box(); b.s = o.getLong("s"); b.e = o.getLong("e"); b.x = (float) o.getDouble("x"); b.y = (float) o.getDouble("y"); b.w = (float) o.getDouble("w"); b.h = (float) o.getDouble("h"); b.fs = (float) o.optDouble("fs", 0); b.text = o.optString("text", ""); boxes.add(b); }
         } catch (Exception e) { call.reject("Dữ liệu chữ không đúng: " + e.getMessage()); return; }
+        File[] olds = workDir().listFiles();   // videos left by earlier exports are already in the gallery
+        if (olds != null) for (File f : olds) if (f.getName().startsWith("out-")) f.delete();
         File out = new File(workDir(), "out-" + System.currentTimeMillis() + ".mp4");
+        // "high": about the original's bit rate (sharper, bigger file); "normal": the phone's own choice
+        boolean high = !"normal".equals(st.optString("quality", "high"));
+        int bitrate = 0;
+        if (high) {
+            MediaMetadataRetriever m = new MediaMetadataRetriever();
+            try {
+                src(m, path);
+                int w = num(m.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)), h = num(m.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT));
+                int orig = num(m.extractMetadata(MediaMetadataRetriever.METADATA_KEY_BITRATE));
+                float fps = 30;
+                try { String f = m.extractMetadata(MediaMetadataRetriever.METADATA_KEY_CAPTURE_FRAMERATE); if (f != null) fps = Math.max(15, Math.min(60, Float.parseFloat(f))); } catch (Exception ignored) { }
+                int guess = (int) Math.min(40_000_000L, (long) (w * (long) h * fps * 0.12));
+                bitrate = Math.max(2_000_000, Math.min(40_000_000, Math.max(orig > 0 ? (int) (orig * 0.95) : 0, guess)));
+            } catch (Exception ignored) { } finally { try { m.release(); } catch (Exception ignored) { } }
+        }
+        final int br = bitrate;
+        VideoSubService.start(getContext(), "Đang làm video…", false);
         main.post(() -> {
             try {
                 SubOverlay ov = new SubOverlay(subs, boxes, size, pos, alpha);
                 OverlayEffect fx = new OverlayEffect(ImmutableList.<TextureOverlay>of(ov));
-                EditedMediaItem item = new EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(new File(path))))
+                EditedMediaItem item = new EditedMediaItem.Builder(MediaItem.fromUri(uriOf(path)))
                         .setEffects(new Effects(ImmutableList.of(), ImmutableList.of(fx))).build();
                 final long t0 = System.currentTimeMillis();
-                transformer = new Transformer.Builder(getContext())
-                        .setVideoMimeType(MimeTypes.VIDEO_H264)
+                Transformer.Builder tb = new Transformer.Builder(getContext()).setVideoMimeType(MimeTypes.VIDEO_H264);
+                if (br > 0) tb.setEncoderFactory(new DefaultEncoderFactory.Builder(getContext()).setRequestedVideoEncoderSettings(new VideoEncoderSettings.Builder().setBitrate(br).build()).setEnableFallback(true).build());
+                transformer = tb
                         .addListener(new Transformer.Listener() {
                             @Override public void onCompleted(@NonNull Composition composition, @NonNull ExportResult result) {
                                 transformer = null;
@@ -706,13 +834,16 @@ public class VideoSubPlugin extends Plugin {
                                     try {
                                         JSObject r = save(out);
                                         r.put("ms", System.currentTimeMillis() - t0);
-                                        r.put("path", out.getAbsolutePath());
+                                        r.put("bitrate", br);
+                                        out.delete();   // the copy in the gallery is the one kept
+                                        VideoSubService.stop(getContext(), "Đã lưu video mới vào " + r.optString("where") + ". Chạm để xem.", r.optString("uri"));
                                         call.resolve(r);
-                                    } catch (Exception e) { call.reject("Đã làm xong video nhưng không lưu được vào máy: " + e.getMessage()); }
+                                    } catch (Exception e) { VideoSubService.stop(getContext(), "Không lưu được video vào máy.", null); call.reject("Đã làm xong video nhưng không lưu được vào máy: " + e.getMessage()); }
                                 });
                             }
                             @Override public void onError(@NonNull Composition composition, @NonNull ExportResult result, @NonNull ExportException e) {
                                 transformer = null;
+                                VideoSubService.stop(getContext(), cancelled ? null : "Không làm được video.", null);
                                 call.reject(cancelled ? "Đã huỷ" : "Không làm được video: " + e.getMessage() + " (" + e.getErrorCodeName() + ")");
                             }
                         }).build();
@@ -727,7 +858,7 @@ public class VideoSubPlugin extends Plugin {
                     }
                 };
                 main.postDelayed(tick, 500);
-            } catch (Exception e) { call.reject("Không làm được video: " + e.getMessage()); }
+            } catch (Exception e) { VideoSubService.stop(getContext(), null, null); call.reject("Không làm được video: " + e.getMessage()); }
         });
     }
 

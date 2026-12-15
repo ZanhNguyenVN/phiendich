@@ -7,7 +7,13 @@ const perms = [
   '<uses-permission android:name="android.permission.RECORD_AUDIO" />',
   '<uses-permission android:name="android.permission.INTERNET" />',
   // calendar reminders
-  '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />'
+  '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />',
+  // Dịch video keeps working with the screen off: a foreground service with a notification, processor kept awake
+  '<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />',
+  '<uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />',
+  '<uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />',
+  '<uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROCESSING" />',
+  '<uses-permission android:name="android.permission.WAKE_LOCK" />'
 ];
 for (const p of perms) {
   if (!xml.includes(p)) xml = xml.replace('</manifest>', `    ${p}\n</manifest>`);
@@ -26,6 +32,9 @@ if (!xml.includes('android.speech.RecognitionService')) {
 }
 
 
+const svc = '<service android:name=".VideoSubService" android:exported="false" android:foregroundServiceType="microphone|dataSync|mediaProcessing" />';
+if (!xml.includes('VideoSubService')) xml = xml.replace('</application>', `        ${svc}\n    </application>`);
+
 fs.writeFileSync(path, xml);
 console.log('Patched', path);
 
@@ -35,6 +44,7 @@ fs.mkdirSync(javaDir, {recursive: true});
 fs.copyFileSync('native/MainActivity.java', javaDir + '/MainActivity.java');
 fs.copyFileSync('native/OcrPlugin.java', javaDir + '/OcrPlugin.java');
 fs.copyFileSync('native/VideoSubPlugin.java', javaDir + '/VideoSubPlugin.java');
+fs.copyFileSync('native/VideoSubService.java', javaDir + '/VideoSubService.java');
 console.log('Copied MainActivity, OcrPlugin, VideoSubPlugin');
 
 // Text reading models bundled in the app (work without Google services), and one APK per processor type

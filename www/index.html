@@ -878,6 +878,7 @@ main.wxmode .dsrc{color:var(--k-mute);background:none;border-color:var(--k-line)
 #vsReview .panel .grid2{margin-bottom:6px}
 .vssb{position:absolute;left:6%;right:6%;transform:translateY(-50%);text-align:center;font-weight:800;line-height:1.12;color:#fff;text-shadow:.07em .07em 0 #000,-.07em -.07em 0 #000,.07em -.07em 0 #000,-.07em .07em 0 #000,0 .09em 0 #000,0 -.09em 0 #000,.09em 0 0 #000,-.09em 0 0 #000}
 .vsbx{position:absolute;display:flex;align-items:center;justify-content:center;text-align:center;font-weight:800;line-height:1.12;color:#fff;background:rgba(12,14,22,.94);box-sizing:border-box;overflow:hidden;font-family:Roboto,'Noto Sans',sans-serif}
+.vsmore{width:100%;margin:0 0 10px}
 .vsrow{border:1px solid var(--line);border-radius:14px;background:var(--card);padding:8px 10px;margin-bottom:8px}
 .vsrow-h{display:flex;align-items:center;gap:8px;min-height:36px}
 .vst{flex:none;border:0;background:var(--card2);color:var(--ink);border-radius:8px;font:600 12px var(--fui, inherit);padding:6px 8px;font-variant-numeric:tabular-nums}
@@ -1119,19 +1120,21 @@ main.wxmode .dsrc{color:var(--k-mute);background:none;border-color:var(--k-line)
     <div class="bigacts one">
       <button class="bigbtn" id="vsPick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5.5" width="13" height="13" rx="2.5"/><path d="M16 10.5l5-3v9l-5-3z"/></svg>Chọn video</button>
     </div>
-    <div class="note" id="vsInfo">Chọn video tiếng Trung hoặc tiếng Anh. App nghe lời nói và đọc chữ trên màn hình ngay trên máy, dịch sang tiếng Việt, rồi làm video mới có chữ Việt để đăng TikTok.</div>
+    <div class="panel" id="vsResume" hidden><div class="note" id="vsResumeTx" style="margin-top:0"></div><div class="row"><button class="btn btnj" id="vsResumeGo" style="flex:1">Làm tiếp</button><button class="btn btns" id="vsResumeNo">Bỏ</button></div></div>
+    <div class="note" id="vsInfo">Chọn video tiếng Trung hoặc tiếng Anh, dài mấy tiếng cũng được. App nghe lời nói và đọc chữ trên màn hình ngay trên máy, dịch sang tiếng Việt, rồi làm video mới có chữ Việt để đăng TikTok.</div>
     <div class="panel" id="vsOpts" hidden>
       <label class="f">Tiếng trong video<select id="vsLang"><option value="zh-CN">Tiếng Trung</option><option value="en-US">Tiếng Anh</option></select></label>
       <label class="chk"><input type="checkbox" id="vsDoSpeech" checked>Nghe lời nói, làm phụ đề</label>
       <label class="chk"><input type="checkbox" id="vsDoText" checked>Đọc chữ trên màn hình, phủ bản dịch lên (bỏ chữ nhỏ)</label>
       <label class="chk"><input type="checkbox" id="vsSafe" checked>Thay từ dễ bị TikTok chặn</label>
       <details class="vsrules"><summary>Danh sách từ thay (mỗi dòng: từ = thay bằng)</summary><textarea class="ta" id="vsRules" rows="7" spellcheck="false"></textarea></details>
+      <div class="note" id="vsEst"></div>
       <div class="row"><button class="btn btnj" id="vsGo" style="flex:1">Bắt đầu nghe và đọc</button></div>
     </div>
     <div class="panel" id="vsBusy" hidden>
       <div id="vsStage" role="status" aria-live="polite">Đang làm…</div>
       <div class="vsbar"><i id="vsBar"></i></div>
-      <div class="note">Giữ app mở trong lúc làm. Video dài thì lâu hơn.</div>
+      <div class="note">Tắt màn hình hay mở app khác vẫn chạy tiếp, có thông báo tiến độ trên điện thoại. Xong sẽ báo.</div>
       <div class="row"><button class="btn btns" id="vsStop">Huỷ</button></div>
     </div>
     <div id="vsReview" hidden>
@@ -1140,11 +1143,13 @@ main.wxmode .dsrc{color:var(--k-mute);background:none;border-color:var(--k-line)
       <div class="panel"><div class="grid2"><label class="f">Cỡ chữ phụ đề<select id="vsSize"><option value="0.8">Nhỏ</option><option value="1">Vừa</option><option value="1.25">To</option><option value="1.5">Rất to</option></select></label>
       <label class="f">Vị trí phụ đề<input type="range" id="vsPos" min="0.15" max="0.9" step="0.01"></label></div>
       <div class="note" style="margin-top:0">Phụ đề mặc định ở khoảng 3/4 màn hình để không bị chữ và nút của TikTok che. Chạm vào giờ của một dòng để xem đúng đoạn đó.</div></div>
+      <input type="search" id="vsFind" placeholder="Tìm trong các dòng" aria-label="Tìm trong các dòng" hidden style="margin-top:14px">
       <h2 id="vsSubsH">Phụ đề lời nói</h2>
       <div id="vsSubs"></div>
       <h2 id="vsBoxesH">Chữ trên màn hình</h2>
       <div id="vsBoxes"></div>
-      <div class="row"><button class="btn btnj" id="vsMake" style="flex:1">Xuất video</button></div>
+      <div class="panel"><label class="f">Chất lượng video xuất<select id="vsQuality"><option value="high">Cao: gần bằng video gốc, file nặng hơn</option><option value="normal">Thường: file nhẹ hơn, hình hơi mềm</option></select></label>
+      <div class="row"><button class="btn btnj" id="vsMake" style="flex:1">Xuất video</button></div></div>
     </div>
     <div class="panel" id="vsDone" hidden>
       <h3>Xong rồi</h3>

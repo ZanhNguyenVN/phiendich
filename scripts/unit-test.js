@@ -183,6 +183,8 @@ const VSUB = window.VSUB;
   eq('TikTok words swapped, whole words only, capital kept', VSUB.safeText('Giết hắn đi, máu còn ít. Chết rồi! Giết chết boss. Cái máuu', R), 'Hạ hắn đi, HP còn ít. Gục rồi! Hạ gục boss. Cái máuu');
   eq('rules read from "a = b" and "a -> b" lines', VSUB.parseRules('a = b\nc -> d\n\nbad'), [['a', 'b'], ['c', 'd']]);
   eq('time shown as m:ss.s', [VSUB.fmtT(0), VSUB.fmtT(65400)], ['0:00.0', '1:05.4']);
+  const est = VSUB.estimate({duration: 3600000, audio: true, bytes: 2e9}, true, true);
+  eq('a 1-hour video: listening under an hour, a frame every 3 s, room for a file as big as the original', [est.listen < 3600, VSUB.everyFor(3600000), est.need > 2e9, VSUB.fmtB(2.1e9), VSUB.fmtMin(2880)], [true, 3000, true, '2,0 GB', 'khoảng 48 phút']);
   const g = VSUB.glossary({'周瑜': 'Chu Du', '瑶': 'Dao', '暴风大剑': 'Đại Kiếm Bão Táp', '1阶': 'Bậc 1'});
   eq('game names put in before translating, longest first, one-letter names left out', VSUB.withNames('王者万象棋里周瑜配暴风大剑，瑶也不错', g), '王者万象棋里 Chu Du 配 Đại Kiếm Bão Táp ，瑶也不错'.replace('王者万象棋', 'Vương Giả Vạn Tượng Kỳ ').replace('Vương Giả Vạn Tượng Kỳ 里', 'Vương Giả Vạn Tượng Kỳ 里'));
   const m = (t, px) => t.length * px * 0.55;
