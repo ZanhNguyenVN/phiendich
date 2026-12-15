@@ -213,6 +213,7 @@ function drawStat() {
 }
 function drawTop() {
   $('wxCats').innerHTML = CATS.map(([k, n]) => `<button class="wxtab" data-cat="${k}" aria-pressed="${k === st.cat}">${svg(ICON[k])}${n}</button>`).join('');
+  { const bar = $('wxCats'), on = bar.querySelector('[aria-pressed="true"]'); if (on && bar.scrollWidth > bar.clientWidth) bar.scrollLeft = on.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2; }   // the chosen tab in view
   const bar = $('wxBar'), show = !!D && st.cat !== 'S' && st.cat !== 'N' && st.cat !== 'Z';
   bar.hidden = !show; if (!show) return;
   const c = current(), [, , unit] = CATN[st.cat], l = filtered(st.cat);
