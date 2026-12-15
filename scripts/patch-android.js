@@ -58,6 +58,13 @@ let g = fs.readFileSync(gradle, 'utf8');
 if (!g.includes('text-recognition-chinese')) {
   g += `
 android {
+    // the listening library: only the parts it uses, packed (the APK stays small to download)
+    packagingOptions {
+        jniLibs {
+            useLegacyPackaging true
+            excludes += ['**/libsherpa-onnx-c-api.so', '**/libsherpa-onnx-cxx-api.so']
+        }
+    }
     splits {
         abi {
             enable true
