@@ -123,12 +123,18 @@ public class VideoSubPlugin extends Plugin {
 
     private File workDir() { File d = new File(getContext().getCacheDir(), "vsub"); d.mkdirs(); return d; }
 
+    /* listening and reading run at the same time: the notification shows both */
+    private volatile String pL = "", pF = ""; private volatile int qL = -1, qF = -1;
     private void progress(String stage, JSObject o) {
         o.put("stage", stage); notifyListeners("progress", o);
+        if (stage.equals("model")) return;
         int i = o.optInt("i", 0), n = o.optInt("n", 0), p = o.optInt("p", -1);
-        if (stage.equals("listen")) VideoSubService.update("Đang nghe lời nói: " + i + "/" + n + " đoạn", n > 0 ? i * 100 / n : -1);
-        else if (stage.equals("frames")) VideoSubService.update("Đang đọc chữ trên màn hình: " + i + "/" + n, n > 0 ? i * 100 / n : -1);
-        else if (stage.equals("render")) VideoSubService.update("Đang làm video: " + Math.max(0, p) + "%", p);
+        if (stage.equals("listen")) { pL = "nghe " + i + "/" + n + " đoạn"; qL = n > 0 ? i * 100 / n : -1; }
+        else if (stage.equals("frames")) { pF = "đọc chữ " + i + "/" + n + " khung"; qF = n > 0 ? i * 100 / n : -1; }
+        if (stage.equals("render")) { VideoSubService.update("Đang làm video: " + Math.max(0, p) + "%", p); return; }
+        String t = pL.isEmpty() ? pF : pF.isEmpty() ? pL : pL + " · " + pF;
+        int q = qL < 0 ? qF : qF < 0 ? qL : (qL + qF) / 2;
+        VideoSubService.update("Đang " + t, q);
     }
 
     /* a video is a file path (tests) or a content:// address from the picker, read in place without a copy */
@@ -383,47 +389,128 @@ public class VideoSubPlugin extends Plugin {
         });
     }
 
+    /** listening with the model on the phone: no network, no microphone, several parts a second */
+    private void startOffline(String path, int maxSec, Done done, String note) {
+        bg.execute(() -> {
+            try {
+                File f = new File(workDir(), "sound.pcm");
+                Pcm pcm = decode(path, maxSec, f);
+                if (cancelled) { done.fail("Đã huỷ"); return; }
+                JSObject r = new JSObject(); r.put("engine", OfflineAsr.NAME); r.put("note", note);
+                if (pcm.n < 16000 / 2) { r.put("segments", new JSArray()); r.put("note", "Video không có tiếng."); done.ok(r); return; }
+                List<int[]> ps = parts(pcm.rms);
+                Log.i("VSUB", "offline: sound " + pcm.n / 16 + " ms, " + ps.size() + " parts");
+                String[] tx = OfflineAsr.recognize(getContext(), pcm.file, pcm.n, ps, new OfflineAsr.Parts() {
+                    @Override public void at(int i, int n, String text) { JSObject o = new JSObject(); o.put("i", i); o.put("n", n); o.put("text", text); o.put("engine", OfflineAsr.NAME); progress("listen", o); }
+                    @Override public boolean stop() { return cancelled; }
+                });
+                if (cancelled) { done.fail("Đã huỷ"); return; }
+                JSArray sg = new JSArray();
+                for (int i = 0; i < ps.size(); i++) { JSObject s = new JSObject(); s.put("s", ps.get(i)[0] / 16); s.put("e", ps.get(i)[1] / 16); s.put("text", tx[i] == null ? "" : tx[i]); sg.put(s); }
+                r.put("segments", sg);
+                done.ok(r);
+            } catch (Throwable e) { Log.i("VSUB", "offline listening failed: " + e); done.fail("Bộ nghe trên máy lỗi: " + e.getMessage()); }
+        });
+    }
+
+    /* ---------------- the model for listening on the phone ---------------- */
+
+    private final java.util.concurrent.atomic.AtomicBoolean modelStop = new java.util.concurrent.atomic.AtomicBoolean(false);
+
+    @PluginMethod
+    public void asrInfo(PluginCall call) {
+        JSObject r = new JSObject();
+        r.put("lib", OfflineAsr.libOk()); r.put("ready", OfflineAsr.ready(getContext())); r.put("bytes", OfflineAsr.bytes(getContext())); r.put("size", OfflineAsr.SIZE);
+        call.resolve(r);
+    }
+
+    @PluginMethod
+    public void asrGet(PluginCall call) {
+        if (!OfflineAsr.libOk()) { call.reject("Bản app này chưa có bộ nghe trên máy."); return; }
+        modelStop.set(false);
+        io.execute(() -> {
+            try {
+                OfflineAsr.download(getContext(), (d, t) -> { JSObject o = new JSObject(); o.put("p", (int) Math.min(100, d * 100 / Math.max(1, t))); o.put("done", d); progress("model", o); }, modelStop);
+                JSObject r = new JSObject(); r.put("ready", OfflineAsr.ready(getContext())); r.put("bytes", OfflineAsr.bytes(getContext())); call.resolve(r);
+            } catch (Exception e) { call.reject("Không tải được bộ nghe: " + e.getMessage()); }
+        });
+    }
+
+    @PluginMethod
+    public void asrStop(PluginCall call) { modelStop.set(true); call.resolve(); }
+
+    @PluginMethod
+    public void asrDelete(PluginCall call) { OfflineAsr.delete(getContext()); call.resolve(); }
+
     private static String partsText(List<int[]> ps) { StringBuilder b = new StringBuilder(); for (int[] r : ps) b.append(r[0] / 16).append('-').append(r[1] / 16).append(' '); return b.toString(); }
 
     /* ---------------- listen, then read the frames, in one go that keeps running in the background ---------------- */
 
     @PluginMethod
     public void analyze(PluginCall call) {
-        boolean speech = call.getBoolean("speech", true);
-        if (speech && Build.VERSION.SDK_INT >= 33 && getPermissionState("mic") != PermissionState.GRANTED) { requestPermissionForAlias("mic", call, "micForAnalyze"); return; }
+        boolean speech = call.getBoolean("speech", true), offline = offline(call);
+        if (speech && !offline && Build.VERSION.SDK_INT >= 33 && getPermissionState("mic") != PermissionState.GRANTED) { requestPermissionForAlias("mic", call, "micForAnalyze"); return; }
         runAnalyze(call);
     }
+
+    /** listening with the model on the phone: asked for, and the model is there */
+    private boolean offline(PluginCall call) { return "offline".equals(call.getString("engine", "")) && OfflineAsr.libOk() && OfflineAsr.ready(getContext()); }
 
     @PermissionCallback
     private void micForAnalyze(PluginCall call) { runAnalyze(call); }
 
+    /* listening (waits on the recognizer) and reading the frames (busy on the phone's processor) go side by side, so
+       the whole job takes about as long as the longer of the two, not both added up */
+    private final ExecutorService ocrEx = Executors.newSingleThreadExecutor();
     private void runAnalyze(PluginCall call) {
-        cancelled = false;
+        cancelled = false; pL = ""; pF = ""; qL = -1; qF = -1;
         final String path = call.getString("path", ""), lang = call.getString("lang", "zh-CN"), script = call.getString("script", "zh");
-        final boolean speech = call.getBoolean("speech", true) && Build.VERSION.SDK_INT >= 33 && getPermissionState("mic") == PermissionState.GRANTED;
+        final boolean offline = offline(call);
+        final boolean speech = call.getBoolean("speech", true) && (offline || (Build.VERSION.SDK_INT >= 33 && getPermissionState("mic") == PermissionState.GRANTED));
         final boolean text = call.getBoolean("text", true);
-        final int every = Math.max(250, call.getInt("every", 1000));
+        final int every = Math.max(250, call.getInt("every", 1000)), maxSide = call.getInt("maxSide", 1024);
         final JSObject res = new JSObject();
         res.put("path", path);
         if (call.getBoolean("speech", true) && !speech) res.put("listenError", Build.VERSION.SDK_INT < 33 ? "Nghe tiếng trong video cần Android 13 trở lên." : "Cần quyền micro thì bộ nhận giọng của máy mới chịu nghe.");
-        VideoSubService.start(getContext(), speech ? "Đang tách tiếng…" : "Đang đọc chữ trên màn hình…", speech);
+        VideoSubService.start(getContext(), speech ? "Đang tách tiếng…" : "Đang đọc chữ trên màn hình…", speech && !offline);
+        final long t0 = System.currentTimeMillis();
+        final java.util.concurrent.atomic.AtomicInteger left = new java.util.concurrent.atomic.AtomicInteger((speech ? 1 : 0) + (text ? 1 : 0));
         final Runnable finish = () -> {
+            synchronized (res) { res.put("ms", System.currentTimeMillis() - t0); }
             try (OutputStream os = new FileOutputStream(new File(workDir(), "last.json"))) { os.write(res.toString().getBytes("UTF-8")); } catch (Exception ignored) { }
             VideoSubService.stop(getContext(), cancelled ? null : "Đã nghe và đọc xong video. Mở app để dịch và xem lại.", null);
             if (cancelled) call.reject("Đã huỷ", "CANCEL"); else call.resolve(res);
         };
-        final Runnable frames = () -> {
-            if (!text || cancelled) { finish.run(); return; }
-            bg.execute(() -> {
-                try { JSObject fr = readFrames(path, script, every, 1280); for (String k : new String[]{"w", "h", "every", "frames"}) res.put(k, fr.opt(k)); }
-                catch (Exception e) { res.put("framesError", "Không đọc được khung hình: " + e.getMessage()); }
-                finish.run();
-            });
+        final Runnable one = () -> { if (left.decrementAndGet() == 0) finish.run(); };
+        if (left.get() == 0) { finish.run(); return; }
+        if (text) ocrEx.execute(() -> {
+            try {
+                JSObject fr = readFrames(path, script, every, maxSide);
+                synchronized (res) { for (String k : new String[]{"w", "h", "every", "frames", "ocr", "same", "framesMs"}) res.put(k, fr.opt(k)); }
+            } catch (Exception e) { synchronized (res) { res.put("framesError", "Không đọc được khung hình: " + e.getMessage()); } }
+            one.run();
+        });
+        final int maxSec = call.getInt("maxSec", 3 * 3600);
+        final Done keep = new Done() {
+            @Override public void ok(JSObject r) { synchronized (res) { res.put("segments", r.opt("segments")); res.put("engine", r.optString("engine", "")); res.put("note", r.optString("note", "")); res.put("listenMs", System.currentTimeMillis() - t0); } one.run(); }
+            @Override public void fail(String msg) { synchronized (res) { res.put("listenError", msg); } one.run(); }
         };
-        if (!speech) { frames.run(); return; }
-        startListen(path, lang, call.getInt("maxSec", 3 * 3600), new Done() {
-            @Override public void ok(JSObject r) { res.put("segments", r.opt("segments")); res.put("engine", r.optString("engine", "")); res.put("note", r.optString("note", "")); frames.run(); }
-            @Override public void fail(String msg) { res.put("listenError", msg); frames.run(); }
+        if (speech && offline) startOffline(path, maxSec, keep, "");
+        else if (speech) startListen(path, lang, maxSec, new Done() {
+            // the phone's recognizer made out nothing at all: the model on the phone listens again, when it is there
+            @Override public void ok(JSObject r) {
+                JSONArray sg = r.optJSONArray("segments"); int heard = 0;
+                if (sg != null) for (int i = 0; i < sg.length(); i++) if (!sg.optJSONObject(i).optString("text", "").trim().isEmpty()) heard++;
+                if (heard == 0 && sg != null && sg.length() > 0 && !cancelled && OfflineAsr.libOk() && OfflineAsr.ready(getContext())) {
+                    startOffline(path, maxSec, keep, r.optString("engine", "Bộ nhận giọng") + " không nghe ra chữ nào nên đã nghe lại bằng bộ nghe trên máy.");
+                    return;
+                }
+                keep.ok(r);
+            }
+            @Override public void fail(String msg) {
+                if (!cancelled && OfflineAsr.libOk() && OfflineAsr.ready(getContext())) { startOffline(path, maxSec, keep, msg + " Đã nghe bằng bộ nghe trên máy."); return; }
+                keep.fail(msg);
+            }
         });
     }
 
@@ -445,9 +532,10 @@ public class VideoSubPlugin extends Plugin {
 
     private class Listen {
         final Done call; final Pcm pcm; final List<int[]> ps; final String lang;
-        final JSArray segs = new JSArray();
+        JSArray segs = new JSArray();
         final List<String> notes = new ArrayList<>();
-        int idx = 0, engine = 0, retries = 0; boolean over = false;
+        int idx = 0, engine = 0, retries = 0, tried = 0, heard = 0; boolean over = false;
+        List<int[]> orig;
         SpeechRecognizer sr; Part cur;
 
         Listen(Done call, Pcm pcm, List<int[]> ps, String lang) { this.call = call; this.pcm = pcm; this.ps = ps; this.lang = lang; }
@@ -492,6 +580,7 @@ public class VideoSubPlugin extends Plugin {
             StringBuilder l = new StringBuilder(); for (String[] e : engines) l.append(e[0]).append(" (").append(e[1]).append('/').append(e[2]).append(") ");
             Log.i("VSUB", "recognizers: " + l);
             if (engines.isEmpty()) { fail("Máy chưa có bộ nhận giọng nói. Cài ứng dụng Google rồi thử lại."); return; }
+            orig = new ArrayList<>(); for (int[] r : ps) orig.add(r.clone());
             useEngine(0);
         }
 
@@ -501,7 +590,7 @@ public class VideoSubPlugin extends Plugin {
                 fail("Bộ nhận giọng trên máy này chỉ nghe micro, không đọc được tiếng trong file video. Cài hoặc cập nhật ứng dụng Google rồi thử lại; phần chữ trên màn hình vẫn làm được.");
                 return;
             }
-            ei = i; engine = i;
+            ei = i; engine = i; tried = 0; heard = 0;
             String[] e = engines.get(i); label = e[0];
             Log.i("VSUB", "engine " + i + ": " + e[0] + " " + e[1] + "/" + e[2]);
             try { sr = makeSr(e); } catch (Exception ex) { sr = null; }
@@ -534,6 +623,17 @@ public class VideoSubPlugin extends Plugin {
                 int from = Math.max(r[0], w - 4800);
                 ps.add(idx + 1, new int[]{from, r[1], gen + 1});
                 end = w;
+            }
+            // a recognizer that reads the sound but never makes out a word (it may not know the language this way):
+            // after 4 parts of real length with nothing, the next recognizer starts again from the beginning
+            if (r[1] - r[0] >= 24000) { tried++; if (text != null && !text.trim().isEmpty()) heard++; }
+            if (heard == 0 && tried >= 4 && ei + 1 < engines.size() && !cancelled) {
+                Log.i("VSUB", "recognizer " + label + " heard nothing in " + tried + " parts, trying the next one");
+                notes.add(label + " không nghe ra chữ nào nên đã đổi bộ khác.");
+                segs = new JSArray(); ps.clear(); for (int[] q : orig) ps.add(q.clone()); idx = 0; retries = 0;
+                final int nx = ei + 1;
+                main.postDelayed(() -> useEngine(nx), 150);
+                return;
             }
             JSObject s = new JSObject();
             s.put("s", r[0] / 16); s.put("e", end / 16); s.put("text", text == null ? "" : text.trim());
@@ -686,25 +786,34 @@ public class VideoSubPlugin extends Plugin {
         });
     }
 
+    /* A frame that looks like the last one read (a guide slide held on screen, a paused shot) is not read again: its
+       lines are the same ("same": 1). For each line the colour around it and the colour of its letters are kept, so the
+       Vietnamese can be laid over it in the same colours, as if the card itself were in Vietnamese; "flat" says the
+       background is one colour (a card, a label) rather than a busy game scene. */
     private JSObject readFrames(String path, String script, int every, int maxSide) throws Exception {
-        {
-            MediaMetadataRetriever m = new MediaMetadataRetriever();
-            TextRecognizer rec = OcrPlugin.recognizer(script);
-            try {
-                src(m, path);
-                long dur = num(m.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));
-                int w = num(m.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)), h = num(m.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT));
-                int rot = num(m.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION));
-                if (rot == 90 || rot == 270) { int t = w; w = h; h = t; }
-                double sc = Math.min(1.0, maxSide / (double) Math.max(1, Math.max(w, h)));
-                int sw = Math.max(2, (int) Math.round(w * sc)), sh = Math.max(2, (int) Math.round(h * sc));
-                JSArray fr = new JSArray();
-                int n = (int) (dur / every) + 1;
-                for (int i = 0; i < n && !cancelled; i++) {
-                    long t = Math.min(dur - 1, (long) i * every + every / 2);
-                    Bitmap bm = m.getScaledFrameAtTime(t * 1000, MediaMetadataRetriever.OPTION_CLOSEST, sw, sh);
-                    JSArray ls = new JSArray();
-                    if (bm != null) {
+        MediaMetadataRetriever m = new MediaMetadataRetriever();
+        TextRecognizer rec = OcrPlugin.recognizer(script);
+        long t0 = System.currentTimeMillis();
+        try {
+            src(m, path);
+            long dur = num(m.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));
+            int w = num(m.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)), h = num(m.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT));
+            int rot = num(m.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION));
+            if (rot == 90 || rot == 270) { int t = w; w = h; h = t; }
+            double sc = Math.min(1.0, maxSide / (double) Math.max(1, Math.max(w, h)));
+            int sw = Math.max(2, (int) Math.round(w * sc)), sh = Math.max(2, (int) Math.round(h * sc));
+            JSArray fr = new JSArray();
+            int n = (int) (dur / every) + 1, read = 0, same = 0, since = 0;
+            int[] last = null;
+            for (int i = 0; i < n && !cancelled; i++) {
+                long t = Math.min(dur - 1, (long) i * every + every / 2);
+                Bitmap bm = m.getScaledFrameAtTime(t * 1000, MediaMetadataRetriever.OPTION_CLOSEST, sw, sh);
+                JSObject f = new JSObject(); f.put("t", t);
+                if (bm != null) {
+                    int[] th = thumb(bm);
+                    if (last != null && since < 10 && unchanged(th, last)) { f.put("same", 1); same++; since++; }
+                    else {
+                        JSArray ls = new JSArray();
                         try {
                             Text tx = Tasks.await(rec.process(InputImage.fromBitmap(bm, 0)), 30, TimeUnit.SECONDS);
                             float bw = bm.getWidth(), bh = bm.getHeight();
@@ -712,43 +821,124 @@ public class VideoSubPlugin extends Plugin {
                                 Rect bb = l.getBoundingBox();
                                 String s = l.getText();
                                 if (bb == null || s == null || s.trim().isEmpty()) continue;
+                                int[] c = colors(bm, bb);
                                 JSArray x = new JSArray();
                                 x.put(r4(bb.left / bw)); x.put(r4(bb.top / bh)); x.put(r4(bb.width() / bw)); x.put(r4(bb.height() / bh)); x.put(s.trim());
+                                x.put(c[0]); x.put(c[1]); x.put(c[2]); x.put(Math.round(conf(l) * 100) / 100.0);
                                 ls.put(x);
                             }
                         } catch (Exception ignored) { }
-                        bm.recycle();
+                        f.put("l", ls); read++; last = th; since = 0;
                     }
-                    JSObject f = new JSObject(); f.put("t", t); f.put("l", ls); fr.put(f);
-                    JSObject o = new JSObject(); o.put("i", i + 1); o.put("n", n); progress("frames", o);
-                }
-                JSObject r = new JSObject(); r.put("w", w); r.put("h", h); r.put("every", every); r.put("frames", fr);
-                return r;
-            } finally { try { m.release(); } catch (Exception ignored) {} try { rec.close(); } catch (Exception ignored) {} }
-        }
+                    bm.recycle();
+                } else f.put("l", new JSArray());
+                fr.put(f);
+                JSObject o = new JSObject(); o.put("i", i + 1); o.put("n", n); progress("frames", o);
+            }
+            Log.i("VSUB", "frames " + n + ", read " + read + ", same as before " + same + ", " + (System.currentTimeMillis() - t0) + " ms");
+            JSObject r = new JSObject(); r.put("w", w); r.put("h", h); r.put("every", every); r.put("frames", fr);
+            r.put("ocr", read); r.put("same", same); r.put("framesMs", System.currentTimeMillis() - t0);
+            return r;
+        } finally { try { m.release(); } catch (Exception ignored) {} try { rec.close(); } catch (Exception ignored) {} }
     }
+
+    /** small grey picture of a frame (64 across), to tell a frame that did not change */
+    private static int[] thumb(Bitmap bm) {
+        int tw = 64, th = Math.max(8, Math.min(128, Math.round(64f * bm.getHeight() / Math.max(1, bm.getWidth()))));
+        Bitmap t = Bitmap.createScaledBitmap(bm, tw, th, true);
+        int[] p = new int[tw * th]; t.getPixels(p, 0, tw, 0, 0, tw, th);
+        if (t != bm) t.recycle();
+        for (int i = 0; i < p.length; i++) { int c = p[i]; p[i] = (((c >> 16) & 255) * 3 + ((c >> 8) & 255) * 6 + (c & 255)) / 10; }
+        return p;
+    }
+    /** the same picture: hardly any change overall, and no spot that changed clearly (new words in a subtitle line
+        change a few spots a lot while the rest stays) */
+    private static boolean unchanged(int[] a, int[] b) {
+        if (a.length != b.length) return false;
+        long s = 0; int spots = 0;
+        for (int i = 0; i < a.length; i++) { int d = Math.abs(a[i] - b[i]); s += d; if (d > 22) spots++; }
+        return s / (double) a.length < 3.0 && spots <= 2;
+    }
+
+    private static java.lang.reflect.Method confM; private static boolean confTried;
+    /** how sure the reader is of a line (0..1); 1 on versions of the reader that do not say */
+    private static float conf(Text.Line l) {
+        try {
+            if (!confTried) { confTried = true; confM = l.getClass().getMethod("getConfidence"); }
+            if (confM != null) { Object v = confM.invoke(l); if (v instanceof Float) return (Float) v; }
+        } catch (Throwable ignored) { }
+        return 1f;
+    }
+
+    /** {background RGB, letters RGB, 1 if the background is one colour}: the most common colour just around the line,
+        and the colour of the pixels inside it that differ most from that */
+    private static int[] colors(Bitmap bm, Rect bb) {
+        int W = bm.getWidth(), H = bm.getHeight(), mg = Math.max(2, Math.round(bb.height() * 0.25f));
+        int l = Math.max(0, bb.left - mg), t = Math.max(0, bb.top - mg), r = Math.min(W, bb.right + mg), b = Math.min(H, bb.bottom + mg);
+        int ow = r - l, oh = b - t;
+        if (ow < 3 || oh < 3) return new int[]{0x0c0e16, 0xffffff, 0};
+        int[] px = new int[ow * oh];
+        bm.getPixels(px, 0, ow, l, t, ow, oh);
+        int[] hist = new int[4096]; int ring = 0;
+        int il = Math.max(0, bb.left) - l, it = Math.max(0, bb.top) - t, ir = Math.min(W, bb.right) - l, ib = Math.min(H, bb.bottom) - t;
+        for (int y = 0; y < oh; y++) for (int x = 0; x < ow; x++) {
+            if (x >= il && x < ir && y >= it && y < ib) continue;
+            int c = px[y * ow + x]; hist[((c >> 20) & 15) << 8 | ((c >> 12) & 15) << 4 | ((c >> 4) & 15)]++; ring++;
+        }
+        int best = 0; for (int i = 1; i < 4096; i++) if (hist[i] > hist[best]) best = i;
+        long sr = 0, sg = 0, sb = 0; int k = 0, near = 0;
+        int br0 = (best >> 8) * 16 + 8, bg0 = ((best >> 4) & 15) * 16 + 8, bb0 = (best & 15) * 16 + 8;
+        for (int y = 0; y < oh; y++) for (int x = 0; x < ow; x++) {
+            if (x >= il && x < ir && y >= it && y < ib) continue;
+            int c = px[y * ow + x], cr = (c >> 16) & 255, cg = (c >> 8) & 255, cb = c & 255;
+            int d = Math.abs(cr - br0) + Math.abs(cg - bg0) + Math.abs(cb - bb0);
+            if (d < 60) { near++; sr += cr; sg += cg; sb += cb; k++; }
+        }
+        int bgc = k > 0 ? (int) (sr / k) << 16 | (int) (sg / k) << 8 | (int) (sb / k) : (br0 << 16 | bg0 << 8 | bb0);
+        int bgr = (bgc >> 16) & 255, bgg = (bgc >> 8) & 255, bgb = bgc & 255;
+        boolean flat = ring > 0 && near >= ring * 0.62;
+        // letters: inside the line, the quarter of pixels farthest from the background
+        int[] dist = new int[256]; int inside = 0;
+        for (int y = it; y < ib; y++) for (int x = il; x < ir; x++) {
+            int c = px[y * ow + x], d = Math.min(255, (Math.abs(((c >> 16) & 255) - bgr) + Math.abs(((c >> 8) & 255) - bgg) + Math.abs((c & 255) - bgb)) / 3);
+            dist[d]++; inside++;
+        }
+        int cut = 255, acc = 0; while (cut > 0 && acc < inside / 4) acc += dist[cut--];
+        sr = sg = sb = 0; k = 0;
+        for (int y = it; y < ib; y++) for (int x = il; x < ir; x++) {
+            int c = px[y * ow + x], cr = (c >> 16) & 255, cg = (c >> 8) & 255, cb = c & 255;
+            int d = (Math.abs(cr - bgr) + Math.abs(cg - bgg) + Math.abs(cb - bgb)) / 3;
+            if (d > cut && d > 40) { sr += cr; sg += cg; sb += cb; k++; }
+        }
+        int fg = k > 0 ? (int) (sr / k) << 16 | (int) (sg / k) << 8 | (int) (sb / k) : (lum(bgc) > 140 ? 0x202020 : 0xffffff);
+        return new int[]{bgc, fg, flat ? 1 : 0};
+    }
+    private static int lum(int c) { return (((c >> 16) & 255) * 3 + ((c >> 8) & 255) * 6 + (c & 255)) / 10; }
 
     private static double r4(double v) { return Math.round(v * 10000) / 10000.0; }
 
     /* ---------------- make the new video ---------------- */
 
     static class Sub { long s, e; String text; }
-    static class Box { long s, e; float x, y, w, h, fs; String text; }
+    static class Box { long s, e; float x, y, w, h, fs; String text; String[] lines; int bg = 0x0c0e16, fg = 0xffffff; boolean cover; }
 
-    /** Draws the subtitles and the covered text boxes for each frame; one bitmap kept until what is shown changes. */
+    /** Draws the subtitles and the covered text boxes for each frame; one bitmap kept until what is shown changes.
+        Subtitle looks: "yellow" yellow letters on a dark box (like the guide videos people post), "white" white with a
+        black outline, "box" white on a dark box. A box over text on a card ("cover") takes the card's own colours. */
     static class SubOverlay extends BitmapOverlay {
-        final List<Sub> subs; final List<Box> boxes; final float size, pos, alpha;
+        final List<Sub> subs; final List<Box> boxes; final float size, pos, alpha; final String look;
         Bitmap a, b, shown; String key = null; int W = 0, H = 0;
         final TextPaint fill = new TextPaint(Paint.ANTI_ALIAS_FLAG), stroke = new TextPaint(Paint.ANTI_ALIAS_FLAG), boxFill = new TextPaint(Paint.ANTI_ALIAS_FLAG);
-        final Paint bgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        final Paint bgPaint = new Paint(Paint.ANTI_ALIAS_FLAG), subBg = new Paint(Paint.ANTI_ALIAS_FLAG);
 
-        SubOverlay(List<Sub> subs, List<Box> boxes, float size, float pos, float alpha) {
-            this.subs = subs; this.boxes = boxes; this.size = size; this.pos = pos; this.alpha = alpha;
+        SubOverlay(List<Sub> subs, List<Box> boxes, float size, float pos, float alpha, String look) {
+            this.subs = subs; this.boxes = boxes; this.size = size; this.pos = pos; this.alpha = alpha; this.look = look == null ? "yellow" : look;
             Typeface tf = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD);
-            fill.setTypeface(tf); fill.setColor(Color.WHITE);
+            fill.setTypeface(tf); fill.setColor(this.look.equals("yellow") ? Color.rgb(255, 214, 56) : Color.WHITE);
             stroke.setTypeface(tf); stroke.setColor(Color.BLACK); stroke.setStyle(Paint.Style.STROKE); stroke.setStrokeJoin(Paint.Join.ROUND);
             boxFill.setTypeface(tf); boxFill.setColor(Color.WHITE);
             bgPaint.setColor(Color.argb(Math.round(alpha * 255), 12, 14, 22));
+            subBg.setColor(Color.argb(230, 24, 15, 18));
         }
 
         @Override
@@ -788,24 +978,44 @@ public class VideoSubPlugin extends Plugin {
             float ts = Math.min(W, H) * 0.052f * size;
             fill.setTextSize(ts); stroke.setTextSize(ts); stroke.setStrokeWidth(ts * 0.17f);
             int width = Math.round(W * 0.88f);
-            StaticLayout lf = lay(t, fill, width), ls = lay(t, stroke, width);
+            StaticLayout lf = lay(t, fill, width);
             float x = (W - width) / 2f, y = H * pos - lf.getHeight() / 2f;
             y = Math.max(H * 0.04f, Math.min(H * 0.96f - lf.getHeight(), y));
+            if (!look.equals("white")) {
+                // one dark box around all the lines, a little wider than the longest
+                float l = width, r = 0;
+                for (int i = 0; i < lf.getLineCount(); i++) { l = Math.min(l, lf.getLineLeft(i)); r = Math.max(r, lf.getLineRight(i)); }
+                float px = ts * 0.45f, py = ts * 0.2f;
+                RectF bx = new RectF(x + l - px, y - py, x + r + px, y + lf.getHeight() + py);
+                c.drawRoundRect(bx, ts * 0.16f, ts * 0.16f, subBg);
+                c.save(); c.translate(x, y); lf.draw(c); c.restore();
+                return;
+            }
+            StaticLayout ls = lay(t, stroke, width);
             c.save(); c.translate(x, y); ls.draw(c); lf.draw(c); c.restore();
         }
 
         private void drawBox(Canvas c, Box x) {
             if (x.text == null || x.text.trim().isEmpty()) return;
-            if (x.fs > 0) {
+            if (x.fs > 0 && x.lines != null && x.lines.length > 0) {
+                // the lines as the app laid them out (the preview showed the same), each centred in the box
                 RectF r = new RectF(x.x * W, x.y * H, (x.x + x.w) * W, (x.y + x.h) * H);
-                float ts = x.fs * H, pad = ts * 0.3f;
+                float ts = x.fs * H, pad = ts * (x.cover ? 0.22f : 0.3f);
                 boxFill.setTextSize(ts);
-                StaticLayout l = lay(x.text, boxFill, Math.round(r.width() - 2 * pad));
-                if (l.getHeight() > r.height()) r.bottom = r.top + l.getHeight() + pad;
-                c.drawRoundRect(r, ts * 0.18f, ts * 0.18f, bgPaint);
-                c.save(); c.translate(r.left + pad, r.top + (r.height() - l.getHeight()) / 2f); l.draw(c); c.restore();
+                float widest = 0; for (String l : x.lines) widest = Math.max(widest, boxFill.measureText(l));
+                if (widest > r.width() - 2 * pad && widest > 0) { ts *= (r.width() - 2 * pad) / widest; boxFill.setTextSize(ts); }
+                Paint bp = bgPaint;
+                if (x.cover) { bp = new Paint(Paint.ANTI_ALIAS_FLAG); bp.setColor(0xff000000 | x.bg); boxFill.setColor(0xff000000 | x.fg); }
+                else boxFill.setColor(Color.WHITE);
+                c.drawRoundRect(r, ts * (x.cover ? 0.12f : 0.18f), ts * (x.cover ? 0.12f : 0.18f), bp);
+                Paint.FontMetrics fm = boxFill.getFontMetrics();
+                float lh = ts * 1.15f, top = r.top + (r.height() - lh * x.lines.length) / 2f;
+                boxFill.setTextAlign(Paint.Align.CENTER);
+                for (int i = 0; i < x.lines.length; i++) c.drawText(x.lines[i], r.centerX(), top + i * lh + lh / 2f - (fm.ascent + fm.descent) / 2f, boxFill);
+                boxFill.setTextAlign(Paint.Align.LEFT);
                 return;
             }
+            boxFill.setColor(Color.WHITE);
             RectF r = new RectF(x.x * W, x.y * H, (x.x + x.w) * W, (x.y + x.h) * H);
             float pad = r.height() * 0.12f;
             r.inset(-pad, -pad);
@@ -826,12 +1036,15 @@ public class VideoSubPlugin extends Plugin {
         String path = call.getString("path", "");
         JSObject st = call.getObject("style", new JSObject());
         float size = (float) st.optDouble("size", 1.0), pos = (float) st.optDouble("pos", 0.72), alpha = (float) st.optDouble("alpha", 0.94);
+        final String look = st.optString("look", "yellow");
         List<Sub> subs = new ArrayList<>(); List<Box> boxes = new ArrayList<>();
         try {
             JSONArray sa = call.getArray("subs", new JSArray());
             for (int i = 0; i < sa.length(); i++) { JSONObject o = sa.getJSONObject(i); Sub s = new Sub(); s.s = o.getLong("s"); s.e = o.getLong("e"); s.text = o.optString("text", ""); subs.add(s); }
             JSONArray ba = call.getArray("boxes", new JSArray());
-            for (int i = 0; i < ba.length(); i++) { JSONObject o = ba.getJSONObject(i); Box b = new Box(); b.s = o.getLong("s"); b.e = o.getLong("e"); b.x = (float) o.getDouble("x"); b.y = (float) o.getDouble("y"); b.w = (float) o.getDouble("w"); b.h = (float) o.getDouble("h"); b.fs = (float) o.optDouble("fs", 0); b.text = o.optString("text", ""); boxes.add(b); }
+            for (int i = 0; i < ba.length(); i++) { JSONObject o = ba.getJSONObject(i); Box b = new Box(); b.s = o.getLong("s"); b.e = o.getLong("e"); b.x = (float) o.getDouble("x"); b.y = (float) o.getDouble("y"); b.w = (float) o.getDouble("w"); b.h = (float) o.getDouble("h"); b.fs = (float) o.optDouble("fs", 0); b.text = o.optString("text", "");
+                JSONArray ln = o.optJSONArray("lines"); if (ln != null) { b.lines = new String[ln.length()]; for (int j = 0; j < ln.length(); j++) b.lines[j] = ln.optString(j, ""); }
+                b.cover = o.optBoolean("cover", false); b.bg = o.optInt("bg", 0x0c0e16); b.fg = o.optInt("fg", 0xffffff); boxes.add(b); }
         } catch (Exception e) { call.reject("Dữ liệu chữ không đúng: " + e.getMessage()); return; }
         File[] olds = workDir().listFiles();   // videos left by earlier exports are already in the gallery
         if (olds != null) for (File f : olds) if (f.getName().startsWith("out-")) f.delete();
@@ -855,7 +1068,7 @@ public class VideoSubPlugin extends Plugin {
         VideoSubService.start(getContext(), "Đang làm video…", false);
         main.post(() -> {
             try {
-                SubOverlay ov = new SubOverlay(subs, boxes, size, pos, alpha);
+                SubOverlay ov = new SubOverlay(subs, boxes, size, pos, alpha, look);
                 OverlayEffect fx = new OverlayEffect(ImmutableList.<TextureOverlay>of(ov));
                 EditedMediaItem item = new EditedMediaItem.Builder(MediaItem.fromUri(uriOf(path)))
                         .setEffects(new Effects(ImmutableList.of(), ImmutableList.of(fx))).build();
@@ -953,10 +1166,49 @@ public class VideoSubPlugin extends Plugin {
         } catch (Exception e) { call.reject("Không mở được video: " + e.getMessage()); }
     }
 
+    /* ---------------- "Dịch bằng Claude": copy the request, open Claude, paste the answer back ---------------- */
+
+    @PluginMethod
+    public void copy(PluginCall call) {
+        String t = call.getString("text", "");
+        main.post(() -> {
+            try {
+                android.content.ClipboardManager cm = (android.content.ClipboardManager) getContext().getSystemService(android.content.Context.CLIPBOARD_SERVICE);
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("Phiên Dịch", t));
+                call.resolve();
+            } catch (Exception e) { call.reject("Không chép được: " + e.getMessage()); }
+        });
+    }
+
+    @PluginMethod
+    public void paste(PluginCall call) {
+        main.post(() -> {
+            try {
+                android.content.ClipboardManager cm = (android.content.ClipboardManager) getContext().getSystemService(android.content.Context.CLIPBOARD_SERVICE);
+                android.content.ClipData d = cm.getPrimaryClip();
+                StringBuilder b = new StringBuilder();
+                if (d != null) for (int i = 0; i < d.getItemCount(); i++) { CharSequence s = d.getItemAt(i).coerceToText(getContext()); if (s != null) b.append(s); }
+                JSObject r = new JSObject(); r.put("text", b.toString()); call.resolve(r);
+            } catch (Exception e) { call.reject("Không đọc được bộ nhớ tạm: " + e.getMessage()); }
+        });
+    }
+
+    /** Opens the Claude app when it is installed, else claude.ai in the browser. */
+    @PluginMethod
+    public void openClaude(PluginCall call) {
+        try {
+            Intent it = getContext().getPackageManager().getLaunchIntentForPackage("com.anthropic.claude");
+            if (it == null) it = new Intent(Intent.ACTION_VIEW, Uri.parse("https://claude.ai/new"));
+            it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(it);
+            JSObject r = new JSObject(); r.put("app", it.getPackage() != null || it.getComponent() != null); call.resolve(r);
+        } catch (Exception e) { call.reject("Không mở được Claude: " + e.getMessage()); }
+    }
+
     @Override
     protected void handleOnDestroy() {
         cancelled = true;
         if (transformer != null) { try { transformer.cancel(); } catch (Exception ignored) {} }
-        bg.shutdownNow(); io.shutdownNow();
+        bg.shutdownNow(); io.shutdownNow(); ocrEx.shutdownNow();
     }
 }

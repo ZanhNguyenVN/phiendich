@@ -1,4 +1,5 @@
-# Makes the test video for "Dịch video": 8 s, 720x1280, big Chinese text on screen and Chinese speech (espeak-ng).
+# Makes the test video for "Dịch video": 11 s, 720x1280, big Chinese text on screen (a title, a line, a card with a
+# name and a label from 5 s) and Chinese speech (espeak-ng).
 # Output: vs-test.mp4 in the current folder. Needs ffmpeg; espeak-ng is optional (silence-free tones otherwise).
 import glob, shutil, subprocess, sys, os, wave, struct, math
 from PIL import Image, ImageDraw, ImageFont
@@ -25,6 +26,11 @@ def frame(t):
     d.text((360, 205), '王者万象棋新赛季', font=big, fill=(255, 240, 200), anchor='mm')
     if t >= 3:
         d.text((360, 620), '周瑜阵容推荐', font=mid, fill=(255, 255, 255), anchor='mm')
+    if t >= 5:   # a card like the ones in guide videos: a name on cream, a label on red
+        d.rounded_rectangle([80, 760, 640, 1010], 16, fill=(240, 226, 200))
+        d.text((360, 830), '王昭君', font=mid, fill=(70, 45, 30), anchor='mm')
+        d.rounded_rectangle([170, 900, 550, 970], 12, fill=(190, 70, 50))
+        d.text((360, 935), '棋手升至4级', font=font(40), fill=(255, 255, 255), anchor='mm')
     d.text((360, 1180), '本视频仅供测试 小字说明 不需要翻译', font=small, fill=(200, 200, 210), anchor='mm')
     d.text((40, 40), '%02d' % int(t), font=small, fill=(255, 255, 255))
     return im

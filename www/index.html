@@ -874,10 +874,11 @@ main.wxmode .dsrc{color:var(--k-mute);background:none;border-color:var(--k-line)
 .vsrules summary{font-size:14px;color:var(--mute);min-height:40px;display:flex;align-items:center}
 .vsplay{position:relative;width:100%;margin:0 auto;border-radius:14px;overflow:hidden;background:#000}
 .vsplay video{display:block;width:100%;height:100%;object-fit:contain}
-#vsLayer{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#vsLayer{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.vsvoc{display:flex;justify-content:space-between;gap:10px;padding:6px 2px;border-bottom:1px solid var(--line);font-size:14px}.vsvoc span{color:var(--mute)}.vsvoc b{text-align:right}
+.vstag{flex:none;font-size:11px;font-weight:700;color:var(--jade);border:1px solid currentColor;border-radius:999px;padding:1px 7px}
+.vsaiparts{display:flex;flex-direction:column;gap:8px;margin-top:12px}.vsaiparts .btn{width:100%}
 #vsReview .panel .grid2{margin-bottom:6px}
-.vssb{position:absolute;left:6%;right:6%;transform:translateY(-50%);text-align:center;font-weight:800;line-height:1.12;color:#fff;text-shadow:.07em .07em 0 #000,-.07em -.07em 0 #000,.07em -.07em 0 #000,-.07em .07em 0 #000,0 .09em 0 #000,0 -.09em 0 #000,.09em 0 0 #000,-.09em 0 0 #000}
-.vsbx{position:absolute;display:flex;align-items:center;justify-content:center;text-align:center;font-weight:800;line-height:1.12;color:#fff;background:rgba(12,14,22,.94);box-sizing:border-box;overflow:hidden;font-family:Roboto,'Noto Sans',sans-serif}
 .vsmore{width:100%;margin:0 0 10px}
 .vsrow{border:1px solid var(--line);border-radius:14px;background:var(--card);padding:8px 10px;margin-bottom:8px}
 .vsrow-h{display:flex;align-items:center;gap:8px;min-height:36px}
@@ -1125,9 +1126,19 @@ main.wxmode .dsrc{color:var(--k-mute);background:none;border-color:var(--k-line)
     <div class="panel" id="vsOpts" hidden>
       <label class="f">Tiếng trong video<select id="vsLang"><option value="zh-CN">Tiếng Trung</option><option value="en-US">Tiếng Anh</option></select></label>
       <label class="chk"><input type="checkbox" id="vsDoSpeech" checked>Nghe lời nói, làm phụ đề</label>
-      <label class="chk"><input type="checkbox" id="vsDoText" checked>Đọc chữ trên màn hình, phủ bản dịch lên (bỏ chữ nhỏ)</label>
+      <label class="f">Nghe bằng<select id="vsEngine"><option value="google">Bộ nhận giọng Google (cần mạng)</option><option value="offline">Bộ nghe trên máy (nên dùng): nhanh, không cần mạng</option></select></label>
+      <div class="note" id="vsAsrNote" hidden></div>
+      <div id="vsAsrRow" hidden><div class="row"><button class="btn btns" id="vsAsrGet" style="flex:1">Tải bộ nghe trên máy (khoảng 80 MB, một lần)</button></div></div>
+      <label class="chk"><input type="checkbox" id="vsDoText" checked>Đọc chữ trên màn hình, phủ bản dịch lên</label>
+      <label class="f">Chữ trên màn hình nhỏ hơn mức này thì bỏ qua<select id="vsMinH"><option value="0.04">Chỉ chữ to (tiêu đề)</option><option value="0.03">Chữ vừa trở lên</option><option value="0.02">Cả chữ nhỏ (lâu hơn, dễ rối)</option></select></label>
       <label class="chk"><input type="checkbox" id="vsSafe" checked>Thay từ dễ bị TikTok chặn</label>
       <details class="vsrules"><summary>Danh sách từ thay (mỗi dòng: từ = thay bằng)</summary><textarea class="ta" id="vsRules" rows="7" spellcheck="false"></textarea></details>
+      <details class="vsrules" id="vsVocabBox"><summary>Từ vựng: tên tướng, tên đồ, câu hay dùng</summary>
+        <div class="note" id="vsVocabInfo" style="margin-top:8px"></div>
+        <input type="search" id="vsVocabFind" placeholder="Tra từ, ví dụ 周瑜 hoặc Chu Du" aria-label="Tra từ vựng" style="margin-top:8px">
+        <div id="vsVocabHits"></div>
+        <label class="f">Từ vựng riêng của bạn<textarea class="ta" id="vsVocab" rows="6" spellcheck="false"></textarea></label>
+      </details>
       <div class="note" id="vsEst"></div>
       <div class="row"><button class="btn btnj" id="vsGo" style="flex:1">Bắt đầu nghe và đọc</button></div>
     </div>
@@ -1139,10 +1150,21 @@ main.wxmode .dsrc{color:var(--k-mute);background:none;border-color:var(--k-line)
     </div>
     <div id="vsReview" hidden>
       <h2>Xem thử</h2>
-      <div class="vsplay" id="vsPlay"><video id="vsVideo" controls playsinline preload="metadata"></video><div id="vsLayer" aria-hidden="true"></div></div>
-      <div class="panel"><div class="grid2"><label class="f">Cỡ chữ phụ đề<select id="vsSize"><option value="0.8">Nhỏ</option><option value="1">Vừa</option><option value="1.25">To</option><option value="1.5">Rất to</option></select></label>
+      <div class="vsplay" id="vsPlay"><video id="vsVideo" controls playsinline preload="metadata"></video><canvas id="vsLayer" aria-hidden="true"></canvas></div>
+      <div class="panel"><label class="f">Kiểu phụ đề<select id="vsLook"><option value="yellow">Chữ vàng, nền tối (giống video hướng dẫn)</option><option value="box">Chữ trắng, nền tối</option><option value="white">Chữ trắng, viền đen</option></select></label>
+      <div class="grid2"><label class="f">Cỡ chữ phụ đề<select id="vsSize"><option value="0.8">Nhỏ</option><option value="1">Vừa</option><option value="1.25">To</option><option value="1.5">Rất to</option></select></label>
       <label class="f">Vị trí phụ đề<input type="range" id="vsPos" min="0.15" max="0.9" step="0.01"></label></div>
       <div class="note" style="margin-top:0">Phụ đề mặc định ở khoảng 3/4 màn hình để không bị chữ và nút của TikTok che. Chạm vào giờ của một dòng để xem đúng đoạn đó.</div></div>
+      <div class="panel" id="vsAi" hidden>
+        <h3>Dịch hay hơn bằng Claude</h3>
+        <div class="note" style="margin-top:4px">Máy dịch sát chữ. Muốn câu tự nhiên, có chất game thủ, giữ được câu đùa như video mẫu: chép yêu cầu này sang Claude (đã kèm từ vựng và cách dịch), rồi dán câu trả lời vào đây.</div>
+        <div class="vsaiparts" id="vsAiParts"></div>
+        <div class="row"><button class="btn btns" id="vsAiOpen" style="flex:1">Mở Claude</button><button class="btn btns" id="vsAiPaste" style="flex:1">Dán câu trả lời</button></div>
+        <textarea class="ta" id="vsAiIn" rows="3" placeholder="Hoặc dán tay câu trả lời của Claude vào đây" spellcheck="false" style="margin-top:10px"></textarea>
+        <div class="row"><button class="btn btnj" id="vsAiApply" style="flex:1">Dùng bản dịch này</button></div>
+        <div class="note" id="vsAiNote" role="status"></div>
+      </div>
+      <div class="row"><button class="btn btns" id="vsAgain" style="flex:1">Dịch lại bằng máy theo từ vựng mới (giữ dòng đã sửa)</button></div>
       <input type="search" id="vsFind" placeholder="Tìm trong các dòng" aria-label="Tìm trong các dòng" hidden style="margin-top:14px">
       <h2 id="vsSubsH">Phụ đề lời nói</h2>
       <div id="vsSubs"></div>
@@ -1232,6 +1254,9 @@ main.wxmode .dsrc{color:var(--k-mute);background:none;border-color:var(--k-line)
 <script src="ocrpic.js"></script>
 <script src="wclock.js"></script>
 <script src="app.js"></script>
+<script src="vsub-names.js"></script>
+<script src="vsub-vocab.js"></script>
+<script src="vsub-pinyin.js"></script>
 <script src="vsub.js"></script>
 <script src="wxq/vi.js"></script>
 <script src="wxq/s2changes.js"></script>

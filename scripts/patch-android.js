@@ -26,10 +26,13 @@ const queries = `    <queries>
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
+        <package android:name="com.anthropic.claude" />
     </queries>`;
 if (!xml.includes('android.speech.RecognitionService')) {
   xml = xml.replace('</manifest>', `${queries}\n</manifest>`);
 }
+// "Dịch bằng Claude" opens the Claude app when it is installed (Android 11+ needs it named to see it)
+if (!xml.includes('com.anthropic.claude')) xml = xml.replace('</queries>', '    <package android:name="com.anthropic.claude" />\n    </queries>');
 
 
 const svc = '<service android:name=".VideoSubService" android:exported="false" android:foregroundServiceType="microphone|dataSync|mediaProcessing" />';
@@ -45,6 +48,7 @@ fs.copyFileSync('native/MainActivity.java', javaDir + '/MainActivity.java');
 fs.copyFileSync('native/OcrPlugin.java', javaDir + '/OcrPlugin.java');
 fs.copyFileSync('native/VideoSubPlugin.java', javaDir + '/VideoSubPlugin.java');
 fs.copyFileSync('native/VideoSubService.java', javaDir + '/VideoSubService.java');
+fs.copyFileSync('native/OfflineAsr.java', javaDir + '/OfflineAsr.java');
 console.log('Copied MainActivity, OcrPlugin, VideoSubPlugin');
 
 // Text reading models bundled in the app (work without Google services), and one APK per processor type
@@ -54,6 +58,13 @@ let g = fs.readFileSync(gradle, 'utf8');
 if (!g.includes('text-recognition-chinese')) {
   g += `
 android {
+    // the listening library: only the parts it uses, packed (the APK stays small to download)
+    packagingOptions {
+        jniLibs {
+            useLegacyPackaging true
+            excludes += ['**/libsherpa-onnx-c-api.so', '**/libsherpa-onnx-cxx-api.so']
+        }
+    }
     splits {
         abi {
             enable true
@@ -72,6 +83,9 @@ dependencies {
     implementation 'androidx.media3:media3-transformer:1.9.0'
     implementation 'androidx.media3:media3-effect:1.9.0'
     implementation 'androidx.media3:media3-common:1.9.0'
+    // video translation: listening on the phone (sherpa-onnx; the .aar is put in app/libs by the build)
+    implementation files('libs/sherpa-onnx.aar')
+    implementation 'org.jetbrains.kotlin:kotlin-stdlib:2.1.21'
 }
 `;
   fs.writeFileSync(gradle, g);
