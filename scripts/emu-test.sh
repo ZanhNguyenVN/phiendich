@@ -44,7 +44,8 @@ echo "===== APP LOG TAIL ====="
 grep -iE "recognition service|phiendich|AndroidRuntime|FATAL|Capacitor/Console|crash|ANR" emu-full.txt | tail -60
 grep "VS-OUT" -r . --include=*.txt 2>/dev/null | head -3
 echo "===== VIDEO ====="
-grep -iE "VideoSub|Transformer|media3|SpeechRecognizer" emu-full.txt | tail -30
+grep -E " VSUB" emu-full.txt | tail -40
+grep -iE "Transformer|media3|SpeechRecognizer|RecognitionService" emu-full.txt | grep -v "Notifying listeners" | tail -20
 echo "===== CRASHES ====="
 if grep -q "FATAL EXCEPTION" emu-full.txt; then echo "APP-CRASH: FOUND"; grep -A 30 "FATAL EXCEPTION" emu-full.txt | grep "AndroidRuntime" | head -40; else echo "APP-CRASH: none"; fi
 echo "===== ERRORS ====="

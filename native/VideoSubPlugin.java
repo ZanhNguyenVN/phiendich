@@ -34,6 +34,7 @@ import android.speech.SpeechRecognizer;
 import android.text.Layout;
 import android.text.StaticLayout;
 import android.text.TextPaint;
+import android.util.Log;
 
 import androidx.activity.result.ActivityResult;
 import androidx.annotation.NonNull;
@@ -328,6 +329,8 @@ public class VideoSubPlugin extends Plugin {
                 short[] pcm = decode(path, maxSec);
                 if (pcm.length < 16000 / 2) { JSObject r = new JSObject(); r.put("segments", new JSArray()); r.put("note", "Video không có tiếng."); call.resolve(r); return; }
                 List<int[]> ps = new ArrayList<>(parts(pcm));
+                StringBuilder pl = new StringBuilder(); for (int[] r : ps) pl.append(r[0] / 16).append('-').append(r[1] / 16).append(' ');
+                Log.i("VSUB", "sound " + pcm.length / 16 + " ms, parts " + pl);
                 JSObject o = new JSObject(); o.put("i", 0); o.put("n", ps.size()); o.put("sec", pcm.length / 16000.0);
                 progress("listen", o);
                 main.post(() -> { listen = new Listen(call, pcm, ps, lang); listen.begin(); });
@@ -383,6 +386,7 @@ public class VideoSubPlugin extends Plugin {
         void useEngine(int e) {
             if (sr != null) { try { sr.destroy(); } catch (Exception ignored) {} sr = null; }
             engine = e;
+            Log.i("VSUB", "engine " + e);
             if (e == 0) sr = SpeechRecognizer.createOnDeviceSpeechRecognizer(getContext());
             else if (SpeechRecognizer.isRecognitionAvailable(getContext())) sr = SpeechRecognizer.createSpeechRecognizer(getContext());
             if (sr == null) { fail("Máy chưa có bộ nhận giọng nói dùng được."); return; }
@@ -494,10 +498,12 @@ public class VideoSubPlugin extends Plugin {
                 }
             }
 
-            @Override public void onSegmentResults(@NonNull Bundle b) { add(b); }
-            @Override public void onEndOfSegmentedSession() { partDone(this, text.toString(), null); }
-            @Override public void onResults(Bundle b) { add(b); partDone(this, text.toString(), null); }
+            private void log(String what) { Log.i("VSUB", what + " part " + from / 16 + "-" + to / 16 + " ms, written " + written / 16 + " ms, engine " + engine + ", text " + text); }
+            @Override public void onSegmentResults(@NonNull Bundle b) { add(b); log("segment"); }
+            @Override public void onEndOfSegmentedSession() { log("end of session"); partDone(this, text.toString(), null); }
+            @Override public void onResults(Bundle b) { add(b); log("results"); partDone(this, text.toString(), null); }
             @Override public void onError(int e) {
+                log("error " + e);
                 if (done) return;
                 if ((e == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED || e == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE) && engine == 0) { done = true; close(); useEngine(1); return; }
                 if (e == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) { close(); fail("Bộ nhận giọng cần quyền micro."); return; }
@@ -512,7 +518,7 @@ public class VideoSubPlugin extends Plugin {
             @Override public void onBeginningOfSpeech() { }
             @Override public void onRmsChanged(float v) { }
             @Override public void onBufferReceived(byte[] b) { }
-            @Override public void onEndOfSpeech() { }
+            @Override public void onEndOfSpeech() { log("end of speech"); }
             @Override public void onPartialResults(Bundle b) { }
             @Override public void onEvent(int t, Bundle b) { }
         }

@@ -30,7 +30,7 @@ def frame(t):
     return im
 
 def speech(path):
-    lines = [(0.8, '大家好，今天我们来看新赛季的阵容。'), (4.6, '周瑜这套阵容非常强势。')]
+    lines = [(0.5, '大家好，今天我们来看新赛季的阵容。'), (4.9, '周瑜这套阵容非常强势。')]
     es = shutil.which('espeak-ng') or shutil.which('espeak')
     rate = 16000
     out = [0] * (rate * SEC)
