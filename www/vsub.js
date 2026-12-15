@@ -359,23 +359,22 @@
       const x = Math.min(Math.max(cx0 - w / 2, 0.01 * W), 0.99 * W - w), y = Math.min(Math.max(cy0 - h / 2, 0.005 * H), 0.995 * H - h);
       return {x: x / W, y: y / H, w: w / W, h: h / H, fs: f / H, lines: ls.length, ls, cover: true};
     }
+    // everything else stays the size of the Chinese it covers, like a card printed in Vietnamese: letters about as tall
+    // as the Chinese, one line, the box a little bigger than the Chinese and at most about 1.5 times as wide; a longer
+    // translation gets smaller letters, and only when they would get too small, a second line
     const cover = !!(opt.cover != null ? opt.cover : b.cover), bw = b.w * W, bh = b.h * H, cx = (b.x + b.w / 2) * W, cy = (b.y + b.h / 2) * H;
-    const padR = cover ? 0.22 : 0.3, pad = f => f * padR;
-    const maxW = cover ? Math.min(0.94 * W, Math.max(bw * 1.5, bw + 3 * bh)) : 0.92 * W;
-    const minFs = cover ? Math.max(0.011 * H, Math.min(0.018 * H, bh * 0.42)) : 0.018 * H;
+    const padX = f => f * 0.22, top = Math.max(0.011 * H, bh * 0.8), floor = Math.max(0.011 * H, top * 0.55);
+    const maxW = Math.min(0.96 * W, Math.max(bw * 1.45, bw + 2.5 * bh));
     const wrap = (t, fs, mw) => { const ws = String(t).split(/\s+/).filter(Boolean), ls = []; let cur = ''; for (const w of ws) { const n = cur ? cur + ' ' + w : w; if (!cur || measure(n, fs) <= mw) cur = n; else { ls.push(cur); cur = w; } } if (cur) ls.push(cur); return ls.length ? ls : ['']; };
-    const top = Math.max(minFs, bh * (cover ? 0.74 : 0.68));
-    let fs = top, w, lines;
-    const at = f => { w = Math.max(bw + (cover ? 2 * pad(f) : 0), Math.min(maxW, measure(text, f) + 2 * pad(f))); lines = wrap(text, f, w - 2 * pad(f)); };
-    if (cover) {
-      const one = Math.min(top, (maxW - 2 * pad(top)) / Math.max(1, measure(text, 1)));
-      if (one >= top * 0.62 || one >= minFs * 1.4) { fs = Math.max(minFs, one); at(fs); if (lines.length > 1) { fs = Math.max(minFs, fs * 0.94); at(fs); } }
-      else { fs = Math.max(minFs, top * 0.8); at(fs); while (lines.length > 2 && fs > minFs) { fs = Math.max(minFs, fs * 0.9); at(fs); } }
-    } else {
-      at(fs);
-      while (lines.length > 2 && fs > minFs) { fs = Math.max(minFs, fs * 0.9); at(fs); }
+    let fs = Math.min(top, (maxW - 2 * padX(top)) / Math.max(1, measure(text, 1))), lines = [String(text)];
+    if (fs < floor) {
+      fs = Math.max(floor, top * 0.72);
+      lines = wrap(text, fs, maxW - 2 * padX(fs));
+      while (lines.length > 2 && fs > 0.011 * H) { fs = Math.max(0.011 * H, fs * 0.9); lines = wrap(text, fs, maxW - 2 * padX(fs)); }
     }
-    const h = Math.max(bh * (cover ? 1.3 : 1), lines.length * fs * 1.15 + pad(fs) * (cover ? 0.8 : 1.2));
+    const tw = Math.max(...lines.map(l => measure(l, fs)));
+    const w = Math.min(0.98 * W, Math.max(bw + 0.2 * bh, tw + 2 * padX(fs)));
+    const h = Math.max(bh * 1.15, lines.length * fs * 1.18 + 0.12 * fs);
     const x = Math.min(Math.max(cx - w / 2, 0.01 * W), 0.99 * W - w), y = Math.min(Math.max(cy - h / 2, 0.005 * H), 0.995 * H - h);
     return {x: x / W, y: y / H, w: w / W, h: h / H, fs: fs / H, lines: lines.length, ls: lines, cover};
   }
@@ -826,14 +825,14 @@
   const rr = (c, x, y, w, h, r) => { c.beginPath(); if (c.roundRect) c.roundRect(x, y, w, h, r); else c.rect(x, y, w, h); c.fill(); };
   function paintBox(c, x, CW, CH) {
     const f = boxAt(x), L = f.ls || [x._t];
-    const bx = f.x * CW, by = f.y * CH, bw = f.w * CW, bh = f.h * CH, pad = f.fs * CH * (f.cover ? 0.22 : 0.3);
+    const bx = f.x * CW, by = f.y * CH, bw = f.w * CW, bh = f.h * CH, pad = f.fs * CH * 0.22;
     let fs = f.fs * CH;
     c.font = FONT(fs);
     const widest = Math.max(...L.map(l => c.measureText(l).width));
     if (widest > bw - 2 * pad && widest > 0) { fs *= (bw - 2 * pad) / widest; c.font = FONT(fs); }
     const co = colorsOf(x);
-    c.fillStyle = f.cover ? co.bg : 'rgba(12,14,22,.94)';
-    rr(c, bx, by, bw, bh, fs * (f.cover ? 0.12 : 0.18));
+    c.fillStyle = f.cover ? co.bg : 'rgba(12,14,22,.86)';
+    rr(c, bx, by, bw, bh, fs * 0.14);
     c.fillStyle = f.cover ? co.fg : '#ffffff';
     c.textAlign = 'center'; c.textBaseline = 'alphabetic';
     const m = c.measureText('Hg'), asc = m.fontBoundingBoxAscent || fs * 0.93, desc = m.fontBoundingBoxDescent || fs * 0.24;
@@ -894,7 +893,7 @@
     V.busy = true; show('vsBusy', true); show('vsDone', false); stage('Đang làm video…', 0);
     try { $('vsVideo').pause(); } catch (e) { }
     try {
-      V.out = await VS.render({path: V.info.path, subs, boxes, style: {size: V.size, pos: V.pos, alpha: 0.94, quality: $('vsQuality').value, look: V.look, font: V.font}});
+      V.out = await VS.render({path: V.info.path, subs, boxes, style: {size: V.size, pos: V.pos, alpha: 0.86, quality: $('vsQuality').value, look: V.look, font: V.font}});
       $('vsDoneTx').textContent = `Đã lưu video mới vào thư viện của máy (${V.out.where}), tên ${V.out.name}. Mở TikTok rồi chọn video này để đăng.`;
       show('vsDone', true);
       $('vsDone').scrollIntoView({block: 'nearest'});

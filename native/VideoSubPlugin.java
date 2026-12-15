@@ -1000,14 +1000,14 @@ public class VideoSubPlugin extends Plugin {
             if (x.fs > 0 && x.lines != null && x.lines.length > 0) {
                 // the lines as the app laid them out (the preview showed the same), each centred in the box
                 RectF r = new RectF(x.x * W, x.y * H, (x.x + x.w) * W, (x.y + x.h) * H);
-                float ts = x.fs * H, pad = ts * (x.cover ? 0.22f : 0.3f);
+                float ts = x.fs * H, pad = ts * 0.22f;
                 boxFill.setTextSize(ts);
                 float widest = 0; for (String l : x.lines) widest = Math.max(widest, boxFill.measureText(l));
                 if (widest > r.width() - 2 * pad && widest > 0) { ts *= (r.width() - 2 * pad) / widest; boxFill.setTextSize(ts); }
                 Paint bp = bgPaint;
                 if (x.cover) { bp = new Paint(Paint.ANTI_ALIAS_FLAG); bp.setColor(0xff000000 | x.bg); boxFill.setColor(0xff000000 | x.fg); }
                 else boxFill.setColor(Color.WHITE);
-                c.drawRoundRect(r, ts * (x.cover ? 0.12f : 0.18f), ts * (x.cover ? 0.12f : 0.18f), bp);
+                c.drawRoundRect(r, ts * 0.14f, ts * 0.14f, bp);
                 Paint.FontMetrics fm = boxFill.getFontMetrics();
                 float lh = ts * 1.15f, top = r.top + (r.height() - lh * x.lines.length) / 2f;
                 boxFill.setTextAlign(Paint.Align.CENTER);

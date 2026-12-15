@@ -241,7 +241,9 @@ const VSUB = window.VSUB;
   }
   const m = (t, px) => t.length * px * 0.55;
   const fb = VSUB.fitBox({x: 0.4, y: 0.5, w: 0.2, h: 0.04}, 'Đề xuất đội hình Chu Du', 720, 1280, m);
-  eq('a short box widens around its centre so the longer Vietnamese fits on one line', [fb.lines, fb.w > 0.2, Math.abs(fb.x + fb.w / 2 - 0.5) < 0.001, fb.fs > 0.02], [1, true, true, true]);
+  eq('a box stays compact: about the size of the Chinese, at most 1.5 times wider, centred on it', [fb.w > 0.2, fb.w <= 0.2 * 1.5 + 0.02, Math.abs(fb.x + fb.w / 2 - 0.5) < 0.001, fb.lines <= 2, fb.h < 0.04 * 2.2], [true, true, true, true, true]);
+  const fsh = VSUB.fitBox({x: 0.4, y: 0.5, w: 0.2, h: 0.04}, 'Chu Du', 720, 1280, m);
+  eq('a short translation keeps letters as tall as the Chinese, one line, no big box', [fsh.lines, Math.abs(fsh.fs - 0.032) < 0.001, fsh.w <= 0.22, fsh.h <= 0.04 * 1.2], [1, true, true, true]);
   const fl = VSUB.fitBox({x: 0.05, y: 0.1, w: 0.9, h: 0.05}, 'Đây là một câu rất dài cần phải xuống dòng vì không thể nằm trên một dòng duy nhất được nữa đâu', 720, 1280, m);
   eq('a long text wraps to at most 2 lines and stays inside the frame', [fl.lines <= 2, fl.x >= 0.019, fl.x + fl.w <= 0.981, fl.y + fl.h <= 0.991], [true, true, true, true]);
   const fc = VSUB.fitBox({x: 0.4, y: 0.5, w: 0.08, h: 0.02, cover: true}, 'Vương Chiêu Quân', 960, 720, m);
