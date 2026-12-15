@@ -290,7 +290,7 @@
     if (!force && key === lastKey) return;
     lastKey = key;
     const W = box.clientWidth, Hh = box.clientHeight, side = Math.min(W, Hh);
-    L.innerHTML = bx.map(x => { const f = boxAt(x), px = f.fs * Hh; return `<div class="vsbx" style="left:${f.x * 100}%;top:${f.y * 100}%;width:${f.w * 100}%;height:${f.h * 100}%;font-size:${px.toFixed(1)}px;padding:0 ${(px * 0.3).toFixed(1)}px;border-radius:${(px * 0.18).toFixed(1)}px">${H(x._t)}</div>`; }).join('')
+    L.innerHTML = bx.map(x => { const f = boxAt(x), px = f.fs * Hh; return `<div class="vsbx" style="left:${f.x * 100}%;top:${f.y * 100}%;width:${f.w * 100}%;height:${f.h * 100}%;font-size:${px.toFixed(1)}px;padding:0 ${(px * 0.3).toFixed(1)}px;border-radius:${(px * 0.18).toFixed(1)}px${f.lines === 1 ? ';white-space:nowrap' : ''}">${H(x._t)}</div>`; }).join('')
       + subs.map(x => `<div class="vssb" style="top:${V.pos * 100}%;font-size:${(side * 0.052 * V.size).toFixed(1)}px">${H(safeText(x.vi, R))}</div>`).join('');
   }
   const tick = () => { drawLayer(); raf = $('vsVideo').paused ? 0 : requestAnimationFrame(tick); };

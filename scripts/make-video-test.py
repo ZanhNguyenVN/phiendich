@@ -3,7 +3,7 @@
 import glob, shutil, subprocess, sys, os, wave, struct, math
 from PIL import Image, ImageDraw, ImageFont
 
-W, H, FPS, SEC = 720, 1280, 30, 8
+W, H, FPS, SEC = 720, 1280, 30, 11
 
 def font(size):
     for f in glob.glob('/usr/share/fonts/**/NotoSansCJK-Bold.ttc', recursive=True) + glob.glob('/usr/share/fonts/**/NotoSansCJK-Regular.ttc', recursive=True):
@@ -30,11 +30,12 @@ def frame(t):
     return im
 
 def speech(path):
-    lines = [(0.5, '大家好，今天我们来看新赛季的阵容。'), (4.9, '周瑜这套阵容非常强势。')]
+    lines = ['大家好，今天我们来看新赛季的阵容。', '周瑜这套阵容非常强势。']   # one after the other, 0.8 s apart
     es = shutil.which('espeak-ng') or shutil.which('espeak')
     rate = 16000
     out = [0] * (rate * SEC)
-    for start, text in lines:
+    start = 0.5
+    for text in lines:
         if es:
             tmp = 'vs-tmp.wav'
             subprocess.run([es, '-v', 'cmn', '-s', '150', '-w', tmp, text], check=True)
@@ -51,6 +52,8 @@ def speech(path):
         for i, v in enumerate(res):
             if o + i < len(out):
                 out[o + i] = max(-32768, min(32767, out[o + i] + v))
+        print('sentence at %.2f s, %.2f s long' % (start, len(res) / rate))
+        start += len(res) / rate + 0.8
     with wave.open(path, 'w') as w:
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(rate)
         w.writeframes(struct.pack('<%dh' % len(out), *out))

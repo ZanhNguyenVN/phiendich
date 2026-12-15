@@ -352,7 +352,7 @@ public class VideoSubPlugin extends Plugin {
             it.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
             it.putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang);
             it.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
-            it.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false);
+            it.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
             return it;
         }
 
@@ -449,7 +449,8 @@ public class VideoSubPlugin extends Plugin {
         /** One spoken part: a pipe carries its samples to the recognizer. */
         private class Part implements RecognitionListener {
             final int from, to; ParcelFileDescriptor[] pipe; final StringBuilder text = new StringBuilder(); volatile boolean done = false; volatile int written;
-            final Runnable timeout = () -> { if (!done) { try { sr.cancel(); } catch (Exception ignored) {} partDone(this, text.toString(), "hết giờ"); } };
+            String partial = "";   // words heard but not yet given as a final result: kept if the session ends first
+            final Runnable timeout = () -> { if (!done) { try { sr.cancel(); } catch (Exception ignored) {} partDone(this, all(), "hết giờ"); } };
             Part(int[] r) { from = r[0]; to = r[1]; written = r[0]; }
 
             void start() {
@@ -478,10 +479,10 @@ public class VideoSubPlugin extends Plugin {
                             if (due > now) { try { Thread.sleep((due - now) / 1000000, (int) ((due - now) % 1000000)); } catch (InterruptedException e) { return; } }
                         }
                         Arrays.fill(b, (byte) 0);
-                        for (int k = 0; k < 8; k++) os.write(b); // 0.8 s of quiet so the last word is heard
+                        for (int k = 0; k < 20 && !done; k++) { os.write(b); try { Thread.sleep(60); } catch (InterruptedException e) { return; } } // 2 s of quiet so the last sentence is finished
                     } catch (IOException ignored) { }
                 });
-                main.postDelayed(timeout, (to - from) / 16 * 2L + 15000);
+                main.postDelayed(timeout, (to - from) / 16 * 2L + 18000);
             }
 
             void close() {
@@ -490,18 +491,19 @@ public class VideoSubPlugin extends Plugin {
             }
 
             private void add(Bundle b) {
+                partial = "";
                 if (b == null) return;
                 ArrayList<String> r = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
-                if (r != null && !r.isEmpty() && r.get(0) != null && !r.get(0).trim().isEmpty()) {
-                    if (text.length() > 0 && !lang.startsWith("zh")) text.append(' ');
-                    text.append(r.get(0).trim());
-                }
+                if (r != null && !r.isEmpty() && r.get(0) != null && !r.get(0).trim().isEmpty()) append(r.get(0).trim());
             }
+            private void append(String t) { if (text.length() > 0 && !lang.startsWith("zh")) text.append(' '); else if (text.length() > 0) text.append('，'); text.append(t); }
+            /** at the end of a session, words still waiting for their final result are kept */
+            private String all() { if (!partial.trim().isEmpty()) { append(partial.trim()); partial = ""; } return text.toString(); }
 
             private void log(String what) { Log.i("VSUB", what + " part " + from / 16 + "-" + to / 16 + " ms, written " + written / 16 + " ms, engine " + engine + ", text " + text); }
             @Override public void onSegmentResults(@NonNull Bundle b) { add(b); log("segment"); }
-            @Override public void onEndOfSegmentedSession() { log("end of session"); partDone(this, text.toString(), null); }
-            @Override public void onResults(Bundle b) { add(b); log("results"); partDone(this, text.toString(), null); }
+            @Override public void onEndOfSegmentedSession() { log("end of session, waiting: " + partial); partDone(this, all(), null); }
+            @Override public void onResults(Bundle b) { add(b); log("results"); partDone(this, all(), null); }
             @Override public void onError(int e) {
                 log("error " + e);
                 if (done) return;
@@ -511,15 +513,18 @@ public class VideoSubPlugin extends Plugin {
                     if (e == SpeechRecognizer.ERROR_SERVER_DISCONNECTED || e == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) { try { useEngineQuiet(); } catch (Exception ignored) {} }
                     retry(this, 900); return;
                 }
-                if (e == SpeechRecognizer.ERROR_NO_MATCH || e == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) { partDone(this, text.toString(), null); return; }
-                partDone(this, text.toString(), "lỗi " + e);
+                if (e == SpeechRecognizer.ERROR_NO_MATCH || e == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) { partDone(this, all(), null); return; }
+                partDone(this, all(), "lỗi " + e);
             }
             @Override public void onReadyForSpeech(Bundle b) { }
             @Override public void onBeginningOfSpeech() { }
             @Override public void onRmsChanged(float v) { }
             @Override public void onBufferReceived(byte[] b) { }
             @Override public void onEndOfSpeech() { log("end of speech"); }
-            @Override public void onPartialResults(Bundle b) { }
+            @Override public void onPartialResults(Bundle b) {
+                ArrayList<String> r = b == null ? null : b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                if (r != null && !r.isEmpty() && r.get(0) != null) partial = r.get(0);
+            }
             @Override public void onEvent(int t, Bundle b) { }
         }
 
