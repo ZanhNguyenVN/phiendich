@@ -675,6 +675,7 @@
         const before = V.subs.length;
         V.subs = dropSpoken(V.subs, V.boxes);
         const nsub = V.boxes.filter(b => b.sub).length;
+        V.pos = Math.max(0.15, Math.min(0.9, band.y));   // the other subtitles go where the video's own subtitles are
         notes.push(`Video có sẵn phụ đề tiếng Trung (${nsub} dòng): app dịch đúng phụ đề đó và phủ lên chỗ chữ Trung${before > V.subs.length ? `, bỏ ${before - V.subs.length} câu nghe được vì trùng với phụ đề có sẵn` : ''}.`);
       }
       const all = V.subs.map(x => x.src).concat(V.boxes.map(x => x.src));
