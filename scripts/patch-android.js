@@ -34,7 +34,8 @@ const javaDir = 'android/app/src/main/java/vn/zanh/phiendich';
 fs.mkdirSync(javaDir, {recursive: true});
 fs.copyFileSync('native/MainActivity.java', javaDir + '/MainActivity.java');
 fs.copyFileSync('native/OcrPlugin.java', javaDir + '/OcrPlugin.java');
-console.log('Copied MainActivity, OcrPlugin');
+fs.copyFileSync('native/VideoSubPlugin.java', javaDir + '/VideoSubPlugin.java');
+console.log('Copied MainActivity, OcrPlugin, VideoSubPlugin');
 
 // Text reading models bundled in the app (work without Google services), and one APK per processor type
 // so the phone APK carries only the ARM 64-bit models: arm64-v8a for phones, x86_64 for the test emulator.
@@ -57,6 +58,10 @@ dependencies {
     implementation 'com.google.mlkit:text-recognition-chinese:16.0.1'
     implementation 'com.google.mlkit:text-recognition-japanese:16.0.1'
     implementation 'com.google.mlkit:text-recognition-korean:16.0.1'
+    // video translation: draws the Vietnamese text into a new video
+    implementation 'androidx.media3:media3-transformer:1.9.0'
+    implementation 'androidx.media3:media3-effect:1.9.0'
+    implementation 'androidx.media3:media3-common:1.9.0'
 }
 `;
   fs.writeFileSync(gradle, g);
