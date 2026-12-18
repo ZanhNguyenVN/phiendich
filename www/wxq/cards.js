@@ -347,6 +347,8 @@ function lordView(l) {
    A GitHub job compares the official files twice a day and writes data/official/changes.json; the app reads it. */
 const NEWS_HOSTS = ['https://raw.githubusercontent.com/ZanhNguyenVN/phiendich/main/data/official/', 'https://cdn.jsdelivr.net/gh/ZanhNguyenVN/phiendich@main/data/official/'];
 let NEWS = LS('wxNews') || null, newsBusy = false, newsErr = '';
+/* the game's update notes, summed up in Vietnamese by hand (data/official/notes.json): a new note needs no app update */
+let NOTES = LS('wxNotes') || null;
 async function newsRefresh(force) {
   if (newsBusy || (!force && NEWS && Date.now() - NEWS.t < 3 * 3600e3)) return;
   newsBusy = true; newsErr = '';
@@ -358,6 +360,15 @@ async function newsRefresh(force) {
       if (!d || !Array.isArray(d.log)) throw new Error('sai dạng');
       NEWS = {t: Date.now(), d}; LS('wxNews', NEWS); break;
     } catch (e) { newsErr = (e && e.message) || String(e); }
+  }
+  for (const h of NEWS_HOSTS) {
+    try {
+      const r = await fetch(h + 'notes.json?t=' + Math.floor(Date.now() / 600e3), {cache: 'no-store'});
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const d = await r.json();
+      if (!d || !Array.isArray(d.notes)) throw new Error('sai dạng');
+      NOTES = {t: Date.now(), d}; LS('wxNotes', NOTES); break;
+    } catch (e) { /* the notes are extra: the card changes still show without them */ }
   }
   newsBusy = false;
   if (NEWS && NEWS.t > Date.now() - 5e3) newsErr = '';
@@ -392,6 +403,17 @@ const dmy = s => { const [y, m, d] = String(s).split('-'); return `${d}/${m}/${y
 function newsView() {
   let h = `<div class="wxd"><div class="wxd-hd"><h2 id="wxTitle">Mới cập nhật</h2><div class="wxd-meta">Những gì game vừa chỉnh trong dữ liệu chính thức: tướng, kỳ thủ, thiên phú, trang bị, bài hiệu ứng. Kiểm tra 2 lần mỗi ngày${NEWS && NEWS.d.since ? `, bắt đầu từ ${dmy(NEWS.d.since)}` : ''}.</div></div>`;
   if (!NEWS) return h + (newsBusy ? '<div class="wxempty"><span class="wxspin"></span> Đang tải…</div>' : `<div class="wxempty">Chưa tải được danh sách thay đổi${newsErr ? ' (' + esc(newsErr) + ')' : ''}. Cần mạng.<br><button class="wxlink" data-newsre>Thử lại</button></div>`) + '</div>';
+  const NL = (NOTES && NOTES.d.notes) || [];
+  if (NL.length) {
+    h += `<section class="wxbox nwnotes"><h3>Thông báo cập nhật của game</h3><p class="wxnote" style="margin:0 0 8px">Tóm tắt bằng tiếng Việt từ thông báo chính thức, bấm để mở. Nguồn ghi ở cuối mỗi mục.</p>`;
+    NL.forEach((n, i) => {
+      h += `<details class="nwnote"${i ? '' : ' open'}><summary><b>${esc(n.title)}</b><small>${dmy(n.at)}${n.sub ? ' · ' + esc(n.sub) : ''}</small></summary>`;
+      for (const [g, items] of n.groups || []) h += `<h4 class="luh4">${esc(g)}</h4><ul class="nwul">${(items || []).map(t => `<li>${esc(t)}</li>`).join('')}</ul>`;
+      if (n.src && n.src.length) h += `<p class="wxnote nwsrc">Nguồn: ${n.src.map(([t, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`).join(', ')}</p>`;
+      h += '</details>';
+    });
+    h += '</section><h3 class="nwh3">Thẻ bài đổi trong dữ liệu chính thức</h3>';
+  }
   const L = NEWS.d.log || [];
   if (!L.length) h += `<div class="wxempty">Chưa có thay đổi nào kể từ ${dmy(NEWS.d.since)}. Khi game chỉnh thẻ nào, thẻ đó sẽ hiện ở đây kèm số cũ và số mới.</div>`;
   for (const e of L) {
