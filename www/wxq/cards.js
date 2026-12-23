@@ -370,11 +370,12 @@ function guidesBox() {
   if (!GUIDES || !GUIDES.d) return '';
   const d = GUIDES.d, li = a => `<ul class="nwul">${a.map(t => `<li>${esc(t)}</li>`).join('')}</ul>`;
   const src = a => a && a.length ? `<p class="wxnote nwsrc">Nguồn: ${a.map(([t, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`).join(', ')}</p>` : '';
-  let h = `<section class="wxbox gdbox"><h3>Đội hình mới mùa S2 <em>${dmy(d.at)}</em></h3><p class="wxnote" style="margin:0 0 6px">${esc(d.intro || '')}</p>`;
+  let h = `<section class="wxbox gdbox"><h3>${esc(d.title || 'Đội hình mới mùa S2')} <em>${dmy(d.at)}</em></h3><p class="wxnote" style="margin:0 0 6px">${esc(d.intro || '')}</p>`;
   for (const g of d.lineups || []) {
     const lords = (g.lord || []).map(n => `<span class="gdlord">${lordImg(n, 'wxhp')}${esc(vn(n))}</span>`).join('');
     h += `<details class="nwnote gdl"><summary><b>${esc(g.n)}</b><small>${esc(g.zh || '')}${(g.tags || []).length ? ' · ' + g.tags.map(esc).join(' · ') : ''}</small><span class="gdhs">${(g.heroes || []).map(n => heroImg(n, 'wxhp')).join('')}${(g.flex || []).length ? `<i>+${g.flex.length}</i>` : ''}</span></summary>`;
     h += `<div class="gdnm">${lords ? `<div class="gdlords"><small>Kỳ thủ</small>${lords}</div>` : ''}<div><small>Tướng</small>${(g.heroes || []).map(n => esc(vn(n))).join(', ')}${(g.flex || []).length ? `; thêm tùy trận: ${g.flex.map(n => esc(vn(n))).join(', ')}` : ''}</div></div>`;
+    if (g.code) h += codeBox(g.code, 'Mã đội hình nhập vào game', g.by ? ` · bài của ${esc(g.by)}${g.at ? ', ' + dmy(g.at) : ''}` : '');
     if ((g.how || []).length) h += `<h4 class="luh4">Cách chơi</h4>` + li(g.how);
     if ((g.gear || []).length) h += `<h4 class="luh4">Đồ và thiên phú</h4>` + li(g.gear);
     if ((g.warn || []).length) h += `<h4 class="luh4">Cần lưu ý</h4>` + li(g.warn);
@@ -386,7 +387,7 @@ function guidesBox() {
   }
   const a = d.also;
   if (a && (a.items || []).length) {
-    h += `<details class="nwnote gdl"><summary><b>${esc(a.title)}</b><small>${esc(a.note || '')}</small></summary><ul class="nwul gdof">${a.items.map(([l, t, u]) => `<li>${l ? lordImg(l, 'wxhp') : ''}<span>${esc(t)}${u ? ` · <a href="${esc(u)}" target="_blank" rel="noopener">xem</a>` : ''}</span></li>`).join('')}</ul></details>`;
+    h += `<details class="nwnote gdl"><summary><b>${esc(a.title)}</b><small>${esc(a.note || '')}</small></summary><ul class="nwul gdof">${a.items.map(([l, t, u, c]) => `<li>${l ? lordImg(l, 'wxhp') : ''}<span>${esc(t)}${u ? ` · <a href="${esc(u)}" target="_blank" rel="noopener">xem</a>` : ''}</span>${c ? `<button class="wxlink" data-copy="${esc(c)}" aria-label="Sao chép mã ${esc(c)}">Chép mã</button>` : ''}</li>`).join('')}</ul></details>`;
   }
   return h + '</section>';
 }
@@ -894,6 +895,8 @@ function rankView() {
   h += box('', body) + `<p class="wxnote" style="margin-top:12px">Thanh là phần trăm số trận (trong ${LU.L.length} đội) có ${what} đó. Chênh hạng so với hạng trung bình của chính đội dùng nó: ô xanh là giúp đội về hạng cao hơn. DataWXQ chỉ ghi khoảng 14 lá dùng nhiều nhất của mỗi đội nên lá ít dùng có thể bị thiếu bớt trận.</p>` + srcNote();
   return h + '</div>';
 }
+/* the newest game version (data/official/notes.json, built-in fallback) that came out after the saved numbers */
+const luNewer = () => { const v = ((NOTES && NOTES.d.notes) || []).filter(n => /v\d+\.\d+/.test(n.title)).concat([{at: '2026-12-17', title: 'Bản cập nhật v2.1.1'}]).sort((a, b) => a.at < b.at ? 1 : -1)[0]; return v.at > LU.at ? v : null; };
 function luOverview() {
   const m = luMet(), f = FL('D'), l = luList(), hs = luHs(), vw = f.vw === 'list' ? 'list' : 'card';
   const best = LU.L.slice().sort((a, b) => a.avg - b.avg)[0], pop = LU.L.slice().sort((a, b) => b.pick - a.pick)[0], win = LU.L.slice().sort((a, b) => b.top1 - a.top1)[0];
@@ -902,7 +905,10 @@ function luOverview() {
   const nAll = LU.L.length + LU.E.filter(o => o.base == null).length, sc = luScope();
   let h = `<div class="wxd"><div class="wxd-hd"><h2 id="wxTitle">Đội hình Mùa 2</h2><div class="wxd-meta">${LU.L.length} đội phổ biến · ${LU.E.length} đội theo kỳ thủ · ${LU.days} ngày đến ${LU.at.split('-').reverse().slice(0, 2).join('/')}</div></div>`;
   h += guidesBox();
-  h += `<h3 class="nwh3">Bảng số liệu (bản ${LU.at.split('-').reverse().join('/')})</h3>`;
+  h += `<h3 class="nwh3">Bảng số liệu (bản ${dmy(LU.at)})</h3>`;
+  /* the table is a saved copy: when the game has been updated since, say so and point to the live page */
+  const upd = luNewer();
+  if (upd) h += `<p class="wxnote luold">Bảng này lấy trước ${esc(upd.title.replace(/^Bản/, 'bản'))} (${dmy(upd.at)}) nên có thể không còn đúng. <a href="${esc(LU.url)}" target="_blank" rel="noopener">Xem số liệu mới trên DataWXQ</a></p>`;
   h += `<div class="luhis">${tile(best, 'Hạng TB tốt nhất', nf(best.avg, 2))}${tile(pop, 'Được chọn nhiều nhất', pc(pop.pick))}${tile(win, 'Về nhất nhiều nhất', pc(win.top1))}</div>`;
   const scNote = sc === 'k' ? `Số liệu chỉ tính các trận dùng ${esc(vn(f.k))}.` : sc === 'all' ? `Đội phổ biến tính mọi kỳ thủ; đội theo kỳ thủ tính riêng kỳ thủ đó, từ ${luMin().toLocaleString('vi-VN')} trận.` : `Mỗi đội ít nhất 1% số trận, tính mọi kỳ thủ. Chạm vào đội để xem chi tiết.`;
   const banNote = f.b ? ` Đang ẩn đội có tướng phe ${esc(viName(f.b))}; số liệu vẫn là số liệu chung.` : '';
@@ -1321,6 +1327,6 @@ window.WXQ_names = () => {
   (d.L || []).forEach(l => { put(l.n); (l.sec || []).forEach(s => (s.c || []).forEach(c => put(c.n))); });
   return out;
 };
-window.WXQ = {lu: LU, luList, talentFac, tcls, FACS, load, boot, onShow: () => { syncMode(); if (!$('gmCards').hidden && $('v-gm').classList.contains('on')) boot(); }, open: window.WXQ_open, pick: openPick, select, get data() { return D; }, get state() { return st; }, slim, clean, hash};
+window.WXQ = {lu: LU, luList, luNewer, talentFac, tcls, FACS, load, boot, onShow: () => { syncMode(); if (!$('gmCards').hidden && $('v-gm').classList.contains('on')) boot(); }, open: window.WXQ_open, pick: openPick, select, get data() { return D; }, get state() { return st; }, slim, clean, hash};
 init();
 })();

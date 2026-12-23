@@ -140,6 +140,12 @@ eq('tilted sticker angle about -8 degrees', Math.round(B[2].a * 180 / Math.PI), 
   Object.values(LU.DT).forEach(d => addRec(Object.assign({t: '', h: []}, d)));
   Object.values(LU.KN).forEach(k => (k[1].match(/\[\[([^\]]+)\]\]|\{\{([^}]+)\}\}/g) || []).forEach(m => add(m.slice(2, -2))));
   eq('every name in lineups, their tabs, notes and hero numbers has Vietnamese', [...luNames].filter(n => !vi(n)), []);
+  // data/guides.json: every hero and lord is in the official card data (so its picture shows) and has Vietnamese
+  const GD = require('../data/guides.json'), off = new Set(Object.values(require('../data/official/last.json')).map(c => c.n));
+  eq('guide names are official and have Vietnamese', GD.lineups.flatMap(g => [...g.lord, ...g.heroes, ...(g.flex || [])].filter(n => !off.has(n) || !vi(n)).map(n => g.id + ':' + n)).concat(GD.also.items.filter(i => i[0] && !off.has(i[0])).map(i => i[0])), []);
+  eq('guides have steps, a source and a clean code', GD.lineups.filter(g => !g.how.length || !g.src.length || (g.code && !/^\d{5,}$/.test(g.code))).map(g => g.id).concat(GD.also.items.filter(i => i[3] && !/^\d{5,}$/.test(i[3])).map(i => i[1])), []);
+  eq('guide texts have no Chinese left', GD.lineups.flatMap(g => [...g.how, ...(g.gear || []), ...(g.warn || [])]).filter(t => /[一-鿿]/.test(t)), []);
+  eq('saved numbers older than a game update are flagged', [X.luNewer() && X.luNewer().at > LU.at], [true]);
   const allRec = LU.L.concat(Object.values(LU.DT));
   eq('reference boards sit on the 7 x 4 grid, one hero per cell', allRec.every(o => o.bd.every(b => b.length && b.every(c => c[0] >= 0 && c[0] < 7 && c[1] >= 0 && c[1] < 4) && new Set(b.map(c => c[0] + ':' + c[1])).size === b.length)), true);
   eq('auctions are numbered from 1 at later and later rounds', allRec.every(o => o.au.every((a, i) => a[0] === i + 1 && (!i || o.au[i - 1][1] < a[1]))), true);

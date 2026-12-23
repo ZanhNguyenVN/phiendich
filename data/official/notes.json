@@ -1,62 +1,157 @@
 {
   "notes": [
     {
+      "at": "2026-12-22",
+      "title": "Sắp chỉnh và đang thử (chưa lên bản chính thức)",
+      "sub": "Hỏi đáp của nhà phát hành và máy chủ thử nghiệm",
+      "groups": [
+        [
+          "Dự kiến trong tuần này",
+          [
+            "Tam Phân bị giảm: thiên phú Mãnh Hổ Lôi Đài (擂台猛虎) bớt sức mạnh cả đội ở đầu trận, Cẩm Nang Diệu Kế (锦囊妙计) đều tay hơn và hạ trần sức mạnh. Điêu Thuyền cũng được chỉnh.",
+            "Doanh Luật: một phần chỉnh giảm lên bản chính thức thứ Năm 24/12.",
+            "Tang Khải: bản giảm mới đang thử, có thể lên bản chính thức thứ Năm nếu thử ổn.",
+            "Kiều Tịch: thay đổi đã thử xong sẽ lên dần từng phần, chưa có ngày cụ thể."
+          ]
+        ],
+        [
+          "Kỳ thủ ở máy chủ thử",
+          [
+            "Kỳ thủ mới 七号 (Số 7): bắt đầu với 1 thẻ đồ chơi và 2 điểm vui. Thắng +2, thua −2; cứ 2 vòng lấy 1 thẻ đồ chơi theo điểm vui. Cứ 5 vòng được bí kỹ chọn 1 trong 2 thẻ đồ chơi quý, thắng thì tới nhanh hơn.",
+            "Ngọc Hoàn: chọn một trong hai dạng ngay đầu trận. Dạng cũ là \"sáng tác\". Dạng mới \"diễn tấu\" lần lượt cho 1 tướng ngẫu nhiên, 2 lượt làm mới miễn phí, rồi cộng cấp bằng số vòng cho 2 tướng.",
+            "Thái Ất: trứng màu tăng cấp cả đội từ +40 lên +50; để dành nhiều xu thì thưởng tốt hơn trước.",
+            "A Ly: tướng cầm dù bị thay ra giữ 35% cấp cho tướng kế (trước 25%), nhưng bán đi thì còn 65% (trước 75%)."
+          ]
+        ],
+        [
+          "Tướng ở máy chủ thử",
+          [
+            "Tang Khải: thắng trận nhận năng lượng hoặc tướng Thoáng Qua tùy cấp kỳ thủ; kỳ thủ cấp 1 chỉ nhận năng lượng.",
+            "Na Tra: đòn đánh thường gắn thêm 1 lớp thiêu đốt.",
+            "Chu Du: hồi máu mỗi giây trong vùng lửa giảm từ 2,5% xuống 1,5% máu tối đa; ở cấp 100 từ 6% xuống 2%.",
+            "Lý Tín cấp 100: sau cú nhảy chém được khiên vĩnh viễn theo máu còn lại, từ 20% tới 120% máu tối đa.",
+            "Tề Thiên Đại Thánh cấp 100: không bị khống chế khi ra đòn, giảm 30% sát thương nhận vào lúc tụ lực."
+          ]
+        ],
+        [
+          "Chế độ mới ở máy chủ thử",
+          [
+            "冠军擂台 (Võ đài quán quân): lưu đội hình từng về nhất rồi mang đi thách đấu; đủ số trận thắng trong tuần thì tuần sau lên võ đài cao hơn."
+          ]
+        ]
+      ],
+      "src": [
+        [
+          "Hỏi đáp chính thức kỳ 12",
+          "https://wxq.qq.com/cp/a20260707sfgw/newsdetail.html?newsid=18983893&tab=4"
+        ],
+        [
+          "Thông báo máy chủ thử nghiệm 22/12",
+          "https://wxq.qq.com/cp/a20260707sfgw/newsdetail.html?newsid=18983250&tab=1"
+        ]
+      ]
+    },
+    {
       "at": "2026-12-17",
       "title": "Bản cập nhật v2.1.1",
       "sub": "Cập nhật không tắt máy chủ, 6:00–8:00 giờ Bắc Kinh",
       "groups": [
-        ["Luật chung", [
-          "Hiệp phụ II: tướng vẫn được +20% tốc đánh, nhưng hồi máu bị giảm 85% thay vì 75%."
-        ]],
-        ["Kỳ thủ", [
-          "Doanh Luật (嬴律): quyết sách tối cao chọn xong thì sang đầu vòng sau mới có tác dụng. Mốc nhận thêm đổi từ cứ 4 vòng một lần thành vòng 3, 7, 11 và 15.",
-          "Tôn Thượng Hương (香香): kiểu bắn laser bị giảm nhẹ hệ số sát thương."
-        ]],
-        ["Tướng", [
-          "Nữ Oa (女娲), kỹ năng cấp 100: sát thương năng lượng đổi từ 150 + 200% sức mạnh phép thành 100 + 250%. Càng nhiều sức mạnh phép thì càng lợi.",
-          "桑启, kỹ năng gốc: cả sát thương và hồi máu giảm từ 100 + 50% xuống 40 + 50% sức mạnh phép."
-        ]],
-        ["Hệ thống", [
-          "Thắng trận đầu trong ngày được +10 điểm, dịp Siêu cuối tuần được +20.",
-          "Bách khoa xếp bài kỳ thủ theo bậc và có giải thích trận Cuồng hoan trứng (扭蛋狂欢).",
-          "Xem trước được skin của thẻ bài. Lời mời đấu nhóm có thể tắt 5 phút hoặc cả ngày."
-        ]],
-        ["Sự kiện và đồ mới", [
-          "Siêu cuối tuần 19–20/12: mọi kỳ thủ dùng miễn phí; 3 trận đấu nhóm đầu mỗi ngày được thêm điểm thân mật.",
-          "Skin huyền thoại Lý Tín 一念神魔 và Luna 霜月吟: 399 điểm tuần đầu, sau đó 488, bán từ 18/12/2026 đến 29/3/2027.",
-          "Bàn cờ huyền thoại 喵星空间站: 1088 điểm tuần đầu, sau đó 1388, bán đến 15/2/2027."
-        ]],
-        ["Sửa lỗi", [
-          "Sửa nhiều lỗi thiên phú, trang bị và hiệu ứng tướng, ví dụ: tướng gọi ra từ 集魂扭蛋 tự mặc trang bị, 神鹰锻匠 đi cùng Bàn Cổ có lúc không cho thần binh, Tề Thiên Đại Thánh đổi mục tiêu sau cấp 100."
-        ]]
+        [
+          "Luật chung",
+          [
+            "Hiệp phụ II: tướng vẫn được +20% tốc đánh, nhưng hồi máu bị giảm 85% thay vì 75%."
+          ]
+        ],
+        [
+          "Kỳ thủ",
+          [
+            "Doanh Luật (嬴律): quyết sách tối cao chọn xong thì sang đầu vòng sau mới có tác dụng. Mốc nhận thêm đổi từ cứ 4 vòng một lần thành vòng 3, 7, 11 và 15.",
+            "Tôn Thượng Hương (香香): kiểu bắn laser bị giảm nhẹ hệ số sát thương."
+          ]
+        ],
+        [
+          "Tướng",
+          [
+            "Nữ Oa (女娲), kỹ năng cấp 100: sát thương năng lượng đổi từ 150 + 200% sức mạnh phép thành 100 + 250%. Càng nhiều sức mạnh phép thì càng lợi.",
+            "桑启, kỹ năng gốc: cả sát thương và hồi máu giảm từ 100 + 50% xuống 40 + 50% sức mạnh phép."
+          ]
+        ],
+        [
+          "Hệ thống",
+          [
+            "Thắng trận đầu trong ngày được +10 điểm, dịp Siêu cuối tuần được +20.",
+            "Bách khoa xếp bài kỳ thủ theo bậc và có giải thích trận Cuồng hoan trứng (扭蛋狂欢).",
+            "Xem trước được skin của thẻ bài. Lời mời đấu nhóm có thể tắt 5 phút hoặc cả ngày."
+          ]
+        ],
+        [
+          "Sự kiện và đồ mới",
+          [
+            "Siêu cuối tuần 19–20/12: mọi kỳ thủ dùng miễn phí; 3 trận đấu nhóm đầu mỗi ngày được thêm điểm thân mật.",
+            "Skin huyền thoại Lý Tín 一念神魔 và Luna 霜月吟: 399 điểm tuần đầu, sau đó 488, bán từ 18/12/2026 đến 29/3/2027.",
+            "Bàn cờ huyền thoại 喵星空间站: 1088 điểm tuần đầu, sau đó 1388, bán đến 15/2/2027."
+          ]
+        ],
+        [
+          "Sửa lỗi",
+          [
+            "Sửa nhiều lỗi thiên phú, trang bị và hiệu ứng tướng, ví dụ: tướng gọi ra từ 集魂扭蛋 tự mặc trang bị, 神鹰锻匠 đi cùng Bàn Cổ có lúc không cho thần binh, Tề Thiên Đại Thánh đổi mục tiêu sau cấp 100."
+          ]
+        ]
       ],
-      "src": [["TapTap: thông báo v2.1.1 của game", "https://www.taptap.cn/moment/882317424400009395"]]
+      "src": [
+        [
+          "TapTap: thông báo v2.1.1 của game",
+          "https://www.taptap.cn/moment/882317424400009395"
+        ]
+      ]
     },
     {
       "at": "2026-12-10",
       "title": "Mùa S2 \"Nhất niệm · Thần ma\" (一念·神魔)",
       "sub": "Bảo trì mở mùa mới xong lúc 7:00 giờ Bắc Kinh",
       "groups": [
-        ["Nội dung mới", [
-          "Phe mới Kiến Mộc (建木): 13 tướng thần ma (Bàn Cổ, Nữ Oa, Tôn Ngộ Không, Hậu Nghệ, Hằng Nga, Na Tra, Dương Tiễn, Đát Kỷ…), xoay quanh từ khóa Thần tính và pháp khí biến hình.",
-          "Kỳ thủ mới Thái Ất (太乙): gom xu vào máy bóc trứng, bỏ càng nhiều xu thì phần thưởng càng tốt.",
-          "Có thêm thiên phú, trang bị và bài hiệu ứng mới; nhiều kỳ thủ cũ được chỉnh."
-        ]],
-        ["Đấu hạng", [
-          "Phải lên Tinh Diệu mới mở phe Kiến Mộc.",
-          "Từ Tinh Diệu trở lên, mỗi trận cấm 2 phe thay vì 1.",
-          "Có thêm đấu đỉnh cao (巅峰赛) với bảng xếp hạng riêng."
-        ]],
-        ["Khác so với máy chủ thử", [
-          "Theo 17173: bản chính thức bỏ từ khóa 无上, nên tướng không còn vượt cấp 999 nhờ từ khóa này.",
-          "Theo 17173: Bạch Khởi bị giảm mạnh, lối chơi nổ khiên coi như không còn."
-        ]],
-        ["Sự kiện", [
-          "Nhận miễn phí skin Hải Nguyệt (王者荣耀) từ 10/12/2026 đến 3/1/2027.",
-          "Máy bóc trứng tặng kỳ thủ Thái Ất đến 31/12; 英雄连连看 từ 14/12 đến 27/12."
-        ]]
+        [
+          "Nội dung mới",
+          [
+            "Phe mới Kiến Mộc (建木): 13 tướng thần ma (Bàn Cổ, Nữ Oa, Tôn Ngộ Không, Hậu Nghệ, Hằng Nga, Na Tra, Dương Tiễn, Đát Kỷ…), xoay quanh từ khóa Thần tính và pháp khí biến hình.",
+            "Kỳ thủ mới Thái Ất (太乙): gom xu vào máy bóc trứng, bỏ càng nhiều xu thì phần thưởng càng tốt.",
+            "Có thêm thiên phú, trang bị và bài hiệu ứng mới; nhiều kỳ thủ cũ được chỉnh."
+          ]
+        ],
+        [
+          "Đấu hạng",
+          [
+            "Phải lên Tinh Diệu mới mở phe Kiến Mộc.",
+            "Từ Tinh Diệu trở lên, mỗi trận cấm 2 phe thay vì 1.",
+            "Có thêm đấu đỉnh cao (巅峰赛) với bảng xếp hạng riêng."
+          ]
+        ],
+        [
+          "Khác so với máy chủ thử",
+          [
+            "Theo 17173: bản chính thức bỏ từ khóa 无上, nên tướng không còn vượt cấp 999 nhờ từ khóa này.",
+            "Theo 17173: Bạch Khởi bị giảm mạnh, lối chơi nổ khiên coi như không còn."
+          ]
+        ],
+        [
+          "Sự kiện",
+          [
+            "Nhận miễn phí skin Hải Nguyệt (王者荣耀) từ 10/12/2026 đến 3/1/2027.",
+            "Máy bóc trứng tặng kỳ thủ Thái Ất đến 31/12; 英雄连连看 từ 14/12 đến 27/12."
+          ]
+        ]
       ],
-      "src": [["TapTap: thông báo mùa S2", "https://www.taptap.cn/moment/880095814213435758"], ["17173: S2 chính thức khác bản thử thế nào", "https://news.17173.com/content/12122026/123408618.shtml"]]
+      "src": [
+        [
+          "TapTap: thông báo mùa S2",
+          "https://www.taptap.cn/moment/880095814213435758"
+        ],
+        [
+          "17173: S2 chính thức khác bản thử thế nào",
+          "https://news.17173.com/content/12122026/123408618.shtml"
+        ]
+      ]
     }
   ]
 }

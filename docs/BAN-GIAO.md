@@ -105,7 +105,7 @@ Màn hình của app (thanh dưới): Dịch (`tr`), Câu mẫu (`ph`), Lịch (
 |---|---|---|
 | Mới cập nhật (thẻ chính thức) | file thẻ của game trên game.gtimg.cn | `data-official.yml`, 8:17 và 16:41 giờ Việt Nam, có thử lại 4 lần khi máy chủ không trả lời |
 | Thông báo cập nhật của game | thông báo chính thức (TapTap…) | viết tay vào `data/official/notes.json` |
-| Đội hình mới mùa S2 | trang chính thức wxq.qq.com + bài hướng dẫn công khai | viết tay vào `data/guides.json`, ghi nguồn từng đội |
+| Đội hình mới mùa S2 | trang chính thức wxq.qq.com + bài hướng dẫn công khai | viết tay vào `data/guides.json`, ghi nguồn từng đội. Gợi ý đội hình chính thức: https://wxq.qq.com/cp/a20260707sfgw/teamlist.html (bấm 查看详情 để đọc bài). Trường `code` là mã nhập vào game, `by` là người viết |
 | Mẹo | issue dạng "Mẹo" trong kho | `tips.yml`: mẹo của chủ kho tự đăng; của người khác cần nhãn `duyet`; nhãn `go` để gỡ |
 | Bảng số liệu đội hình | DataWXQ bản 13/12 | **không cập nhật** (xem mục 2.5) |
 
@@ -146,13 +146,14 @@ Video mẫu chủ dự án thích: phụ đề vàng trên nền tối, chữ Vi
 | 1.0.95 | Lớp phủ giống video mẫu: dùng chỗ trống của nhãn, đoạn nhiều dòng, chữ dọc, tách dòng gộp, cạnh sắc; nút Claude nổi hơn |
 | 1.0.96 | Mới cập nhật: thêm Thông báo cập nhật của game (v2.1.1 ngày 17/12, mùa S2) |
 | 1.0.97 | Đội hình: khung "Đội hình mới mùa S2" |
+| 1.0.98 (dự kiến) | Đội hình: 20 bài viết lại theo trang chính thức, có nút chép mã; 20 mã khác theo kỳ thủ; báo bảng số liệu 13/12 đã cũ và link sang DataWXQ. Mới cập nhật: tin ngày 22/12 |
 
 ## 9. Việc còn dở
 
 - **Dịch video chưa thử trên video gốc tiếng Trung thật** của chủ dự án. Mới thử trên cảnh dựng giống (`tools/dev/make_scene.py`) và video của máy ảo. Có video gốc thì chạy `ocr_frames.py` + `look_real.py` để so từng khung với video mẫu.
 - **DataWXQ**: chờ sự cho phép đã xác minh (mục 2.5).
 - **Khóa ký APK `signing/debug.keystore` đang công khai** trong kho. Ai có file này có thể ký một APK cài đè lên app. Nên đổi sang khóa riêng cất trong GitHub Secrets. Đổi khóa thì người dùng phải gỡ app cũ một lần. Chưa làm, cần chủ dự án đồng ý.
-- Đề xuất chưa làm: nút "Xem số liệu mới trên DataWXQ" (chỉ mở link trang họ); nút tải lại cho khung Đội hình S2 (hiện chờ 3 tiếng).
+- Đề xuất chưa làm: nút tải lại cho khung Đội hình S2 (hiện chờ 3 tiếng).
 - iPhone: chưa có bản (cần tài khoản Apple Developer).
 
 ## 10. Cho người làm tiếp
