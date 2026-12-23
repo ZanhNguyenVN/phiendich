@@ -1,6 +1,6 @@
 {
  "at": "2026-12-23",
- "intro": "Tổng hợp từ trang chính thức của game và các bài hướng dẫn mùa S2 (ra sau 10/12/2026), viết lại bằng tiếng Việt. Đây là kinh nghiệm của người viết bài, không phải số liệu thống kê; bảng số liệu bên dưới vẫn là bản 13/12.",
+ "intro": "Tổng hợp từ trang chính thức của game và các bài hướng dẫn mùa S2 (ra từ 10/12 đến 20/12/2026), viết lại bằng tiếng Việt. Đây là kinh nghiệm của người viết bài, không phải số liệu thống kê; bảng số liệu bên dưới vẫn là bản 13/12.",
  "lineups": [
   {
    "id": "jm2c",
@@ -205,6 +205,49 @@
    ]
   },
   {
+   "id": "zj6",
+   "n": "Chiêu Quân 6 đôi nhỏ",
+   "zh": "昭君6小对",
+   "lord": [
+    "昭君"
+   ],
+   "tags": [
+    "Mới 18/12",
+    "Tam Phân",
+    "Đại Hà"
+   ],
+   "heroes": [
+    "周瑜",
+    "吕布",
+    "海月",
+    "杨玉环",
+    "伽罗",
+    "东皇太一",
+    "云中君"
+   ],
+   "how": [
+    "Cùng nguyên lý với Chu Du kích phát: Chu Du và Vân Trung Quân cộng cấp cho cả đội. Khác ở chỗ cả đội đều lên cấp cao, tướng 5 vàng đánh rất mạnh, và Chu Du về muộn hay không về vẫn chơi được.",
+    "Mạnh nhất khi trận không cấm Tam Phân và Đại Hà; bị cấm thì thay bằng tướng 5 vàng khác, vẫn chơi được nhưng yếu hơn.",
+    "Đầu trận: người khác yếu thì lấy một tướng mạnh và đóng băng một tướng rẻ ở hàng trước. Không cần vội lên cấp 2, chơi Dịch Tinh với Tang Khải; không thắng liên tiếp được thì thua liên tiếp bằng Dịch Tinh cùng đóng băng cũng được.",
+    "Đấu giá vòng 4 ưu tiên tướng Tam Phân bậc 3. Bí kỹ vòng 5 chọn mục bỏ đóng băng và nâng một bậc cho tướng cùng phe, để tìm cặp Chu Du với Lữ Bố. Bí kỹ vòng 8 chọn theo số tướng 5 vàng đang có trên sân. Mục cuối chọn máu và đánh hai lần.",
+    "Lên cấp 5 rồi đừng vội lên 6, gom đủ đội trước. Chưa đủ thì cứ đưa tướng 5 vàng bất kỳ lên sân cho đủ chỗ để bí kỹ cộng cấp nhanh hơn; đủ đội rồi mới dành năng lượng lên cấp 6, sau đó làm mới tìm thức tỉnh và bài hiệu ứng.",
+    "Thiên phú: năng lượng, kinh nghiệm hoặc sức chiến đấu đều được, miễn lên cấp 5 nhanh."
+   ],
+   "gear": [
+    "Chu Du đồ trâu để sống lâu; Hải Nguyệt đồ trâu; Già La đồ tốc đánh và sát thương; Lữ Bố đồ chí mạng; Dương Ngọc Hoàn đồ phép.",
+    "Đông Hoàng Thái Nhất lên vài món trâu, dùng để khắc chế chủ lực lớn của đối thủ."
+   ],
+   "warn": [
+    "Người viết cho rằng thành hình rồi thì khắc được hầu hết đội đang thịnh, nhưng không nêu cụ thể đội nào; cần lên cấp cao mới mạnh."
+   ],
+   "src": [
+    [
+     "Sohu (18/12): Chiêu Quân 6 đôi nhỏ",
+     "https://sohu.com/a/1116678427_121853842"
+    ]
+   ]
+  },
+  {
    "id": "zj75",
    "n": "Chiêu Quân 7-5",
    "zh": "昭君七五",
@@ -284,19 +327,26 @@
    ],
    "heroes": [
     "曹操",
-    "甄姬",
-    "小乔",
     "周瑜",
-    "露娜"
+    "甄姬",
+    "暃",
+    "小乔"
    ],
    "flex": [
+    "云中君",
     "裴擒虎"
    ],
    "how": [
-    "Tôn Ngộ Không đã chuyển sang phe Kiến Mộc nên không còn hợp đội này; chỗ của nó thay bằng lá khác tùy trận, có lá riêng của Bùi Cầm Hổ thì dùng được.",
+    "Tôn Ngộ Không đã chuyển sang phe Kiến Mộc nên không còn hợp đội này.",
+    "Đội chính: Tào Tháo, Chu Du, Chân Cơ, Phi, Tiểu Kiều. Để sẵn Vân Trung Quân và Bùi Cầm Hổ làm dự bị, có lá riêng của Bùi Cầm Hổ thì dùng được.",
+    "A Kha và Luna dùng để đánh ra lấy hiệu ứng đăng tràng.",
     "Trần sức mạnh rất cao nhưng thời gian chuẩn bị ngắn và đòi hỏi chơi giỏi."
    ],
    "src": [
+    [
+     "Toutiao: 6 đội hình S2",
+     "https://www.toutiao.com/article/7718032755468141091/"
+    ],
     [
      "Sohu: 6 đội hình S2",
      "https://www.sohu.com/a/1113993149_120495134"
@@ -412,6 +462,11 @@
     "常小娥",
     "Thường Tiểu Nga · đội mới có Bàn Cổ (盘古牛膑)",
     "https://www.bilibili.com/video/BV1NwC6zjELj/"
+   ],
+   [
+    "",
+    "Dù bậc thấp chuyển sang dù Lý Tín (kênh 鹿东), được khen rất mạnh, có thể sắp bị giảm",
+    "https://www.bilibili.com/video/BV14pCFzzEiF/"
    ]
   ]
  }
