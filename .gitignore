@@ -3,3 +3,4 @@ android/
 *.apk
 www/lib/
 tools/dev/fixtures/cache/
+__pycache__/
