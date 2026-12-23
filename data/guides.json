@@ -1,0 +1,418 @@
+{
+ "at": "2026-12-23",
+ "intro": "Tổng hợp từ trang chính thức của game và các bài hướng dẫn mùa S2 (ra sau 10/12/2026), viết lại bằng tiếng Việt. Đây là kinh nghiệm của người viết bài, không phải số liệu thống kê; bảng số liệu bên dưới vẫn là bản 13/12.",
+ "lineups": [
+  {
+   "id": "jm2c",
+   "n": "Song C Kiến Mộc",
+   "zh": "建木双C",
+   "lord": [
+    "常小娥"
+   ],
+   "tags": [
+    "Kiến Mộc",
+    "Mới S2"
+   ],
+   "heroes": [
+    "牛魔",
+    "妲己",
+    "盘古",
+    "女娲"
+   ],
+   "how": [
+    "Mở đầu thức tỉnh Ngưu Ma và Đát Kỷ, sau đó lên cấp kỳ thủ bằng cách ném thỏ như bình thường.",
+    "Máu đang yếu thì ở cấp 5 tìm bài của đội để khởi động sớm. Không bị ép thì chờ cấp 6 cho mạnh hơn.",
+    "Đủ đội rồi thì chỉnh tay phần chỉ định của Đát Kỷ sang Nữ Oa, sau đó mỗi vòng cứ ném thỏ lên cấp."
+   ],
+   "warn": [
+    "Ngưu Ma và Đát Kỷ đầu trận yếu; thức tỉnh 2 tướng ngay từ đầu tốn năng lượng nên kỳ thủ lên cấp chậm, cấp lại bị chia ra nhiều tướng.",
+    "Gặp toàn kỳ thủ ép sớm mà tới cấp 5 chưa có Bàn Cổ và Nữ Oa thì dễ bị loại.",
+    "Phe Kiến Mộc chỉ mở từ Tinh Diệu trở lên, và trận không được cấm Kiến Mộc."
+   ],
+   "src": [
+    [
+     "Tencent News: S2 Thường Tiểu Nga",
+     "https://news.qq.com/rain/a/20261210A0DW8N00"
+    ]
+   ]
+  },
+  {
+   "id": "erin",
+   "n": "Hai giữ một Erin",
+   "zh": "二保一艾琳",
+   "lord": [
+    "常小娥"
+   ],
+   "tags": [
+    "Nhật Lạc Hải",
+    "Đại Hà"
+   ],
+   "heroes": [
+    "狂铁",
+    "艾琳",
+    "瑶",
+    "明世隐",
+    "海月"
+   ],
+   "how": [
+    "Chỉ chơi khi trận không cấm Nhật Lạc Hải và Đại Hà.",
+    "Mở đầu thức tỉnh Cuồng Thiết. Người viết khuyên không dùng Tô Liệt vì đầu trận yếu hơn, khó giữ máu.",
+    "Sau đó lên cấp kỳ thủ. Có Doanh Luật trong trận thì chờ đủ năng lượng rồi dùng kỹ năng kinh nghiệm để lên cấp 6 nhanh.",
+    "Lúc lên cấp, bài tướng của đội hiện ra thì cứ lấy nhưng giữ trên tay, ưu tiên nâng cấp Cuồng Thiết trước.",
+    "Trước cấp 6 ném thỏ nhỏ, sau cấp 6 ném thỏ lớn.",
+    "Cấp 6: thấy Can Tương thì lấy; có Hà Lạc thì nhất định lấy Chung Quỳ; dùng bài bán Dương Ngọc Hoàn để thức tỉnh nhanh.",
+    "Bài hiệu ứng ưu tiên bài tăng cấp và bài trang bị, Đồn Điền Lệnh thì phải lấy. Dồn để Hải Nguyệt lên cấp 100 và có trang bị chính."
+   ],
+   "gear": [
+    "Cuồng Thiết: Độc Phong (+60% tốc đánh, hồi 3% máu mỗi giây) và Ma Giáp Khô Héo (giảm giáp và công của địch, Cuồng Thiết nhận lại một nửa; càng nhiều địch đứng sát càng mạnh).",
+    "Erin: Nhật Uyên tốt hơn Phá Hiểu vì đánh được nhiều mục tiêu, cuối trận dọn bàn nhanh.",
+    "Thiên phú: ưu tiên kinh tế và kinh nghiệm. Kiến Hiền Tư Tề rất đáng lấy: ra sân một tướng 5 vàng được 2 vé đổi tướng 5 vàng, hay đổi ra Hải Nguyệt."
+   ],
+   "warn": [
+    "Cuồng Thiết có đồ tốt thì đừng truyền thừa: mùa S2 Thái Ất Chân Nhân không còn hồi sinh, giữ thêm một tướng đỡ đòn phía trước có lợi hơn."
+   ],
+   "src": [
+    [
+     "Tencent News: S2 Thường Tiểu Nga",
+     "https://news.qq.com/rain/a/20261210A0DW8N00"
+    ]
+   ]
+  },
+  {
+   "id": "zyfire",
+   "n": "Chu Du thiêu đốt (lối kích phát)",
+   "zh": "火烧周瑜 · 激发流",
+   "lord": [
+    "姜导"
+   ],
+   "tags": [
+    "Mới S2"
+   ],
+   "heroes": [
+    "周瑜",
+    "云中君",
+    "吕布",
+    "瑶"
+   ],
+   "flex": [
+    "王昭君",
+    "甄姬",
+    "暃",
+    "伽罗",
+    "韩信"
+   ],
+   "how": [
+    "Cốt lõi là cơ chế kích phát mới gắn với Vân Trung Quân: trong một vòng, phe mình gây xé rách, đóng băng hoặc thiêu đốt đủ 3 lần thì 3 tướng ngẫu nhiên được +1 cấp vĩnh viễn. Chu Du lên cấp 100 đốt liên tục nên cấp tăng rất nhanh.",
+    "Có Chu Du và Vân Trung Quân là coi như thành hình; các chỗ còn lại chỉ thêm sức mạnh, thường là Dao và Lữ Bố, rồi tới Phi, Hàn Tín, Già La hoặc Vương Chiêu Quân, Chân Cơ.",
+    "Chọn Khương Đạo vì Chu Du là tướng 5 vàng, dưới cấp 100 khá yếu. Đầu trận cần Can Tương Mạc Tà thức tỉnh để thắng liên tiếp hoặc ít nhất giữ máu, và để nó tự lên đủ 25 cấp mở Phong Thần Nhất Thuấn.",
+    "Thêm Dịch Tinh để cộng cấp; đánh được thì lấy Tang Khải cho thêm sức và tiền. Giữ máu, lên kỳ thủ cấp 5 rồi tìm Chu Du: có Chu Du là gần như thành hình trong một vòng.",
+    "Thiên phú: miễn sống được tới lúc có Chu Du, ưu tiên năng lượng, kinh nghiệm hoặc tăng máu."
+   ],
+   "gear": [
+    "Chu Du mặc 3 món đồ trâu.",
+    "Trận không cấm Kiến Mộc thì cuối trận dùng Phụ Hồn Vũ Trang biến Na Tra thành thương lửa để tăng sát thương thiêu đốt."
+   ],
+   "warn": [
+    "Có video trên Bilibili cho rằng lối Chu Du đốt về nhất chưa tới 3 phần 10 số trận, tức không mạnh như nhiều người khen; nên chơi khi có Chu Du sớm."
+   ],
+   "src": [
+    [
+     "Xiaomi Game: lối kích phát Chu Du",
+     "https://game.xiaomi.com/viewpoint/86984633_1796895835219_13"
+    ],
+    [
+     "Sohu: 6 đội hình S2",
+     "https://www.sohu.com/a/1113993149_120495134"
+    ],
+    [
+     "Bilibili: đánh giá đội hình S2 ngày thứ hai",
+     "https://www.bilibili.com/video/BV1NwC6zjELj/"
+    ]
+   ]
+  },
+  {
+   "id": "pangu",
+   "n": "Bàn Cổ siêu thần",
+   "zh": "超神盘古",
+   "lord": [],
+   "tags": [
+    "Kiến Mộc",
+    "Mới S2"
+   ],
+   "heroes": [
+    "杨戬",
+    "盘古",
+    "姜子牙",
+    "芈月",
+    "哪吒",
+    "伽罗"
+   ],
+   "how": [
+    "Trong trận, Bàn Cổ còn được tính là tướng của phe đông nhất trên sân. Có Mị Nguyệt bản Trục Lộc là Bàn Cổ ăn được phần cộng cấp phe của Mị Nguyệt.",
+    "Dùng bài hiệu ứng tăng cấp lên Bàn Cổ thì cả Bàn Cổ và Na Tra cùng lên.",
+    "Từ khóa thần tính của Kiến Mộc: khi trận đấu bắt đầu, Bàn Cổ hút cấp của Na Tra cùng món trang bị Na Tra biến thành. Thành hình rồi thì cuối trận vượt 1000 cấp."
+   ],
+   "gear": [
+    "Bàn Cổ chỉ cần 2 món; cuối trận dùng Phụ Hồn Vũ Trang lên Khương Tử Nha đã thức tỉnh."
+   ],
+   "warn": [
+    "Phải chơi quen mới lên tới hơn 1000 cấp. Cần Tinh Diệu trở lên và trận không cấm Kiến Mộc."
+   ],
+   "src": [
+    [
+     "Toutiao: 6 đội hình S2",
+     "https://www.toutiao.com/article/7718032755468141091/"
+    ],
+    [
+     "Sohu: 6 đội hình S2",
+     "https://www.sohu.com/a/1113993149_120495134"
+    ]
+   ]
+  },
+  {
+   "id": "sdaji",
+   "n": "Đát Kỷ cầm dù",
+   "zh": "阿离伞妲己",
+   "lord": [],
+   "tags": [
+    "Kiến Mộc",
+    "Dễ chơi"
+   ],
+   "heroes": [
+    "梦奇",
+    "牛魔",
+    "钟馗",
+    "嫦娥",
+    "姜子牙",
+    "妲己",
+    "瑶"
+   ],
+   "how": [
+    "Được gọi là đội dễ chơi nhất mùa này. Cách làm giống lối dù Can Tương mùa S1 nhưng không phải đổi chủ lực giữa chừng.",
+    "Trước vòng 5 gom 4 lá Đát Kỷ, 1 Ngưu Ma và 1 Tang Khải, để dành năng lượng tìm Đát Kỷ với Ngưu Ma.",
+    "Vòng 5 lên kỳ thủ cấp 2 rồi đứng ở cấp 2 tìm bài, ưu tiên lấy đủ Đát Kỷ. Ngưu Ma và Mộng Kỳ thức tỉnh rồi thì thôi tìm.",
+    "Bài tarot cấp 1–2 dùng cho Kim Thiền, Hằng Nga, Dao và Bát Giới. Qua giai đoạn hai thì để dành năng lượng lên cấp kỳ thủ."
+   ],
+   "src": [
+    [
+     "Sohu: 6 đội hình S2",
+     "https://www.sohu.com/a/1113993149_120495134"
+    ],
+    [
+     "Toutiao: 6 đội hình S2",
+     "https://www.toutiao.com/article/7718032755468141091/"
+    ]
+   ]
+  },
+  {
+   "id": "zj75",
+   "n": "Chiêu Quân 7-5",
+   "zh": "昭君七五",
+   "lord": [
+    "昭君"
+   ],
+   "tags": [
+    "Ít bị cấm phe"
+   ],
+   "heroes": [
+    "吕布",
+    "花木兰",
+    "周瑜",
+    "海月",
+    "伽罗",
+    "孙悟空",
+    "杨玉环"
+   ],
+   "flex": [
+    "云中君"
+   ],
+   "how": [
+    "Đội ít bị ảnh hưởng khi trận cấm phe, mùa mới vẫn chơi tốt.",
+    "Cách chơi giống mùa S1: 3 vòng đầu lấy bài mạnh để giữ máu; hai lần đóng băng ưu tiên chọn ô giữa và ô bên trái.",
+    "Mùa này Chu Du đi với Vân Trung Quân rất mạnh: Chu Du về càng sớm thì lên cấp càng nhanh. Vân Trung Quân là tướng dự bị."
+   ],
+   "src": [
+    [
+     "Toutiao: 6 đội hình S2",
+     "https://www.toutiao.com/article/7718032755468141091/"
+    ]
+   ]
+  },
+  {
+   "id": "hl2c",
+   "n": "Song C Hà Lạc",
+   "zh": "河洛双C",
+   "lord": [],
+   "tags": [
+    "Hà Lạc"
+   ],
+   "heroes": [
+    "花木兰",
+    "李信",
+    "盾山",
+    "钟馗"
+   ],
+   "how": [
+    "Hoa Mộc Lan nay là bài 2 vàng, đi cặp với Lý Tín đã chỉnh để làm hai chủ lực.",
+    "Mộc Lan đánh kiếm nhẹ để tích sát thương, cuối trận đổi sang kiếm nặng để nổ một lần; Lý Tín lo dọn phần còn lại.",
+    "Vòng cuối có thể thay Thuẫn Sơn bằng Chung Quỳ để có thêm khống chế."
+   ],
+   "warn": [
+    "Lý Tín mùa S2 lên bài 5 vàng (tướng hy sinh cho 10 cấp tạm thời thay vì 7) nên mạnh hơn nhưng về tay muộn hơn; chép nguyên cách chơi Dao Muội Lý Tín mùa S1 sẽ khó."
+   ],
+   "src": [
+    [
+     "Sohu: 6 đội hình S2",
+     "https://www.sohu.com/a/1113993149_120495134"
+    ],
+    [
+     "17173: S2 có gì thay đổi",
+     "https://news.17173.com/content/12122026/123408618.shtml"
+    ]
+   ]
+  },
+  {
+   "id": "sfdz",
+   "n": "Tam phân đảo chuyển bản mới",
+   "zh": "新三分倒转",
+   "lord": [
+    "白歌"
+   ],
+   "tags": [
+    "Tam Phân",
+    "Khó"
+   ],
+   "heroes": [
+    "曹操",
+    "甄姬",
+    "小乔",
+    "周瑜",
+    "露娜"
+   ],
+   "flex": [
+    "裴擒虎"
+   ],
+   "how": [
+    "Tôn Ngộ Không đã chuyển sang phe Kiến Mộc nên không còn hợp đội này; chỗ của nó thay bằng lá khác tùy trận, có lá riêng của Bùi Cầm Hổ thì dùng được.",
+    "Trần sức mạnh rất cao nhưng thời gian chuẩn bị ngắn và đòi hỏi chơi giỏi."
+   ],
+   "src": [
+    [
+     "Sohu: 6 đội hình S2",
+     "https://www.sohu.com/a/1113993149_120495134"
+    ],
+    [
+     "TapTap: game giới thiệu mùa S2",
+     "https://www.taptap.cn/moment/869364434785536955"
+    ]
+   ]
+  },
+  {
+   "id": "taiyi",
+   "n": "Kỳ thủ Thái Ất (game gợi ý)",
+   "zh": "太乙牺牲流李信 · 太乙周瑜烽火连城",
+   "lord": [
+    "太乙"
+   ],
+   "tags": [
+    "Kỳ thủ mới"
+   ],
+   "heroes": [
+    "李信",
+    "周瑜",
+    "云中君"
+   ],
+   "how": [
+    "Thái Ất bỏ xu vào máy bóc trứng: đầu trận mỗi vòng bỏ được 2 lần, sau mỗi lượt đấu giá được thêm 1 lần; đủ 20 xu thì có lá Siêu máy bóc trứng, mở ra tốn hết số xu đang có, xu càng nhiều phần thưởng càng tốt. Thiên phú cấp 6 bỏ ngay 15 xu.",
+    "Lý Tín hy sinh (game gợi ý): dùng phần thưởng bóc trứng để gom nhanh bài của đội, rồi tiếp tục bóc trứng để lên sức mạnh.",
+    "Chu Du Phong Hỏa Liên Thành (game gợi ý): lên nhanh 5 vàng để tìm đủ bài, mỗi vòng đều bỏ xu; Chu Du kích hoạt nội tại của Vân Trung Quân cộng với thưởng bóc trứng để lên cấp nhanh.",
+    "Theo 17173: khoảng 40 xu thường mở ra được lá 5 sao mình cần, nên Thái Ất chơi đội nào cũng được; Kiến Mộc bù được chủ lực lớn, Hà Lạc bù được cấp."
+   ],
+   "warn": [
+    "Bỏ xu tốn năng lượng: đầu trận tham bỏ nhiều thì dễ bị đánh mất máu."
+   ],
+   "src": [
+    [
+     "Trang chính thức game",
+     "https://wxq.qq.com/"
+    ],
+    [
+     "17173: S2 có gì thay đổi",
+     "https://news.17173.com/content/12122026/123408618.shtml"
+    ]
+   ]
+  }
+ ],
+ "official": {
+  "title": "Game gợi ý cho phe Kiến Mộc",
+  "items": [
+   [
+    "白歌",
+    "Bạch Ca · Kiến Mộc bậc thấp",
+    "Lối hợp thành bài, dễ chơi."
+   ],
+   [
+    "姜导",
+    "Khương Đạo · Na Tra thiêu đốt",
+    "Lối bài hiệu ứng, dễ chơi."
+   ],
+   [
+    "嬴律",
+    "Doanh Luật · Nữ Oa bậc cao",
+    "Lối bài hiệu ứng, độ khó vừa."
+   ],
+   [
+    "",
+    "Tam phân đăng tràng",
+    "Game gợi ý cho người mới leo hạng."
+   ]
+  ],
+  "note": "Cách chung của phe Kiến Mộc theo 17173: đầu trận dùng Mộng Kỳ tìm bài, nuôi các tướng bậc thấp như Hậu Nghệ, Đát Kỷ bằng hợp thành và bài hiệu ứng; cuối trận để Nữ Oa hoặc Bàn Cổ dùng thần tính biến các tướng đã nuôi thành pháp khí rồi hút cấp, tạo ra một chủ lực rất lớn.",
+  "src": [
+   [
+    "Trang chính thức game",
+    "https://wxq.qq.com/"
+   ],
+   [
+    "17173: S2 có gì thay đổi",
+    "https://news.17173.com/content/12122026/123408618.shtml"
+   ]
+  ]
+ },
+ "also": {
+  "title": "Đội khác đang được nhắc nhiều",
+  "note": "Chỉ là tên đội các người chơi nổi tiếng giới thiệu trong video, chưa có bài hướng dẫn chi tiết.",
+  "items": [
+   [
+    "香香",
+    "Hương Hương · Đại Hà khai đoàn bắn bản mới, và Tam cự đầu",
+    "https://jingxuan.douyin.com/m/video/7717479028499713314"
+   ],
+   [
+    "小妲己",
+    "Tiểu Đát Kỷ · Trục Lộc Biển Thước song tử tinh, và Trục Lộc Thiên giáng chính nghĩa (Doanh Chính)",
+    "https://jingxuan.douyin.com/m/video/7717479028499713314"
+   ],
+   [
+    "嬴律",
+    "Doanh Luật · Kiến Mộc khai đoàn bắn, ép sớm",
+    "https://www.taptap.cn/moment/880095814213435758"
+   ],
+   [
+    "玉环",
+    "Ngọc Hoàn · Nhật Lạc Hải đảo chuyển",
+    "https://www.taptap.cn/moment/880095814213435758"
+   ],
+   [
+    "镜",
+    "Kính · Tam phân đăng tràng",
+    "https://www.taptap.cn/moment/880095814213435758"
+   ],
+   [
+    "常小娥",
+    "Thường Tiểu Nga · đội mới có Bàn Cổ (盘古牛膑)",
+    "https://www.bilibili.com/video/BV1NwC6zjELj/"
+   ]
+  ]
+ }
+}

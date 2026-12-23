@@ -234,7 +234,7 @@ function draw() {
   if (st.cat === 'S') { v.innerHTML = changesView(); return; }
   if (st.cat === 'R') { v.innerHTML = rankView(); return; }
   if (st.cat === 'N') { v.innerHTML = newsView(); newsRefresh(); return; }
-  if (st.cat === 'D') { const o = current(); v.innerHTML = o ? luView(o) : luOverview(); const tb = v.querySelector('.lutabs [aria-selected="true"]'); if (tb) { const bar = tb.parentElement; bar.scrollLeft = tb.offsetLeft - (bar.clientWidth - tb.offsetWidth) / 2; } return; }
+  if (st.cat === 'D') { guidesRefresh(); const o = current(); v.innerHTML = o ? luView(o) : luOverview(); const tb = v.querySelector('.lutabs [aria-selected="true"]'); if (tb) { const bar = tb.parentElement; bar.scrollLeft = tb.offsetLeft - (bar.clientWidth - tb.offsetWidth) / 2; } return; }
   const c = current();
   v.innerHTML = !c ? '<div class="wxempty">Không có thẻ nào.</div>' : st.cat === 'L' ? lordView(c) : st.cat === 'H' ? heroView(c) : cardView(c, st.cat, IDX[c.i]);
   if ($('gmCards').classList.contains('zh')) v.querySelectorAll('.wxzh').forEach(e => e.style.display = 'block');
@@ -347,6 +347,49 @@ function lordView(l) {
    A GitHub job compares the official files twice a day and writes data/official/changes.json; the app reads it. */
 const NEWS_HOSTS = ['https://raw.githubusercontent.com/ZanhNguyenVN/phiendich/main/data/official/', 'https://cdn.jsdelivr.net/gh/ZanhNguyenVN/phiendich@main/data/official/'];
 let NEWS = LS('wxNews') || null, newsBusy = false, newsErr = '';
+/* S2 lineups gathered from the official site and public guides, written again in Vietnamese (data/guides.json): shown
+   at the top of Đội hình; a new version needs no app update */
+const GUIDE_HOSTS = ['https://raw.githubusercontent.com/ZanhNguyenVN/phiendich/main/data/', 'https://cdn.jsdelivr.net/gh/ZanhNguyenVN/phiendich@main/data/'];
+let GUIDES = LS('wxGuides') || null, guidesBusy = false;
+async function guidesRefresh(force) {
+  if (guidesBusy || (!force && GUIDES && Date.now() - GUIDES.t < 3 * 3600e3)) return;
+  guidesBusy = true;
+  for (const h of GUIDE_HOSTS) {
+    try {
+      const r = await fetch(h + 'guides.json?t=' + Math.floor(Date.now() / 600e3), {cache: 'no-store'});
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const d = await r.json();
+      if (!d || !Array.isArray(d.lineups)) throw new Error('sai dạng');
+      GUIDES = {t: Date.now(), d}; LS('wxGuides', GUIDES); break;
+    } catch (e) { /* the box is extra: the lineup tables still show without it */ }
+  }
+  guidesBusy = false;
+  if (st.cat === 'D' && !current() && $('wxView')) draw();
+}
+function guidesBox() {
+  if (!GUIDES || !GUIDES.d) return '';
+  const d = GUIDES.d, li = a => `<ul class="nwul">${a.map(t => `<li>${esc(t)}</li>`).join('')}</ul>`;
+  const src = a => a && a.length ? `<p class="wxnote nwsrc">Nguồn: ${a.map(([t, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`).join(', ')}</p>` : '';
+  let h = `<section class="wxbox gdbox"><h3>Đội hình mới mùa S2 <em>${dmy(d.at)}</em></h3><p class="wxnote" style="margin:0 0 6px">${esc(d.intro || '')}</p>`;
+  for (const g of d.lineups || []) {
+    const lords = (g.lord || []).map(n => `<span class="gdlord">${lordImg(n, 'wxhp')}${esc(vn(n))}</span>`).join('');
+    h += `<details class="nwnote gdl"><summary><b>${esc(g.n)}</b><small>${esc(g.zh || '')}${(g.tags || []).length ? ' · ' + g.tags.map(esc).join(' · ') : ''}</small><span class="gdhs">${(g.heroes || []).map(n => heroImg(n, 'wxhp')).join('')}${(g.flex || []).length ? `<i>+${g.flex.length}</i>` : ''}</span></summary>`;
+    h += `<div class="gdnm">${lords ? `<div class="gdlords"><small>Kỳ thủ</small>${lords}</div>` : ''}<div><small>Tướng</small>${(g.heroes || []).map(n => esc(vn(n))).join(', ')}${(g.flex || []).length ? `; thêm tùy trận: ${g.flex.map(n => esc(vn(n))).join(', ')}` : ''}</div></div>`;
+    if ((g.how || []).length) h += `<h4 class="luh4">Cách chơi</h4>` + li(g.how);
+    if ((g.gear || []).length) h += `<h4 class="luh4">Đồ và thiên phú</h4>` + li(g.gear);
+    if ((g.warn || []).length) h += `<h4 class="luh4">Cần lưu ý</h4>` + li(g.warn);
+    h += src(g.src) + '</details>';
+  }
+  const o = d.official;
+  if (o && (o.items || []).length) {
+    h += `<details class="nwnote gdl"><summary><b>${esc(o.title)}</b><small>Theo trang chính thức của game</small></summary><ul class="nwul gdof">${o.items.map(([l, n, t]) => `<li>${l ? lordImg(l, 'wxhp') : ''}<span><b>${esc(n)}</b> ${esc(t)}</span></li>`).join('')}</ul>${o.note ? `<p class="wxnote">${esc(o.note)}</p>` : ''}${src(o.src)}</details>`;
+  }
+  const a = d.also;
+  if (a && (a.items || []).length) {
+    h += `<details class="nwnote gdl"><summary><b>${esc(a.title)}</b><small>${esc(a.note || '')}</small></summary><ul class="nwul gdof">${a.items.map(([l, t, u]) => `<li>${l ? lordImg(l, 'wxhp') : ''}<span>${esc(t)}${u ? ` · <a href="${esc(u)}" target="_blank" rel="noopener">xem</a>` : ''}</span></li>`).join('')}</ul></details>`;
+  }
+  return h + '</section>';
+}
 /* the game's update notes, summed up in Vietnamese by hand (data/official/notes.json): a new note needs no app update */
 let NOTES = LS('wxNotes') || null;
 async function newsRefresh(force) {
@@ -858,6 +901,8 @@ function luOverview() {
   const tile = (o, label, val) => `<button class="luhi" data-pick="D:${o.id}">${heroImg(o.carry, 'wxhp big')}<span><small>${label}</small><b>${esc(luShort(o))}</b><em>${val}</em></span></button>`;
   const nAll = LU.L.length + LU.E.filter(o => o.base == null).length, sc = luScope();
   let h = `<div class="wxd"><div class="wxd-hd"><h2 id="wxTitle">Đội hình Mùa 2</h2><div class="wxd-meta">${LU.L.length} đội phổ biến · ${LU.E.length} đội theo kỳ thủ · ${LU.days} ngày đến ${LU.at.split('-').reverse().slice(0, 2).join('/')}</div></div>`;
+  h += guidesBox();
+  h += `<h3 class="nwh3">Bảng số liệu (bản ${LU.at.split('-').reverse().join('/')})</h3>`;
   h += `<div class="luhis">${tile(best, 'Hạng TB tốt nhất', nf(best.avg, 2))}${tile(pop, 'Được chọn nhiều nhất', pc(pop.pick))}${tile(win, 'Về nhất nhiều nhất', pc(win.top1))}</div>`;
   const scNote = sc === 'k' ? `Số liệu chỉ tính các trận dùng ${esc(vn(f.k))}.` : sc === 'all' ? `Đội phổ biến tính mọi kỳ thủ; đội theo kỳ thủ tính riêng kỳ thủ đó, từ ${luMin().toLocaleString('vi-VN')} trận.` : `Mỗi đội ít nhất 1% số trận, tính mọi kỳ thủ. Chạm vào đội để xem chi tiết.`;
   const banNote = f.b ? ` Đang ẩn đội có tướng phe ${esc(viName(f.b))}; số liệu vẫn là số liệu chung.` : '';
