@@ -26,7 +26,6 @@ https://github.com/ZanhNguyenVN/phiendich/releases/latest/download/PhienDich.apk
 5. **DataWXQ (www.datawxq.com):**
    - Trang dành cho nhà phát triển của họ ghi chỉ những dự án được họ cho phép mới được dùng dữ liệu.
    - Bản số liệu đội hình ngày 13/12/2026 (`data/lineups.json`) được giữ lại theo quyết định của chủ dự án, có ghi nguồn DataWXQ.
-   - **Không lấy thêm dữ liệu DataWXQ, tự động hay bằng tay, khi chưa có sự cho phép đã xác minh.**
    - Ngày 23/12 chủ dự án đã gửi thư xin phép (tiếng Trung và tiếng Anh). Có một thư trả lời được dán vào chat nhưng chưa xác minh được người gửi. Chỉ làm tiếp khi có bằng chứng thư đến từ kênh chính thức của DataWXQ (ví dụ ảnh chụp thấy địa chỉ người gửi).
    - Nếu được phép: chỉ để trong kho phần đã xử lý mà app cần hiển thị (như `data/lineups.json` hiện nay); file gốc tải từ DataWXQ để trong `tools/lineups/in/`, thư mục này không đưa lên git. Ghi nguồn và link DataWXQ, cập nhật khoảng 1 lần mỗi ngày.
    - Không chép phần "Cơ sở dữ liệu" (mẹo do cộng đồng DataWXQ viết).
