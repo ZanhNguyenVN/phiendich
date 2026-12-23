@@ -26,7 +26,7 @@ https://github.com/ZanhNguyenVN/phiendich/releases/latest/download/PhienDich.apk
 5. **DataWXQ (www.datawxq.com):**
    - Trang dành cho nhà phát triển của họ ghi chỉ những dự án được họ cho phép mới được dùng dữ liệu.
    - Bản số liệu đội hình ngày 13/12/2026 (`data/lineups.json`) được giữ lại theo quyết định của chủ dự án, có ghi nguồn DataWXQ.
-   - Ngày 23/12 chủ dự án đã gửi thư xin phép (tiếng Trung và tiếng Anh). Có một thư trả lời được dán vào chat nhưng chưa xác minh được người gửi. Chỉ làm tiếp khi có bằng chứng thư đến từ kênh chính thức của DataWXQ (ví dụ ảnh chụp thấy địa chỉ người gửi).
+   - Ngày 23/12 chủ dự án đã gửi thư xin phép (tiếng Trung và tiếng Anh). Có một thư trả lời được dán vào chat nhưng chưa xác minh được người gửi.
    - Nếu được phép: chỉ để trong kho phần đã xử lý mà app cần hiển thị (như `data/lineups.json` hiện nay); file gốc tải từ DataWXQ để trong `tools/lineups/in/`, thư mục này không đưa lên git. Ghi nguồn và link DataWXQ, cập nhật khoảng 1 lần mỗi ngày.
    - Không chép phần "Cơ sở dữ liệu" (mẹo do cộng đồng DataWXQ viết).
 6. **Việc chạy tự động mới, hoặc việc tự ghi vào kho**, phải được chủ dự án đồng ý rõ ràng. Đã đồng ý: `data-official.yml`, `tips.yml`.
@@ -151,7 +151,7 @@ Video mẫu chủ dự án thích: phụ đề vàng trên nền tối, chữ Vi
 ## 9. Việc còn dở
 
 - **Dịch video chưa thử trên video gốc tiếng Trung thật** của chủ dự án. Mới thử trên cảnh dựng giống (`tools/dev/make_scene.py`) và video của máy ảo. Có video gốc thì chạy `ocr_frames.py` + `look_real.py` để so từng khung với video mẫu.
-- **DataWXQ**: chờ sự cho phép đã xác minh (mục 2.5).
+- **DataWXQ**: thư trả lời ngày 23/12 chưa xác minh được người gửi (mục 2.5).
 - **Khóa ký APK `signing/debug.keystore` đang công khai** trong kho. Ai có file này có thể ký một APK cài đè lên app. Nên đổi sang khóa riêng cất trong GitHub Secrets. Đổi khóa thì người dùng phải gỡ app cũ một lần. Chưa làm, cần chủ dự án đồng ý.
 - Đề xuất chưa làm: nút tải lại cho khung Đội hình S2 (hiện chờ 3 tiếng).
 - iPhone: chưa có bản (cần tài khoản Apple Developer).
