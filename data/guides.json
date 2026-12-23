@@ -1,7 +1,7 @@
 {
  "at": "2026-12-23",
  "title": "Đội hình mới mùa S2",
- "intro": "Viết lại bằng tiếng Việt từ mục gợi ý đội hình trên trang chính thức của game (bài của người chơi, ngày 7–17/12) và bài hướng dẫn công khai. Đây là kinh nghiệm của người viết, không phải số liệu thống kê. Thứ Năm 24/12 game dự kiến chỉnh tiếp Tam Phân, Doanh Luật và có thể cả Tang Khải; đội bị ảnh hưởng có ghi ở mục Cần lưu ý.",
+ "intro": "Viết lại bằng tiếng Việt từ mục gợi ý đội hình trên trang chính thức của game (bài của người chơi, ngày 7–17/12, xem lại lúc chiều 23/12) và bài hướng dẫn công khai. Đây là kinh nghiệm của người viết, không phải số liệu thống kê. Thứ Năm 24/12 game dự kiến chỉnh tiếp Tam Phân, Doanh Luật và có thể cả Tang Khải; đội bị ảnh hưởng có ghi ở mục Cần lưu ý.",
  "lineups": [
   {
    "id": "ylx",
@@ -881,12 +881,399 @@
      "https://sohu.com/a/1116678427_121853842"
     ]
    ]
+  },
+  {
+   "id": "xxgb",
+   "n": "Công Tôn Ly cổ tệ",
+   "zh": "冉竹香香古币阿离",
+   "lord": [
+    "香香"
+   ],
+   "tags": [
+    "Hà Lạc",
+    "Mới 12/12"
+   ],
+   "heroes": [
+    "公孙离",
+    "真假女帝·武则天",
+    "李元芳",
+    "程咬金",
+    "钟馗",
+    "盾山",
+    "瑶"
+   ],
+   "by": "冉竹",
+   "at": "2026-12-12",
+   "code": "50728139482272880",
+   "how": [
+    "Ý chính: dùng cổ tệ cho Võ Tắc Thiên thì tướng mặc nhiều đồ nhất lên cấp. Dồn đồ cho Công Tôn Ly để nhận hết số cấp đó, vũ khí của Hương Hương lo phần sát thương trận cuối.",
+    "Đầu trận: Tang Khải cùng một lá đủ thắng, cố lên đủ năm tướng trong hai vòng để bắn súng sớm. Thua vòng 1 cũng không sao, chờ sau đấu giá rồi tìm bài ở cấp 2.",
+    "Giữa trận: lên cấp 2 tìm bài, chưa vội lên cấp 3. Khi tướng Tang Khải cho không còn chỗ đứng thì mới lên cấp 3 rồi tìm tiếp.",
+    "Cuối trận: thức tỉnh xong Võ Tắc Thiên, Lý Nguyên Phương và Công Tôn Ly mới lên cấp. Đã lên thì đi thẳng tới cấp 6, đừng dừng giữa chừng để tìm bài.",
+    "Xếp chỗ: Lý Nguyên Phương đứng cạnh Võ Tắc Thiên. Trận cuối thêm Chung Quỳ để giảm cấp đối thủ. Địch đánh diện rộng thì đứng tản ra; địch có Chung Quỳ thì để Lý Nguyên Phương ở góc làm mồi."
+   ],
+   "gear": [
+    "Công Tôn Ly: Nhật Uyên và Danh Đao · Tư Mệnh. Gặp một chủ lực cận chiến thì thêm đồ băng, gặp hàng trước quá trâu thì thêm Phá Hiểu.",
+    "Vũ khí Hương Hương: ưu tiên laser, rồi bắn tỉa, pháo, súng máy.",
+    "Thiên phú: Phá Bại Chi Lực, Khống Hồn, Phá Bại Thần Uy.",
+    "Bài hiệu ứng: Linh Dược Bàn Thạch, Hợp Tác Đơn Giản. Đấu giá lần 3 lấy Phù Diêu Trực Thượng; để dành Di Hoa Tiếp Mộc cho trận cuối."
+   ],
+   "warn": [
+    "Bản 17/12 đã giảm nhẹ kiểu bắn laser của Hương Hương, sau ngày bài này được viết.",
+    "Tang Khải đang bị chỉnh giảm tiếp: ở máy chủ thử, thắng trận chỉ nhận năng lượng khi kỳ thủ còn cấp 1. Mở đầu dựa vào Tang Khải sẽ yếu đi khi thay đổi này lên bản chính thức."
+   ],
+   "src": [
+    [
+     "Trang chính thức: gợi ý đội hình",
+     "https://wxq.qq.com/cp/a20260707sfgw/teamlist.html"
+    ]
+   ]
+  },
+  {
+   "id": "xelp",
+   "n": "Già La, Phi không cần thức tỉnh",
+   "zh": "罗暃娥",
+   "lord": [
+    "常小娥"
+   ],
+   "tags": [
+    "Không phe",
+    "Mới 11/12"
+   ],
+   "heroes": [
+    "伽罗",
+    "暃",
+    "苏烈",
+    "海月"
+   ],
+   "flex": [
+    "周瑜",
+    "东皇太一",
+    "李信"
+   ],
+   "by": "看攻略搜西君",
+   "at": "2026-12-11",
+   "code": "74372037525958720",
+   "how": [
+    "Ý chính: tướng chủ lực chỉ cần một lá là chạy được. Hai tướng hàng trước chịu đòn, Già La gây sát thương, Phi dứt điểm mục tiêu còn ít máu.",
+    "Đầu trận: thức tỉnh Tô Liệt, mỗi vòng ném thỏ. Thêm Dịch Tinh để lên liền hai cấp. Thiên phú lấy loại giữ máu hoặc lên cấp nhanh.",
+    "Giữa trận: tới cấp 5 mới tìm Già La và Phi, kèm một tướng trâu như Chu Du, Đông Hoàng Thái Nhất hay Hải Nguyệt. Chưa ra thì tạm dùng Lý Tín. Máu thấp thì ném thỏ lớn trước, thỏ nhỏ sau.",
+    "Cuối trận: lấy bài cộng cấp cho Già La. Chân Cơ, Trang Chu, A Kha có thể đánh ra rồi bán. Giữ sẵn Chung Quỳ, Dao, Khải, Miyamoto Musashi cho trận cuối.",
+    "Xếp chỗ: từ cấp 40, Phi cho hai tướng đứng sát trái phải gây vết thương khi đánh thường, nên đặt Già La ngay cạnh Phi."
+   ],
+   "gear": [
+    "Già La: Nhật Uyên khi địch có nhiều chủ lực. Còn lại chọn theo trận: Xí Nhiệt Chi Phối Giả, Phá Hiểu, Hàn Sương Xâm Tập, Danh Đao · Tư Mệnh, giáp hồi sinh.",
+    "Thiên phú: Người Nhặt Ve Chai, Khổ Trước Sướng Sau, Túi Pin Nhỏ, hoặc Suối Hồi Phục để giữ máu.",
+    "Bài hiệu ứng: Đồn Điền Lệnh thấy là lấy; thêm Thần Binh Thiên Giáng, Thiên Mệnh Luân Chuyển."
+   ],
+   "warn": [
+    "Đội toàn tướng bậc cao nên đầu trận rất tốn máu, cần giữ máu tới cấp 5."
+   ],
+   "src": [
+    [
+     "Trang chính thức: gợi ý đội hình",
+     "https://wxq.qq.com/cp/a20260707sfgw/teamlist.html"
+    ]
+   ]
+  },
+  {
+   "id": "alylx",
+   "n": "Lý Tín cầm dù",
+   "zh": "阿离伞李信",
+   "lord": [
+    "阿离"
+   ],
+   "tags": [
+    "Hà Lạc",
+    "Mới 10/12"
+   ],
+   "heroes": [
+    "李信",
+    "钟馗",
+    "明世隐",
+    "程咬金",
+    "盾山",
+    "铠"
+   ],
+   "flex": [
+    "苏烈",
+    "李元芳",
+    "狄仁杰"
+   ],
+   "by": "祥龙硬劲王",
+   "at": "2026-12-10",
+   "code": "48476339668610066",
+   "how": [
+    "Ý chính: Tô Liệt giữ dù lúc đầu, có Lý Tín thì bán Tô Liệt và chuyển dù sang Lý Tín.",
+    "Đầu trận: đưa dù cho Tô Liệt cộng dồn. Ngưu Ma chỉ lên khi thật cần, vì có thể giành mất mạng hạ gục.",
+    "Giữa trận: dùng Lý Nguyên Phương và Dịch Tinh lên cấp nhanh để tìm Lý Tín. Có Lý Tín rồi thì tìm đủ tướng hỗ trợ.",
+    "Cuối trận: thức tỉnh cả đội, đánh nhiều Minh Thế Ẩn và bài giúp thức tỉnh. Lên cấp 6 chọn bí kỹ đổi dù.",
+    "Có Địch Nhân Kiệt trước vòng 5 thì nuôi Địch Nhân Kiệt cũng được.",
+    "Xếp chỗ: Minh Thế Ẩn nối với Lý Tín. Hai bên Chung Quỳ nên là tướng chưa có hiệu ứng Hy Sinh.",
+    "Danh sách tướng ở đây là các tướng chính; nhập mã đội hình để xem đủ cả đội."
+   ],
+   "gear": [
+    "Lý Tín: Chú Mộng · Trục Phong lúc đầu; địch nhiều khống chế thì Xí Nhiệt Chi Phối Giả; có thể thêm đồ hút máu.",
+    "Thiên phú: Chợ Nhân Tài, Hộ Vệ Cuối Cùng, Linh Hộ Vệ. Lá nào giúp tìm hoặc thức tỉnh Lý Tín đều tốt.",
+    "Bài hiệu ứng: Triển Sí Đằng Phi, Bằng Chứng Phá Cảnh, Thiên Lại Cầm Âm."
+   ],
+   "warn": [
+    "Máy chủ thử đang chỉnh A Ly: bán tướng cầm dù chỉ còn chuyển 65% cấp (trước 75%). Cách bán Tô Liệt của đội này sẽ yếu đi nếu thay đổi lên bản chính thức."
+   ],
+   "src": [
+    [
+     "Trang chính thức: gợi ý đội hình",
+     "https://wxq.qq.com/cp/a20260707sfgw/teamlist.html"
+    ]
+   ]
+  },
+  {
+   "id": "alzy",
+   "n": "Chu Du cầm dù",
+   "zh": "伞周瑜全图烧",
+   "lord": [
+    "阿离"
+   ],
+   "tags": [
+    "Tam Phân",
+    "Đại Hà",
+    "Mới 10/12"
+   ],
+   "heroes": [
+    "周瑜",
+    "神巫·云中神君",
+    "干将莫邪",
+    "王昭君",
+    "甄姬",
+    "瑶"
+   ],
+   "flex": [
+    "吕布",
+    "海月",
+    "东皇太一",
+    "暃"
+   ],
+   "by": "暮野荒",
+   "at": "2026-12-10",
+   "code": "72120237712295970",
+   "how": [
+    "Ý chính: cả đội cứ gây 3 lần thiêu đốt, đóng băng hoặc xé rách thì Vân Trung Quân đã thức tỉnh cho mọi tướng thêm 1 cấp. Chu Du thiêu đốt diện rộng nên cộng rất nhanh.",
+    "Đầu trận: mở bằng Can Tương Mạc Tà, có Tang Khải thì thêm một lá.",
+    "Giữa trận: thức tỉnh Can Tương trước, dựa vào Can Tương để lên cấp, sau đó mới tìm Chu Du.",
+    "Cuối trận: thêm Lữ Bố để Chu Du hút máu. Hai chỗ còn lại chọn Hải Nguyệt, Đông Hoàng Thái Nhất hoặc Phi.",
+    "Xếp chỗ: Chu Du đứng hàng đầu."
+   ],
+   "gear": [
+    "Chu Du: Mắt Bất Tử Điểu, sách phép và Ma Lực Hồng Lưu; về sau đổi một món sang giáp hồi sinh.",
+    "Thiên phú: Cường Viện Tam Phân, Nhân Tài Tề Tựu, Máy Photo.",
+    "Bài hiệu ứng: Đồn Điền Lệnh, Hợp Tác Đơn Giản, Di Chí."
+   ],
+   "warn": [
+    "Bản thử 22/12 giảm hồi máu của Chu Du, mạnh nhất ở mốc cấp 100 (từ 6% còn 2% máu tối đa). Khi lên bản chính thức, đội này sẽ yếu đi nhiều.",
+    "Tang Khải đang bị chỉnh giảm tiếp: ở máy chủ thử, thắng trận chỉ nhận năng lượng khi kỳ thủ còn cấp 1. Mở đầu dựa vào Tang Khải sẽ yếu đi khi thay đổi này lên bản chính thức."
+   ],
+   "src": [
+    [
+     "Trang chính thức: gợi ý đội hình",
+     "https://wxq.qq.com/cp/a20260707sfgw/teamlist.html"
+    ]
+   ]
+  },
+  {
+   "id": "jdyj",
+   "n": "Dương Tiễn cổ tệ",
+   "zh": "姜导古币杨戬",
+   "lord": [
+    "姜导"
+   ],
+   "tags": [
+    "Kiến Mộc",
+    "Hà Lạc"
+   ],
+   "heroes": [
+    "杨戬",
+    "真假女帝·武则天",
+    "李元芳",
+    "程咬金",
+    "盾山",
+    "赎罪之焰·太乙真人"
+   ],
+   "flex": [
+    "最初的神职者·姜子牙",
+    "钟馗",
+    "盘古"
+   ],
+   "by": "小灰灰",
+   "at": "2026-12-08",
+   "code": "20052",
+   "how": [
+    "Ý chính: Võ Tắc Thiên biến cổ tệ thành cấp cho Dương Tiễn, cộng thêm kỹ năng của Khương Đạo. Về sau có thể chuyển sang Bàn Cổ.",
+    "Đầu trận: Lý Nguyên Phương với Dịch Tinh để lên nhanh cấp 3. Đối thủ yếu thì thêm Tang Khải lấy lợi.",
+    "Giữa trận: thức tỉnh Lý Nguyên Phương, Võ Tắc Thiên, Dương Tiễn và Thái Ất. Thuẫn Sơn và Trình Giảo Kim không cần.",
+    "Cổ tệ cho Võ Tắc Thiên, mọi bài hiệu ứng khác cho Dương Tiễn. Dương Tiễn cứ nhận 8 năng lượng lại cho thêm bài, nên đánh bài rồi bán bài liên tục để xoay vòng.",
+    "Cuối trận: dư chỗ thì thêm Khương Tử Nha, trận quyết định đưa Chung Quỳ đã thức tỉnh lên.",
+    "Xếp chỗ: Thuẫn Sơn và Thái Ất ở hàng đầu để ngã trước."
+   ],
+   "gear": [
+    "Dương Tiễn: Vòng Tay Tro Tàn, Độc Phong, Mắt Bất Tử Điểu.",
+    "Thiên phú: Pháp Tướng Thiên Uy, Đồng Xu May Mắn, Đổi Tiền Lẻ."
+   ],
+   "warn": [
+    "Cần trận không cấm Kiến Mộc."
+   ],
+   "src": [
+    [
+     "Trang chính thức: gợi ý đội hình",
+     "https://wxq.qq.com/cp/a20260707sfgw/teamlist.html"
+    ]
+   ]
+  },
+  {
+   "id": "bssy",
+   "n": "Bách Lý Thủ Ước bắn liên thanh",
+   "zh": "班叔连狙万爆守约",
+   "lord": [
+    "班叔"
+   ],
+   "tags": [
+    "Hà Lạc"
+   ],
+   "heroes": [
+    "永不失约·百里守约",
+    "程咬金",
+    "明世隐",
+    "李元芳",
+    "盾山"
+   ],
+   "by": "景川",
+   "at": "2026-12-08",
+   "code": "20062",
+   "how": [
+    "Ý chính: cứ 5 cổ tệ dùng cho Bách Lý Thủ Ước thì có thêm 1 viên đạn vĩnh viễn (thức tỉnh rồi là 2). Lý Nguyên Phương, Thuẫn Sơn và Trình Giảo Kim lo phần cổ tệ.",
+    "Đầu trận: vòng 1 Tang Khải với Lý Nguyên Phương. Lý Nguyên Phương thức tỉnh xong thì thêm Dịch Tinh để lên cấp.",
+    "Giữa trận: thấy Thuẫn Sơn thì lấy, còn lại đừng tiêu lung tung, ưu tiên lên cấp 4.",
+    "Cuối trận: ở cấp 4 dồn năng lượng tìm cho đủ đội.",
+    "Máy móc của Ban thúc: ưu tiên nâng lá chắn.",
+    "Danh sách tướng ở đây là các tướng chính; nhập mã đội hình để xem đủ cả đội."
+   ],
+   "gear": [
+    "Bách Lý Thủ Ước rất cần đồ; thần khí nên lấy Bách Đoán Đao.",
+    "Thiên phú: Ban thúc hay thiếu tiền nên chọn loại kinh tế như Điểm Binh Điểm Tướng, Tiến Bộ Không Ngừng, thêm Suối Hồi Phục.",
+    "Bài hiệu ứng: Bát Phương Lai Tài thấy là lấy, sau đó tới Kho Vũ Khí, Chiến Thuật Đặc Huấn."
+   ],
+   "warn": [
+    "Tang Khải đang bị chỉnh giảm tiếp: ở máy chủ thử, thắng trận chỉ nhận năng lượng khi kỳ thủ còn cấp 1. Mở đầu dựa vào Tang Khải sẽ yếu đi khi thay đổi này lên bản chính thức."
+   ],
+   "src": [
+    [
+     "Trang chính thức: gợi ý đội hình",
+     "https://wxq.qq.com/cp/a20260707sfgw/teamlist.html"
+    ]
+   ]
+  },
+  {
+   "id": "xehk",
+   "n": "Tư Không Chấn 999 cấp",
+   "zh": "常小娥海陆空",
+   "lord": [
+    "常小娥"
+   ],
+   "tags": [
+    "Hà Lạc",
+    "Dễ chơi"
+   ],
+   "heroes": [
+    "司空震",
+    "苏烈",
+    "铠",
+    "海月"
+   ],
+   "flex": [
+    "宫本武藏"
+   ],
+   "by": "暗藏玄G",
+   "at": "2026-12-07",
+   "code": "20022",
+   "how": [
+    "Ý chính: thỏ cộng cấp đều mỗi vòng, từ cấp 6 còn cộng thêm chỉ số. Tư Không Chấn hưởng ké cấp tạm thời của đồng đội, nên trận càng dài càng mạnh.",
+    "Đầu trận: thức tỉnh Tô Liệt rồi thôi không mua Tô Liệt nữa. Mỗi vòng ném thỏ khi trên sân chỉ có Tô Liệt, để cấp không bị chia. Giữ một Dịch Tinh, đưa lên cho kỳ thủ lên 2–3 cấp rồi bán.",
+    "Giữa trận: đi thẳng tới cấp 6, không tốn năng lượng làm mới. Gặp tướng của đội thì mua, mỗi con một lá. Tới cấp 6 thì ném thỏ vàng trước, thỏ thường sau.",
+    "Cuối trận: ghép tướng để lấy Truyền Thừa, dùng cho Khải để kéo cấp Tư Không Chấn. Thiếu cấp tạm thời thì đưa Miyamoto Musashi lên.",
+    "Chỉ Thường Tiểu Nga chơi được đội này.",
+    "Xếp chỗ: Tư Không Chấn hàng sau; Khải, Tô Liệt, Hải Nguyệt hàng trước."
+   ],
+   "gear": [
+    "Tư Không Chấn bắt buộc có Thánh Kiếm Hoàng Kim. Tô Liệt mặc đồ trâu. Khải và Hải Nguyệt cần giáp hồi sinh.",
+    "Thiên phú: Kiến Hiền Tư Tề, Nhân Tài Tề Tựu, Cường Hóa Ngẫu Nhiên.",
+    "Bài hiệu ứng: Truyền Thừa cho Khải, Độ Mệnh Chi Hộ cho Khải và Hải Nguyệt."
+   ],
+   "src": [
+    [
+     "Trang chính thức: gợi ý đội hình",
+     "https://wxq.qq.com/cp/a20260707sfgw/teamlist.html"
+    ]
+   ]
+  },
+  {
+   "id": "zj75",
+   "n": "Dương Ngọc Hoàn của Chiêu Quân",
+   "zh": "昭君觉醒公式75",
+   "lord": [
+    "昭君"
+   ],
+   "tags": [
+    "Không phe"
+   ],
+   "heroes": [
+    "杨玉环",
+    "海月",
+    "伽罗"
+   ],
+   "flex": [
+    "叛誓者·牛魔",
+    "妲己",
+    "弈星",
+    "钟馗",
+    "瑶"
+   ],
+   "by": "虞七友",
+   "at": "2026-12-08",
+   "code": "20071",
+   "how": [
+    "Ý chính: mượn Ngưu Ma và Đát Kỷ đã thức tỉnh để qua đầu trận, rồi chuyển dần sang Dương Ngọc Hoàn, Hải Nguyệt và Già La.",
+    "Đầu trận: thức tỉnh Đát Kỷ và Ngưu Ma, thêm một Tang Khải để kiếm bài. Chưa cần đóng băng. Trận cấm Kiến Mộc thì mở bằng Dịch Tinh thức tỉnh.",
+    "Giữa trận: chọn kỹ năng ở vòng 5 rồi mới bắt đầu đóng băng, thường lấy lá giữa. Nếu có lá thức tỉnh bằng băng thì chuyển sang lối thức tỉnh. Hạn chế bỏ tiền mua bài chỉ để đóng băng. Vòng 8 lấy lá bên trái, cộng cấp cả sân.",
+    "Cuối trận: để dành tiền lên cấp 6 rồi chọn lá giữa. Ghép bài liên tục để lấy Truyền Thừa, Di Chí và giáp hồi sinh; giữ sẵn Chung Quỳ và Dao cho trận cuối.",
+    "Xếp chỗ: che kỹ Dương Ngọc Hoàn. Gặp sát thủ thì đứng đảo bên, và đề phòng móc của Chung Quỳ. Gặp đội một chủ lực thì để Hải Nguyệt ngã trước.",
+    "Danh sách tướng ở đây là các tướng chính; nhập mã đội hình để xem đủ cả đội."
+   ],
+   "gear": [
+    "Dương Ngọc Hoàn: Thánh Bôi Vỡ và sách phép trước, thêm Bá Giả Trọng Khải hoặc Danh Đao · Tư Mệnh; về sau thêm đồ xạ thủ.",
+    "Thiên phú: Trung Khu Chiến Lược, Vũ Trang Hư Cấu, Quần Tinh Thôi Xán.",
+    "Bài hiệu ứng: Di Chí, Truyền Thừa, Độ Mệnh Chi Hộ (cho Hải Nguyệt)."
+   ],
+   "warn": [
+    "Máu dưới 25 thì đừng chọn kỹ năng bão tuyết ở cấp 6.",
+    "Tang Khải đang bị chỉnh giảm tiếp: ở máy chủ thử, thắng trận chỉ nhận năng lượng khi kỳ thủ còn cấp 1. Mở đầu dựa vào Tang Khải sẽ yếu đi khi thay đổi này lên bản chính thức."
+   ],
+   "src": [
+    [
+     "Trang chính thức: gợi ý đội hình",
+     "https://wxq.qq.com/cp/a20260707sfgw/teamlist.html"
+    ]
+   ]
   }
  ],
  "also": {
   "title": "Mã đội hình khác cho từng kỳ thủ",
   "note": "Mã S2 trên trang chính thức, chưa viết thành bài hướng dẫn ở đây.",
   "items": [
+   [
+    "姜导",
+    "Khương Đạo · Chu Du kích phát, cách chơi giống đội Chu Du 999 cấp · 12/12 · mã 91823486082056316",
+    "",
+    "91823486082056316"
+   ],
    [
     "镜",
     "Kính · Tam Phân đảo chuyển · 08/12 · mã 20111",
