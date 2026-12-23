@@ -6,9 +6,18 @@ const SRC = 'https://game.gtimg.cn/images/amside/ide_timer/589094_oscard_new_';
 const PARTS = {1: 'heroCards', 2: 'effectCards', 4: 'equipCards', 8: 'talentCards', 16: 'lords'};
 const DIR = 'data/official', LAST = DIR + '/last.json', LOG = DIR + '/changes.json', KEEP = 120;
 
+// the official server sometimes does not answer in the morning run: a part is asked for up to 4 times, 20 s apart
+async function get(url) {
+  let err;
+  for (let i = 0; i < 4; i++) {
+    try { const r = await fetch(url, {cache: 'no-store', signal: AbortSignal.timeout(30000)}); if (r.ok) return r; err = new Error('HTTP ' + r.status); }
+    catch (e) { err = e; }
+    if (i < 3) await new Promise(res => setTimeout(res, 20000));
+  }
+  throw err;
+}
 async function part(k) {
-  const r = await fetch(SRC + k + '.js', {cache: 'no-store'});
-  if (!r.ok) throw new Error(`part ${k}: HTTP ${r.status}`);
+  const r = await get(SRC + k + '.js');
   let t = (await r.text()).replace(/^﻿/, '').trim();
   if (t[0] !== '{') t = t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1);
   return JSON.parse(t);
